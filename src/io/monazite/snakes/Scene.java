@@ -441,6 +441,7 @@ final class Scene implements GLSurfaceView.Renderer {
     ridges(SnakeMesh.HEAD_EDGE);
     float left = (g.units - 1) * .25f, by = headY, bn = headTilt;
     float oppositeTilt=crossing?OriginalSnakeHeadPose.localBodyTilt(true):(float)PI;
+    float ringDue=nativeFaceWorld?OriginalSnakeRingStations.firstDistance(g.frac):.5f;
     for (int i = 1; left > .001f; i++) {
       boolean known = i < g.length;
       float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
@@ -450,7 +451,10 @@ final class Scene implements GLSurfaceView.Renderer {
         by=datum+BoardGeometry.surface(g.face(g.body[i]),activeFace);
         bn=g.face(g.body[i])!=activeFace?oppositeTilt:0f;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
-        left-=min(left,1f); continue;
+        float skip=min(left,nativeFaceWorld&&i==1?g.frac:1f);
+        left-=skip;
+        if(nativeFaceWorld)ringDue=OriginalSnakeRingStations.skipGap(ringDue,skip);
+        continue;
       }
       float endY = known ? datum+BoardGeometry.surface(g.face(g.body[i]),activeFace) : by;
       float endN = known ? (g.face(g.body[i])!=activeFace?oppositeTilt:0f) : bn;
@@ -459,20 +463,27 @@ final class Scene implements GLSurfaceView.Renderer {
       float span = max(horizontal, abs(endY-startY));
       if (span < .0001f) continue;
       if (horizontal > .0001f) { dx = ax / horizontal; dz = az / horizontal; }
-      float travelled=0;
-      float distance = min(span, left);
-      float quarter = OriginalSnakeRingStations.interval(span,g.frac,i==1,known);
-      float station = OriginalSnakeRingStations.firstDistance(quarter,g.frac,i==1,known);
+      // Native body history spacing is measured in motion phases, not distance in
+      // the curved scene. Carry the next retained even ring across cell boundaries.
+      float phaseSpan=nativeFaceWorld&&known?(i==1?g.frac:1f):span;
+      if(phaseSpan<.0001f)continue;
+      float travelled=0, distance=min(phaseSpan,left);
+      if(!nativeFaceWorld)ringDue=.5f;
       while (distance > .0001f) {
-        float step = min(station, distance);
-        station=quarter;
-        x -= ax * step / span;
-        z -= az * step / span;
+        float step = min(ringDue,distance);
+        x -= ax * step / phaseSpan;
+        z -= az * step / phaseSpan;
         travelled += step;
-        by=startY+(endY-startY)*travelled/span;
-        bn=startN+(endN-startN)*travelled/span;
+        by=startY+(endY-startY)*travelled/phaseSpan;
+        bn=startN+(endN-startN)*travelled/phaseSpan;
         left -= step;
         distance -= step;
+        ringDue-=step;
+        boolean visibleRing=ringDue<=OriginalSnakeRingStations.EPS;
+        if(visibleRing)ringDue=OriginalSnakeRingStations.VISIBLE_INTERVAL;
+        // The tail-cap geometry needs a final section, but a clipped partial
+        // ring (or an ordinary cell border) is not an extra white seam.
+        if(nativeFaceWorld&&!visibleRing&&left>.001f)continue;
         float tx = dx, tz = dz;
         if (distance < .0001f && left > .001f && i + 1 < g.length) {
           float mx = dx + g.dx(g.body[i], g.body[i + 1]), mz = dz + g.dz(g.body[i], g.body[i + 1]);
@@ -484,7 +495,7 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
         faceSet(SnakeMesh.BODY_F, color);
-        ridges(SnakeMesh.RING_EDGE);
+        if(visibleRing||!nativeFaceWorld)ridges(SnakeMesh.RING_EDGE);
         System.arraycopy(part, 15, part, 0, 15);
       }
     }
