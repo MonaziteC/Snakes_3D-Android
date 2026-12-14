@@ -56,7 +56,8 @@ final class LiveCornerRingTest {
   static double[] minus(double[] a,double[] b){return new double[]{a[0]-b[0],a[1]-b[1],a[2]-b[2]};}
   static double[] cross(double[] a,double[] b){return new double[]{a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};}
   static double dot(double[] a,double[] b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2];}
-  static double[][] mesh(Game g,RuntimeCamera c,int face, NativeCornerRecords.Ring p){
+  static boolean nativeDirectionalMesh;
+  static double[][] sceneAdaptedMesh(Game g,RuntimeCamera c,int face, NativeCornerRecords.Ring p){
     float yaw=(p.angle[1]+1024)*(float)Math.PI/2048f-(face==0?(float)Math.PI:0);
     float dx=(float)Math.cos(yaw),dz=(float)Math.sin(yaw);
     float x=p.position[0]/4096f,z=p.position[2]/4096f;
@@ -66,6 +67,24 @@ final class LiveCornerRingTest {
       float side=SnakeMesh.RING[3*i]/32768f,y=-SnakeMesh.RING[3*i+1]/32768f,f=SnakeMesh.RING[3*i+2]/32768f;
       float[] v=new float[3];
       c.world(g,x+f*dx-side*dz,p.position[1]/8192f+y*(face==0?-1:1),z+f*dz+side*dx,v);
+      out[i]=new double[]{v[0],v[1],v[2]};
+    }
+    c.endCell();return out;
+  }
+  static double[][] mesh(Game g,RuntimeCamera c,int face, NativeCornerRecords.Ring p){
+    if(!nativeDirectionalMesh)return sceneAdaptedMesh(g,c,face,p);
+    // Native 3f50c/524/538 order and quarter scale, instead of the current Scene side basis.
+    int[] rot=OriginalView.compose(OriginalView.ry(-p.angle[1]),OriginalView.rx(-p.angle[0]));
+    float x=p.position[0]/4096f,z=p.position[2]/4096f;
+    c.beginCell(x,z);
+    double[][] out=new double[5][];
+    for(int i=0;i<5;i++){
+      int sx=SnakeMesh.RING[3*i]>>2,sy=SnakeMesh.RING[3*i+1]>>2,sz=SnakeMesh.RING[3*i+2]>>2;
+      int X=OriginalCameraTarget.mul(rot[0],sx)+OriginalCameraTarget.mul(rot[1],sy)+OriginalCameraTarget.mul(rot[2],sz);
+      int Y=OriginalCameraTarget.mul(rot[4],sx)+OriginalCameraTarget.mul(rot[5],sy)+OriginalCameraTarget.mul(rot[6],sz);
+      int Z=OriginalCameraTarget.mul(rot[8],sx)+OriginalCameraTarget.mul(rot[9],sy)+OriginalCameraTarget.mul(rot[10],sz);
+      float[] v=new float[3];
+      c.world(g,x+X/8192f,(p.position[1]+Y)/8192f,z+Z/8192f,v);
       out[i]=new double[]{v[0],v[1],v[2]};
     }
     c.endCell();return out;
@@ -93,7 +112,7 @@ final class LiveCornerRingTest {
     var route=find(g,face);setup(g,route);setup(baseline,route);
     var live=new LiveCornerRing(g);g.ringAudit=live;
     RuntimeCamera c=new RuntimeCamera(g,7,0,true);c.beginGeometryAt(0,0);
-    int ticks=0,negative=0;double min=1;int bad=0,lagBad=0;
+    int ticks=0,negative=0;double min=1,flatMin=1;int bad=0,lagBad=0;
     for(int turn:route.steps){
       int direction=TouchControls.worldHeading(g.heading,turn,face,g.dirs);
       int next=g.edgeProjectedNext(g.head,direction,g.heading);
@@ -107,6 +126,9 @@ final class LiveCornerRingTest {
         int q=Math.round(g.frac*16384)&4095;
         for(int lag=2;lag+2<live.count()&&lag+2<g.units;lag+=2){
           double w=winding(mesh(g,c,face,live.atLag(lag,q)),mesh(g,c,face,live.atLag(lag+2,q)));
+          int mode=c.terrain.mode;c.terrain.mode=2;
+          double flat=winding(mesh(g,c,face,live.atLag(lag,q)),mesh(g,c,face,live.atLag(lag+2,q)));
+          c.terrain.mode=mode; flatMin=Math.min(flatMin,flat);
           if(w<min){min=w;bad=ticks;lagBad=lag;
            if(w<0){var h=live.atLag(lag,q);var t=live.atLag(lag+2,q);
              System.out.printf("  bad %s face%d cell=(%d,%d) frac=%.5f phase=%d lag%d %s/%s yaw %d→%d cos %.5f%n",
@@ -118,12 +140,15 @@ final class LiveCornerRingTest {
       }
       yes(g.head==next,"real clock departed requested path");
     }
-    System.out.printf(Locale.ROOT,"%s face%d observed commits=%d quarter-events=%d active-turns=%d ticks=%d min BODY_F cos %.5f (%d negative, t%d lag%d)%n",
-       name,face,live.commits,live.quarters,live.turns,ticks,min,negative,bad,lagBad);
+    System.out.printf(Locale.ROOT,"%s face%d observed commits=%d quarter-events=%d active-turns=%d ticks=%d min BODY_F cos %.5f (%d negative, t%d lag%d), forced flat chart min %.5f%n",
+       name,face,live.commits,live.quarters,live.turns,ticks,min,negative,bad,lagBad,flatMin);
     yes(live.turns>=3&&live.quarters>=14,"moving quarter history not exercised");
   }
   public static void main(String[] args)throws Exception{
     fixture();Path p=Path.of(args[0],"assets");
-    for(String n:new String[]{"level-20","level-26"})for(int f=0;f<2;f++)map(p,n,f);
+    for(boolean mode:new boolean[]{false,true}){
+      nativeDirectionalMesh=mode;System.out.println("direct native model rotation="+mode);
+      for(String n:new String[]{"level-20","level-26"})for(int f=0;f<2;f++)map(p,n,f);
+    }
   }
 }
