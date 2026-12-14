@@ -28,6 +28,7 @@ class RuntimeCameraTest {
       c.world(g,0,0,0,pos);checkProjection(c,pos);c.world(g,.4f,.2f,.4f,pos);checkProjection(c,pos);
     }
     checkShortMotion(g,c,name);
+    checkFrameSync(g,c,name);
     tested++;
    }
   }
@@ -72,6 +73,43 @@ class RuntimeCameraTest {
    assert g.previousHead==g.head && g.motionOffsetX()==0 && g.motionOffsetZ()==0:name+" teleport history";
    g.reset();
    assert g.previousHead==g.head && g.motionOffsetX()==0 && g.motionOffsetZ()==0:name+" reset history";
+ }
+ // Verify the renderer consumes live geometry position between original camera ticks.
+ static void checkFrameSync(Game g,RuntimeCamera c,String name){
+   if(g.n<6)return;
+   g.wait=false;g.over=false;g.done=false;
+   g.head=g.idx(3,g.n/2,0);g.previousHead=g.idx(2,g.n/2,0);
+   g.body[0]=g.head;g.angle=0;g.peek=0;g.frac=0;
+   float[] vp=new float[16],view=new float[16],world=new float[3];
+   // Use original chase modes for a straight segment with fixed sampled rotation.
+   for(int mode:new int[]{2,3,4}){
+     g.frac=0;
+     c.update(g,1.001f/Game.HZ,mode);
+     int[] logic=c.chain.final48.clone();
+     float[] ref=null;
+     for(int i=0;i<=16;i++){
+       g.frac=i/16f;
+       c.beginGeometry(g);
+       c.renderMatrices(g,.75f,vp,view);
+       c.world(g,0,0,0,world);
+       float[] clip=project(vp,world);
+       if(ref==null)ref=clip;
+       else {
+         assert Math.abs(clip[0]-ref[0])<.01f:name+" frame head X "+mode;
+         assert Math.abs(clip[1]-ref[1])<.01f:name+" frame head Y "+mode;
+         assert Math.abs(clip[3]-ref[3])<.01f:name+" frame head W "+mode;
+       }
+       assert java.util.Arrays.equals(logic,c.chain.final48):name+" render mutated logic camera";
+     }
+   }
+   assert RuntimeCamera.frameAngle(4090,6,.5f)==4096:"shortest angular interpolation";
+   assert RuntimeCamera.frameAngle(0,100,.25f)==25;
+   assert RuntimeCamera.frameAngle(100,0,.25f)==75;
+ }
+ static float[] project(float[] m,float[] p){
+   float[] q=new float[4];
+   for(int i=0;i<4;i++)q[i]=m[i]*p[0]+m[4+i]*p[1]+m[8+i]*p[2]+m[12+i];
+   return q;
  }
  static void checkProjection(RuntimeCamera c,float[] pos){
    float[] m=new float[16],view=new float[16];

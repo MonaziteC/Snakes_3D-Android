@@ -11,6 +11,9 @@ final class RuntimeCamera {
   int selection;
   float accumulator;
   float geometryX,geometryZ;
+  private int previousPitch,previousYaw,previousRoll;
+  private boolean interpolateAngles;
+  private final OriginalView.Fields renderFields=new OriginalView.Fields();
   RuntimeCamera(Game g,int datCamera,int selected){
     level=OriginalCamera.selectMode(7,true,datCamera);
     selection=selected;
@@ -44,10 +47,16 @@ final class RuntimeCamera {
     while(accumulator>=1){
       accumulator-=1;sample(g);
       int m=mode(selected);
-      if(opening())chain.advance(m,true,240,320,body,terrain);
-      else {
-        if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
+      if(opening()){
+        interpolateAngles=false;
+        chain.advance(m,true,240,320,body,terrain);
+      }else {
+        OriginalView.Fields f=chain.camera.view;
+        boolean sameMode=selection==selected;
+        previousPitch=f.f17c;previousYaw=f.f180;previousRoll=f.f184;
+        if(!sameMode)OriginalCameraTarget.reset(chain.camera,true,m);
         chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
+        interpolateAngles=sameMode;
       }
       selection=selected;
     }
@@ -80,7 +89,46 @@ final class RuntimeCamera {
   /** Algebraic GL clip transform of the original screen projection. No CPU perspective divide;
    * GLES clips polygons in homogeneous coordinates. Fit the original 240x320 canvas, no stretch. */
   void matrices(float aspect,float[] vp,float[] view){
-    int[] a=chain.final48,p=chain.camera.projection88,v=OriginalView.view108(chain.camera.view);
+    matrices(aspect,vp,view,chain.final48,OriginalView.view108(chain.camera.view));
+  }
+
+  // Render-only bridge. Preserve the recovered Q12 camera state and its 21.33 Hz
+  // update cadence; rebase the tracked translation to the SAME pose as geometry.
+  // Interpolate only angular fields, not the matrix entries (which would shear).
+  void renderMatrices(Game g,float aspect,float[] vp,float[] view){
+    if(opening()){
+      matrices(aspect,vp,view);
+      return;
+    }
+    sample(g);
+    OriginalView.Fields f=chain.camera.view,r=renderFields;
+    int[] target=OriginalCameraTarget.position(body,terrain);
+    r.f168=-target[0];r.f16c=-target[1];r.f170=-target[2];
+    r.f178=f.f178;
+    r.f17c=f.f17c;r.f180=f.f180;r.f184=f.f184;
+    if(chain.camera.mode==0){
+      // Overhead mode directly tracks body angles in the original camera.
+      int[] a=OriginalCameraTarget.angles(body,terrain);
+      r.f17c=a[0]-1024;r.f180=a[1];r.f184=a[2];
+    }else if(interpolateAngles){
+      float alpha=Math.max(0,Math.min(1,accumulator));
+      r.f17c=frameAngle(previousPitch,f.f17c,alpha);
+      r.f180=frameAngle(previousYaw,f.f180,alpha);
+      r.f184=frameAngle(previousRoll,f.f184,alpha);
+    }
+    r.f190=f.f190;r.f194=f.f194;r.f198=f.f198;
+    r.f1a0=f.f1a0;r.f1a4=f.f1a4;r.f1a8=f.f1a8;
+    r.f1b0=f.f1b0;r.f1b4=f.f1b4;r.f1b8=f.f1b8;r.f1c0=f.f1c0;
+    int[] v=OriginalView.view108(r);
+    matrices(aspect,vp,view,OriginalView.compose(v,chain.matrixC8),v);
+  }
+
+  static int frameAngle(int from,int to,float alpha){
+    return from+Math.round(OriginalView.angleDelta(from,to)*alpha);
+  }
+
+  private void matrices(float aspect,float[] vp,float[] view,int[] a,int[] v){
+    int[] p=chain.camera.projection88;
     float sx=Math.min(1f,.75f/aspect),sy=Math.min(1f,aspect/.75f);
     // On tall Android displays keep the original canvas above the controls.
     // Uniform pixel scale is preserved. This offset is Android layout policy.

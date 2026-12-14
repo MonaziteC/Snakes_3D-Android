@@ -404,7 +404,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     if (side == 0) Matrix.scaleM(view, 0, 1, 1, -1);
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
-    if(original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
+    if(original!=null){original.renderMatrices(g,asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
     int hx = g.head % g.n, hz = g.head % g.area / g.n;
     float row = hex ? .8660254f : 1;
