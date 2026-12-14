@@ -59,4 +59,13 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob('*.bin')):
     im.save(path.with_suffix('.png'))
     print(path.stem,"actual shader nonblack bounds",box,"blue-dominant pixels",colored)
 assert result['bonus_06'][1]>result['bonus_06-OLD'][1]
+ground=Image.open(pathlib.Path(sys.argv[1])/'level-36_boss6.png')
+rows=(pathlib.Path(sys.argv[1])/'word-pixels.tsv').read_text().splitlines()
+assert ''.join(row.split()[0] for row in rows)=='SNAKES'
+for row in rows:
+    _,*xy=row.split()
+    x,y,xx,yy=map(lambda v:round(float(v)),xy)
+    assert ground.getpixel((x,y))==(119,0,255) and ground.getpixel((xx,yy))==(255,255,0)
+print('L36_TWELVE_AUTHORED_LETTER_PIXELS_PASS')
+
 print('SELECT_SCENE_MESA_RASTER_BOUNDS_PASS')

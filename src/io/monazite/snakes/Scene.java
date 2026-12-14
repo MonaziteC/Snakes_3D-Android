@@ -612,7 +612,10 @@ final class Scene implements GLSurfaceView.Renderer {
     previewExtents[2]=min(previewExtents[2],b);previewExtents[3]=max(previewExtents[3],b);
   }
   void fitSelectionPreview(Game g,int origin,float aspect) {
-    Matrix.setLookAtM(view,0,36,194,67, 0,0,0, 0,1,0);
+    // Keep the old pitch and viewing distance, but orient this map card
+    // in the authored chart: +X reads left-to-right along the same row.
+    // A diagonal azimuth tilts the level-36 SNAKES brick lettering.
+    Matrix.setLookAtM(view,0,0,194,(float)hypot(36,67), 0,0,0, 0,1,0);
     // This is a map card, not the body-relative PLAY camera. Both textures
     // are indexed in the same DAT chart; changing the selected face may
     // change the visible terrain, but not which way increasing row points.
@@ -938,3 +941,4 @@ final class Scene implements GLSurfaceView.Renderer {
     }
   }
 }
+
