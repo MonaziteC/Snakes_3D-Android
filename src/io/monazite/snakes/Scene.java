@@ -278,17 +278,21 @@ final class Scene implements GLSurfaceView.Renderer {
 
   // CLevel original local perimeter; no inset generic .405 model.
   void terrainRing(float x,float z,float y,int c,boolean hex) {
+    terrainRing(x,z,y,c,hex,4096);
+  }
+
+  private void terrainRing(float x,float z,float y,int c,boolean hex,int scale) {
     int[] rim=BoardGeometry.terrainRim(hex);
     for(int i=0;i<rim.length;i+=2) {
       int j=(i+2)%rim.length;
-      edge(x+BoardGeometry.halfWorld(rim[i]),z+BoardGeometry.halfWorld(rim[i+1]),
-          x+BoardGeometry.halfWorld(rim[j]),z+BoardGeometry.halfWorld(rim[j+1]),y,y);
+      edge(x+OriginalSpeedTile.local(rim[i],scale),z+OriginalSpeedTile.local(rim[i+1],scale),
+          x+OriginalSpeedTile.local(rim[j],scale),z+OriginalSpeedTile.local(rim[j+1],scale),y,y);
     }
     if(terrainWire)return;
     for(int i=2;i+2<rim.length;i+=2) {
-      v(x+BoardGeometry.halfWorld(rim[0]),y,z+BoardGeometry.halfWorld(rim[1]),c,1);
-      v(x+BoardGeometry.halfWorld(rim[i]),y,z+BoardGeometry.halfWorld(rim[i+1]),c,1);
-      v(x+BoardGeometry.halfWorld(rim[i+2]),y,z+BoardGeometry.halfWorld(rim[i+3]),c,1);
+      v(x+OriginalSpeedTile.local(rim[0],scale),y,z+OriginalSpeedTile.local(rim[1],scale),c,1);
+      v(x+OriginalSpeedTile.local(rim[i],scale),y,z+OriginalSpeedTile.local(rim[i+1],scale),c,1);
+      v(x+OriginalSpeedTile.local(rim[i+2],scale),y,z+OriginalSpeedTile.local(rim[i+3],scale),c,1);
     }
   }
 
@@ -681,12 +685,13 @@ final class Scene implements GLSurfaceView.Renderer {
           if(countProbeMap){probeHole++;probeHoleFaces|=1<<side;}
           continue;
         }
-        if (t == 2) c = 0x22ff41;
-        else if (t == 3) c = 0xff2410;
         // Plain CLevel terrain uses an opaque dark outer ring and a bright inset.
         // Route/speed/wall branches keep their own geometry.
         if(original!=null)original.beginCell(x,z);
-        if(OriginalFloorSurface.ordinaryTile(t))ordinaryTerrainFloor(x,z,c,hex);
+        if(t==2||t==3) {
+          int pulseQ12=OriginalSpeedTile.pulse(g.ticks);
+          terrainRing(x,z,0,OriginalSpeedTile.color(t,pulseQ12),hex,OriginalSpeedTile.scale(pulseQ12));
+        } else if(OriginalFloorSurface.ordinaryTile(t))ordinaryTerrainFloor(x,z,c,hex);
         else terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
