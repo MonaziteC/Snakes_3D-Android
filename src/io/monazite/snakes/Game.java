@@ -31,6 +31,7 @@ final class Game {
   RuntimeCamera runtimeCamera;
   boolean ordinaryCompletionEnabled;
   OrdinaryCompletionSequence completionScene;
+  final CompletionAndroidInputHistory completionInput=new CompletionAndroidInputHistory();
   boolean completionActive(){return completionScene!=null&&completionScene.active();}
   int[] override;
   int[][] routes;
@@ -277,6 +278,7 @@ final class Game {
   private int previousCommittedHead = -1;
 
   void reset() {
+    completionInput.resetForNewBody();
     previousCommittedHead = -1;
     head = spawn;
     length = 1;
@@ -729,8 +731,10 @@ final class Game {
       done = true;
       score += (int) ceil(time) * 10;
       sound.play("level_complete2_1");
-      if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null)
+      if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null){
+        completionInput.finish(this,previousCommittedHead);
         completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4,limit);
+      }
     }
   }
 
@@ -1029,6 +1033,7 @@ final class Game {
     if(respawn!=null){advanceRespawn();return;}
     if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
+    if(!training&&!ending)completionInput.step();
     pickupWorldUpdates++;
     if(white!=null)white.beginWorld();
     activeWorldTick(dt);
