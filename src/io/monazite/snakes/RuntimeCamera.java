@@ -38,7 +38,9 @@ final class RuntimeCamera {
     body.angles[0]=0;body.angles[1]=Math.round((g.angle+g.peek)*2048f/(float)Math.PI)-1024;body.angles[2]=0;
   }
   boolean opening(){return chain.intro.active();}
-  float fill(){return Math.max(0,Math.min(1,(chain.intro.totalUpdates()-80)/53f));}
+  int introTick(){return chain.intro.totalUpdates();}
+  int introFramebufferMode(){return chain.framebufferMode;}
+  boolean introTerrainFlag(){return chain.intro.levelFlag();}
   void update(Game g,float dt,int selected){
     accumulator+=Math.max(0,dt)*Game.HZ;
     while(accumulator>=1){

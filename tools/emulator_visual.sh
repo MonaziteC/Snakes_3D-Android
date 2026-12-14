@@ -13,6 +13,9 @@ capture(){
   adb shell pidof io.monazite.snakes
   adb exec-out screencap -p > "build/emulator-frames/$name.png"
 }
+# Fixed phase controls; frame at 100 enters decay but has no captured prior frame
+# from the same camera in this separate process. Live sequence below supplies history.
+for tick in 99 100 132 133; do capture level-01 0 "$tick" "level01-intro-$tick"; done
 capture level-03 0 30 opening-wireframe
 capture level-03 0 110 opening-transition
 for mode in 0 1 2 3 4; do capture level-03 "$mode" 133 "level03-camera$mode"; done
