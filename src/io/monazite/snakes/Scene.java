@@ -570,6 +570,30 @@ final class Scene implements GLSurfaceView.Renderer {
     rigidSnakeColumns=false;
   }
 
+  void nativeGiantEnergy(float x,float z,int age) {
+    boolean staticPreview=selectionPreview||host.screen==Main.MENU;
+    int phase=OriginalEnergyPose.angle(age);
+    float co=OriginalIntro.trig(phase,true)/4096f;
+    float si=OriginalIntro.trig(phase,false)/4096f;
+    float scale=PickupMesh.giantBirth(staticPreview?8:age)*(original==null?.5f:1f);
+    // 0x47644–0x476e0 computes the center in the terrain's local frame.
+    // 0x47124–0x47134 copies only that translation into the full three-axis
+    // model transform: a curved column must not rotate each model vertex.
+    boolean save=nativeTerrainPass;
+    if(original!=null){nativeTerrainPass=true;original.beginCell(x,z);}
+    project(x,.5f,z);
+    float cx=projected[0],cy=projected[1],cz=projected[2];
+    if(original!=null)original.endCell();
+    nativeTerrainPass=save;
+    int[] vv=PickupMesh.VERTICES,ff=PickupMesh.FACES;
+    for(int index:ff){
+      int a=index*3;
+      OriginalEnergyPose.rotate(vv[a]/4096f,vv[a+1]/4096f,vv[a+2]/4096f,scale,co,si,energyPoint);
+      emitWorld(cx+energyPoint[0],cy+energyPoint[1],cz+energyPoint[2],
+          PickupMesh.giantVertexColor(index),1f);
+    }
+  }
+
   void pickup(int style, float x, float y, float z, float time, int energyTick) {
     final int probeBefore=count;
     if (style == 5) mesh("sheild", x, y + .58f, z, time * 2, .86f, 0x31edff, 0);
@@ -578,10 +602,10 @@ final class Scene implements GLSurfaceView.Renderer {
     else if(style==0) {
       // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
       energyMesh("pickup",x,.50f,z,energyTick,0x35ff0b);
-    } else {
-      int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
-      // Energy Max 0x12000 emits this 14-vertex procedural static shape.
-      // Its animated three-mesh decomposition is not yet ported.
+    } else if(PickupMesh.isGiant(style))nativeGiantEnergy(x,z,energyTick);
+    else {
+      int color = style == 2 ? 0xff2a11 : 0x35ff0b;
+      // Compatibility fallback for non-giant pickup styles not covered here.
       if(original!=null)original.beginCell(x,z);
       float size = style == 1 || style == 3 ? .42f : .32f;
       float cs=(float)cos(time*2), sn=(float)sin(time*2);
@@ -817,7 +841,7 @@ final class Scene implements GLSurfaceView.Renderer {
           } else {
             if(white!=null&&g.nativeWhiteSwitch(rule))continue;
             int s = g.style[j];
-            if(s!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
+            if(s!=0&&!PickupMesh.isGiant(s))tile(x, z, .016f, .32f, 0x000000, .6f, hex);
             if (t >= 24 && t <= 34) {
               String key = "letter_" + "snakesnokia".charAt(t - 24);
               mesh(
@@ -845,7 +869,7 @@ final class Scene implements GLSurfaceView.Renderer {
       if (d.pos / g.area != side) continue;
       float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;
       if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
-      if(d.type!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
+      if(d.type!=0&&!PickupMesh.isGiant(d.type))tile(x, z, .016f, .32f, 0x000000, .6f, hex);
       pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time, g.pickupVisualAge(d));
     }
     for (int i = 0; i < g.foes.size(); i++) {
