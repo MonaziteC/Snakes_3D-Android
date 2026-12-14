@@ -1,0 +1,4 @@
+n=32, step=-32, signed radius Q12=-166859, radius in cell units=20.368530
+n=64, step=-16, signed radius Q12=-333718, radius in cell units=40.737061
+RGB444 trail newest to oldest: ddf bbf 99f 77f 55d 33b 119 008
+Binary hash and opcode constants verified.

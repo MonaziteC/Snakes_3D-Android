@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U Seconds
+Start Game
+Start New Game
+Start Game
+Options
+High Scores
+Quit
+qtn_sn60_new_game
+qtn_sn60_game_title
+Data corrupted
+Continue
+End Game?
+Saving progress...
+Options
+Keys
+Sound
+Language
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Left:
+Right:
+Boost:
+Activate:
+Hard Turn:
+Slow:
+Look Left:
+Look Right:
+Camera:
+Default
+Done
+Language
+qtn_sn60_select_lang
+Sound
+qtn_sn60_sound_setup
+Sounds
+Music
+Volume
+Done
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Quit, are you sure?
+qtn_sn60_title_score
+Reset Hi-Scores
+Reset Hi-Score Tables?
+qtn_sn60_hiscorereset_confirm
+Game Data
+Remove All Data
+Delete all game data?
+Game Data
+
+
+Shared memory full
+Erase some data and try again
+Paused
+Continue
+Options
+End Game
+Game Over
+qtn_sn60_game_over
+qtn_sn60_score
+Main Menu
+Instructions
+Instructions
+Direct your snake around each
+level, collecting power-ups,
+bonuses and other pick-ups,
+while avoiding enemies and
+danger. 
+ 
+You cannot stop the snake
+or make it move backwards.
+ 
+Instructions
+Direct your snake by making it
+turn left and right.
+ 
+Collisions reduce your energy.
+If you run out of energy or
+collide with your tail
+your snake will be destroyed.
+Replenish energy by collecting
+green energy pick-ups.
+Instructions
+Boost can be used to speed up
+or slow down your snake.
+ 
+You have limited boost
+ability which can be
+replenished by collecting
+red boost pick-ups.
+ 
+ 
+Instructions
+Collect the Shield power-up
+to protect your snake from
+collisions with walls and
+enemies.
+ 
+Your snake will still be 
+destroyed if you collide with
+your own tail.
+ 
+Instructions
+Empty the blue Evolver Bar to 
+progress to the next level.
+Follow the power paths
+to gain maximum points.
+ 
+Empty the bar
+before the time expires
+to collect a bonus.
+ 
+Main Menu
+Undefined
+Fire
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Select Level
+Select
+High Scores
+qtn_sn60_local_high_scores
+Level Data Bad
+Next
+Prev.
+Back
+Yes
+No
+Level %U
+BONUS
+LEVEL
+Empty bar
+to progress
+seconds
+Level Complete
+Bonus Complete
+Time Bonus
+Total Score
+qtn_sn60_score_multiplier
+Level
+Time
+Final Score
+Credits
+Credits
+Produced by
+Developed by
+The Snakes team
+The Snakes Marketing team:
+
+Test Manager
+Test Lead
+Testers
+Special thanks to:
+
+Your journey has ended
+for now.
+Few others have come
+this far into the space
+between all matter.
+You have mastered
+SNAKES.
+Now journey on.
+ 
+Published by
+Developed by
+Collect as many pick-ups as
+possible to attain a higher
+score.
+ 
+ 
+ 
+ 
+Some pick-ups may activate
+power paths.
+ 
+These power paths are the
+key to a high score.
+ 
+ 
+Follow the power paths
+from one end to the other.
+If you fail to complete a 
+path you will lose your score
+multiplier.
+ 
+ 
+Green Areas will speed you up.
+Red Areas will slow you down.
+ 
+Speed can also be controlled
+using the boost and brake keys.
+ 
+ 
+Try to avoid contact with
+any walls.
+Solid walls harm a snake
+a lot more than
+destructible walls do.
+ 
+ 
+Gaps in the floor can be used
+to access the underside of
+the world.
+Some areas are only
+accessible in this way.
+ 
+ 
+Use any unique markers on the 
+floor to help with navigation.
+ 
+ 
+ 
+ 
+ 
+Be wary of Snake Seekers.
+ 
+These enemies will steal
+the energy from your Snake.
+ 
+ 
+ 
+Pick-up Seekers steal
+pick-ups and power-ups.
+ 
+Grab that power-up before this
+enemy does.
+ 
+ 
+It's possible for multiple
+power paths to appear
+while collecting pick-ups.
+ 
+ 
+ 
+ 
+Grab any mini-snakes which
+appear, to receive an extra
+life. 
+ 
+ 
+ 
+ 
+Collect six letters to form
+the word 'SNAKES' and access
+the bonus level.
+ 
+ 
+ 
+ 
+Spell out the word 'NOKIA' by
+collecting 5 letters over
+consecutive levels to receive
+a bonus. 
+ 
+ 
+ 
+Hex levels work in much the
+same way as regular levels.
+However, more key presses 
+are required to turn the 
+snake around. 
+ 
+ 
+The 'hard turn' key can be 
+used to increase the turn of 
+the snake. 
+ 
+ 
+ 
+ 
+Initial
+First Steps
+Triple Path
+Branches
+Paired
+Snaking
+Bonus Level
+Pickup Path
+Straight Lines
+Hex Run
+Framed
+Paperclip
+Double Diamond
+Queue
+Chamber
+Flip Side
+Trail
+Double Cross
+Vents
+Twisted
+Wave
+Honeycomb
+Circuit
+Riddled
+Rooms
+Crossed
+Accelerator
+Dual
+Skeletal
+Three Roads
+Colour Check
+Snake Road
+Shielded
+Shrivel
+Spiral
+Zig-Zag
+Absolute
+End
+SHIELD
+DRONE
+TUNNEL
+HYPERSPACE
+ENERGY UP
+ENERGY MAX
+BOOST UP
+BOOST MAX
+ZERO ENERGY
+TIME UP
+LEVEL EVOLVE
+Copyright
+Nokia and Snakes are
+trademarks or registered
+trademarks of Nokia Corporation.
+Copyright © 2006 Nokia. 
+All rights reserved.
+
+View Copyright
+
+Nokia is a registered
+trademark of Nokia Corporation.
+Developed by IOMO Studio.
+© 2005 InfoSpace, Inc.
+All Rights Reserved.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None
