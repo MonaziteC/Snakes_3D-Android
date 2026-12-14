@@ -973,6 +973,30 @@ public class Main extends Activity {
       return cachedStatusShade;
     }
 
+    private final Paint insetScrimPaint=new Paint();
+    private LinearGradient insetScrimGradient;
+    private float insetScrimTop=-1,insetScrimBottom=-1;
+    private GameViewport insetScrimViewport;
+    private StatusScrimCoverage insetScrimCoverage;
+    private void drawStatusScrimBeyondSafe(Canvas c){
+      if(insetScrimViewport!=viewport){
+        insetScrimViewport=viewport;
+        insetScrimCoverage=new StatusScrimCoverage(viewport);
+      }
+      StatusScrimCoverage r=insetScrimCoverage;
+      if(!r.hasExtension())return;
+      if(r.top!=insetScrimTop||r.bottom!=insetScrimBottom){
+        insetScrimTop=r.top;insetScrimBottom=r.bottom;
+        insetScrimGradient=new LinearGradient(0,r.top,0,r.bottom,0x00000816,0xbe000816,Shader.TileMode.CLAMP);
+      }
+      insetScrimPaint.setShader(insetScrimGradient);
+      // Only areas the safe HUD clip excludes. Draw the bottom strip once, so
+      // corner overlap cannot darken twice and the live HUD is unchanged.
+      if(r.left>0)c.drawRect(0,r.top,r.left,r.bottom,insetScrimPaint);
+      if(r.right<r.width)c.drawRect(r.right,r.top,r.width,r.bottom,insetScrimPaint);
+      if(r.bottom<r.height)c.drawRect(0,r.bottom,r.width,r.height,insetScrimPaint);
+    }
+
     void play(Canvas c) {
       if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
       float top=H-108;
@@ -1351,6 +1375,9 @@ public class Main extends Activity {
         W=viewport.width;
         H=viewport.height;
         C=W/2;
+        if(screen==PLAY&&game!=null&&!game.done&&!game.over
+            &&(game.runtimeCamera==null||!game.runtimeCamera.opening()))
+          drawStatusScrimBeyondSafe(c);
         c.translate(viewport.left,viewport.top);
         c.scale(unit,unit);
         c.clipRect(0,0,W,H);
