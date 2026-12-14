@@ -61,26 +61,6 @@ final class NativeSnakeWhiteABTest {
     g.head=g.body[0]=route.head;g.wait=g.launching=g.fill=false;g.energy=g.units=29;g.goal=12;
     g.length=1;g.heading=route.heading;g.frac=0;
   }
-  static final class Result{
-    int frames,removed,guarded,holeGrow,peakHole,peakLoss,holesFrames,splitFrames,peakBefore,peakAfter,peakIslandsBefore,peakIslandsAfter;
-    int[] max=new int[6];String witness="";
-    void add(SnakeSoftwareRaster a,SnakeSoftwareRaster b,boolean inspectHoles,String at){
-      frames++;removed+=b.removed;guarded+=b.guarded;int[] d=SnakeSoftwareRaster.maskDiff(a,b);
-      for(int i=0;i<max.length;i++)max[i]=Math.max(max[i],d[i]);
-      int ha=inspectHoles?SnakeSoftwareRaster.holes(a.owner):0,hb=inspectHoles?SnakeSoftwareRaster.holes(b.owner):0;
-      int h=hb-ha;peakBefore=Math.max(peakBefore,ha);peakAfter=Math.max(peakAfter,hb);
-      int ca=SnakeSoftwareRaster.components(a.owner),cb=SnakeSoftwareRaster.components(b.owner);
-      peakIslandsBefore=Math.max(peakIslandsBefore,ca);peakIslandsAfter=Math.max(peakIslandsAfter,cb);
-      if(cb>ca)splitFrames++;
-      if(h>0){holeGrow+=h;holesFrames++;peakHole=Math.max(peakHole,h);}
-      if(d[0]>peakLoss){peakLoss=d[0];witness=at;}
-      yes(d[1]==0,"mask removal cannot add silhouette");
-    }
-    void print(String s){
-      System.out.printf(Locale.ROOT,"%s frames=%d removed=%d clipped/guarded=%d peak lost/gain/whiteLost/whiteRevealed/headLost/tailLost=%s holeGrowthPx=%d max=%d frames=%d @%s absoluteHolePeak=%d→%d componentPeak=%d→%d newSplitFrames=%d%n",
-          s,frames,removed,guarded,Arrays.toString(max),holeGrow,peakHole,holesFrames,witness,peakBefore,peakAfter,peakIslandsBefore,peakIslandsAfter,splitFrames);
-    }
-  }
   static int[][] nativeMesh(RuntimeCamera v,NativeCornerRecords.Ring r,int[] model){
     int scale=(r.flags&1024)!=0?1638:1024,one=4096;
     int[] rot=OriginalView.compose(OriginalView.rx(-r.angle[0]),OriginalView.ry(-r.angle[1]));
@@ -94,33 +74,6 @@ final class NativeSnakeWhiteABTest {
       raw[k][j]=(int)(a>>12);
     }
     return raw;
-  }
-  static void mesh(SnakeSoftwareRaster r,float[] vp,int[][] coords,int[] face,int label,int mode){
-    var v=new SnakeSoftwareRaster.V[coords.length];
-    for(int j=0;j<v.length;j++)v[j]=SnakeSoftwareRaster.project(vp,new float[]{coords[j][0]/4096f,coords[j][1]/4096f,coords[j][2]/4096f},0);
-    for(int j=0;j<face.length;j+=3)r.triangle(v[face[j]],v[face[j+1]],v[face[j+2]],label,mode);
-  }
-  static SnakeSoftwareRaster reconstructed(RuntimeCamera v,LiveCornerRing live,Game g,float[] vp,boolean cull){
-    SnakeSoftwareRaster pix=new SnakeSoftwareRaster();
-    int phase=Math.round(g.frac*16384)&4095;
-    var front=live.physicalHead(phase);
-    if(front==null)return pix;
-    var cap=front;
-    int[][] head=nativeMesh(v,front,SnakeMesh.HEAD),prev=Arrays.copyOf(head,5);
-    mesh(pix,vp,head,SnakeMesh.HEAD_F,SnakeSoftwareRaster.HEAD,cull?2:0);
-    for(int lag=2;lag<g.units-1&&lag<live.count();lag+=2){
-      cap=live.atLag(lag,phase);
-      int[][] rim=nativeMesh(v,cap,SnakeMesh.RING);
-      if(NativeSnakeSubmission.joins(prev[0],rim[0])){
-        int[][] pair=new int[10][];System.arraycopy(prev,0,pair,0,5);System.arraycopy(rim,0,pair,5,5);
-        mesh(pix,vp,pair,SnakeMesh.BODY_F,SnakeSoftwareRaster.BODY,cull?2:0);
-      }
-      prev=rim;
-    }
-    int[][] tip=nativeMesh(v,cap,SnakeMesh.TAIL);
-    yes(Arrays.deepEquals(prev,Arrays.copyOf(tip,5)),"head/body to last tail anchor must coincide");
-    mesh(pix,vp,tip,SnakeMesh.TAIL_F,SnakeSoftwareRaster.TAIL,cull?1:0);
-    return pix;
   }
   static NativeSnakeWireQueue queue(RuntimeCamera v,LiveCornerRing live,Game g,int shift) {
     NativeSnakeWireQueue p=new NativeSnakeWireQueue(v,shift);
