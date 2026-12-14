@@ -18,6 +18,7 @@ java -ea -cp build/tests io.monazite.snakes.OriginalEnergyPoseTest
 java -ea -cp build/tests io.monazite.snakes.OriginalSpeedTileTest
 java -ea -cp build/tests io.monazite.snakes.Bonus01WhiteRoutePartialTest
 java -ea -cp build/tests io.monazite.snakes.OriginalGreenPickupClockTest
+java -ea -cp build/tests io.monazite.snakes.OriginalTurnRouteTraceTest
 java -ea -cp build/tests io.monazite.snakes.OriginalSnakeHeadPoseTest
 java -ea -cp build/tests io.monazite.snakes.OriginalFlipProjectionTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathFlowTest
