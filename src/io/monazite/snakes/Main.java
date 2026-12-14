@@ -1185,7 +1185,16 @@ public class Main extends Activity {
         label(c,Integer.toString(s.scoreBeforeTimeBonus),H*.46f,22,white);
       } else if(s.phase==4) {
         label(c,t(211),H*.40f,26,white);
-        label(c,t(213)+"  +"+s.timeBonus,H*.46f,20,muted);
+        // 2ead8..2ed44: draw the real nine-frame clock asset and
+        // transfer time to display-only score. Android fixed text layout is retained.
+        OpeningHudPlacement p=openingPlacement();
+        float clockX=p.originalLeft+s.clockX()*p.scale,clockY=p.originalTop+s.clockY()*p.scale;
+        originalClock(c,s.clockFrame(),clockX,clockY,p.clockSize(),15);
+        int seconds=s.displaySeconds(),converted=s.displayScore()-s.scoreBeforeTimeBonus;
+        if(s.transferQ()>=16)
+          hudVectors.remainingLabel(c,seconds,clockX+p.clockSize()+2,clockY+p.clockSize()*.5f,46,white);
+        label(c,t(213)+"  +"+converted,H*.46f,20,muted);
+        label(c,Integer.toString(s.displayScore()),H*.51f,20,white);
       } else if(s.phase==5) {
         label(c,t(214)+"  "+s.totalScore,H*.44f,24,white);
       }
