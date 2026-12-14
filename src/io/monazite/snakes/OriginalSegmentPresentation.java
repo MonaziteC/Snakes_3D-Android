@@ -1,0 +1,50 @@
+package io.monazite.snakes;
+
+/** Opt-in Android presentation only, never determines a movement/trigger.
+ * Bound is for the committed plain wrapped square leg; never forecast a new cell.
+ */
+final class OriginalSegmentPresentation {
+  private Game owner;
+  private RuntimeCamera camera;
+  private int head, previous;
+  private float shown;
+  static boolean eligible(Game g){
+    if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||g.rawMode!=2||g.dirs!=4
+        ||g.wait||g.training||g.launching||g.dying()||g.done||g.over||g.ending
+        ||g.respawn!=null||g.flip>0||g.length<2||g.time<=.19f||g.frac<0||g.frac>=1)return false;
+    int p=g.body[1],h=g.head;
+    if(!g.onMap(p)||!g.onMap(h)||g.face(p)!=g.face(h)||g.gap(p)||g.gap(h))return false;
+    // Avoid changing a periodic chart or an unproved non-adjacent move.
+    if(Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))!=1)return false;
+    for(int foe:g.foes)if(foe>=0)return false; // seekers can hit before the next Q update
+    return true;
+  }
+  static int nextQFloor(int currentQ) {
+    // Brake/normal may reduce Q, or boost may clip an already high Q to 12288.
+    return Math.max(0,Math.min(12288,currentQ-Math.max(250,(currentQ-4096)>>4)));
+  }
+  static float nextLegFloor(float frac,int currentQ) {
+    return Math.min(1f,frac+4*(nextQFloor(currentQ)>>2)/16384f);
+  }
+  /** elapsedNs < 0 freezes a previously drawn pose of the same leg (Pause/lifecycle).
+   * Main must provide the latest successful world update timestamp, never the HUD tick.
+   */
+  float sample(Game g,long elapsedNs){
+    if(!eligible(g)) {
+      owner=null;camera=null;shown=0;
+      return g==null?0:g.frac;
+    }
+    int p=g.body[1],h=g.head;
+    if(g!=owner||g.runtimeCamera!=camera||p!=previous||h!=head){
+      owner=g;camera=g.runtimeCamera;head=h;previous=p;shown=g.frac;
+    }
+    if(elapsedNs>=0){
+      float phase=Math.min(1f,elapsedNs/(float)OriginalWorldClock.PERIOD_NS);
+      float lower=nextLegFloor(g.frac,g.currentQ);
+      shown=Math.max(shown,g.frac+(lower-g.frac)*phase);
+    }
+    // Stay just inside the current cell. Only Game may commit the endpoint.
+    shown=Math.min(Math.nextDown(1f),Math.max(shown,g.frac));
+    return shown;
+  }
+}
