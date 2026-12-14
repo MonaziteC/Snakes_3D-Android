@@ -24,7 +24,8 @@ final class Scene implements GLSurfaceView.Renderer {
   RuntimeCamera original;
   Game renderedGame;
   float introFill=1, cellVisibility=1;
-  Game probeReported;
+  Game probeReported, probePending;
+  int probeDraws;
   float[] lines=new float[65536];
   FloatBuffer lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   int lineCount;
@@ -99,7 +100,11 @@ final class Scene implements GLSurfaceView.Renderer {
             "precision mediump float; varying lowp vec3 shade; void"
                 + " main(){gl_FragColor=vec4(shade,1.);}"));
     glLinkProgram(program);
+    int[] linked=new int[1];
+    glGetProgramiv(program,GL_LINK_STATUS,linked,0);
+    if(linked[0]==0)throw new IllegalStateException(glGetProgramInfoLog(program));
     glUseProgram(program);
+    probeReported=probePending=null;probeDraws=0;
     mat = glGetUniformLocation(program, "m");
     fog = glGetUniformLocation(program, "f");
     modelView = glGetUniformLocation(program,"mv");
@@ -562,11 +567,38 @@ final class Scene implements GLSurfaceView.Renderer {
       if(host.game != null && width>0 && height>0){
         render(host.game);
         if(host.renderProbe && host.game.runtimeCamera!=null && probeReported!=host.game){
-          glFinish();
-          probeReported=host.game;
-          android.util.Log.i("SnakesProbe","ready level="+host.getIntent().getStringExtra("probe_level")+" camera="+host.camera+" ticks="+host.game.runtimeCamera.chain.intro.totalUpdates());
+          if(probePending!=host.game){probePending=host.game;probeDraws=0;}
+          // Let the first frame swap before sampling a second complete frame.
+          if(++probeDraws>=2){
+            reportProbe(host.game);
+            probeReported=host.game;
+          }
         }
       }
     }
   }
+  // Diagnostic only: sample actual GLES pixels before the compositor. The
+  // system screenshot remains the mandatory visual release gate.
+  void reportProbe(Game g){
+    int drawError=glGetError();
+    glFinish();
+    ByteBuffer pixels=ByteBuffer.allocateDirect(width*height*4).order(ByteOrder.nativeOrder());
+    glReadPixels(0,0,width,height,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+    int readError=glGetError(),lit=0,sat=0,white=0,n=0;
+    // Same region as the system screenshot (GL has an inverted Y axis).
+    for(int y=(int)(height*.34f);y<(int)(height*.975f);y+=4)
+      for(int x=0;x<width;x+=4){
+        int at=4*(y*width+x),r=pixels.get(at)&255,gc=pixels.get(at+1)&255,b=pixels.get(at+2)&255;
+        int hi=max(r,max(gc,b)),lo=min(r,min(gc,b));
+        if(hi>35)lit++;
+        if(hi-lo>40&&hi>70)sat++;
+        if(lo>100&&hi-lo<35)white++;
+        n++;
+      }
+    android.util.Log.i("SnakesProbe","ready name="+host.probeName+" camera="+host.camera+
+      " ticks="+g.runtimeCamera.chain.intro.totalUpdates()+" tris="+(count/18)+
+      " lines="+(lineCount/12)+" glError="+drawError+"/"+readError+
+      " glLit="+lit+"/"+n+" glSat="+sat+"/"+n+" glWhite="+white+"/"+n);
+  }
+
 }

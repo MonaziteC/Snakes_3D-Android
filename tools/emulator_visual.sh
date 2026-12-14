@@ -5,18 +5,20 @@ adb install -r build/Snakes-0.12.apk
 adb shell wm size 720x1600
 adb shell wm density 320
 adb logcat -c
+adb shell am force-stop io.monazite.snakes
 capture(){
   local level="$1" mode="$2" ticks="$3" name="$4"
-  adb shell am force-stop io.monazite.snakes
-  adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_camera "$mode" --ei probe_ticks "$ticks"
+  echo "Capturing $name ($level / camera $mode / ticks $ticks)"
+  adb shell am start -W -f 0x20000000 -n io.monazite.snakes/.Main --es probe_name "$name" --es probe_level "$level" --ei probe_camera "$mode" --ei probe_ticks "$ticks"
   if [[ "$ticks" -ge 0 ]]; then
-    marker="ready level=$level camera=$mode ticks=$ticks"
+    marker="ready name=$name camera=$mode ticks=$ticks"
     ready=0
     for attempt in $(seq 1 60); do
       if adb logcat -d -s SnakesProbe:I | grep -F "$marker" >/dev/null; then ready=1; break; fi
       sleep 1
     done
     [[ "$ready" == 1 ]] || { echo "GL probe frame not ready: $marker" >&2; exit 1; }
+    adb logcat -d -s SnakesProbe:I | grep -F "$marker"
     sleep 1
   else
     sleep 3

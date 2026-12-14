@@ -30,6 +30,7 @@ public class Main extends Activity {
       LANG = 12;
   volatile int screen, camera;
   boolean renderProbe;
+  String probeName="";
   int index,
       selection,
       chapter,
@@ -194,22 +195,36 @@ public class Main extends Activity {
     root.addView(gl);
     root.addView(hud);
     setContentView(root);
-    // Debug-signed test builds expose a deterministic frame selector for the
-    // emulator only. Normal launches and release builds ignore these extras.
-    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
-      String probe=getIntent().getStringExtra("probe_level");
-      if(probe!=null){
-        for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
-          camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
-          synchronized(Main.this){
-            open(i);
-            int ticks=getIntent().getIntExtra("probe_ticks",-1);
-            if(ticks>=0&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
-            renderProbe=ticks>=0;
-          }
-          break;
-        }
-      }
+    applyRenderProbe(getIntent());
+  }
+
+  // Debug-only probes share a single Activity and EGL surface. Cold restarts
+  // between screenshots can invalidate emulator compositor color buffers.
+  @Override protected void onNewIntent(Intent intent){
+    super.onNewIntent(intent);
+    setIntent(intent);
+    applyRenderProbe(intent);
+  }
+
+  private synchronized void applyRenderProbe(Intent intent){
+    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)==0)return;
+    String probe=intent.getStringExtra("probe_level");
+    if(probe==null)return;
+    for(int i=0;i<order.length;i++){
+      if(!order[i].equals(probe)||probe.startsWith("intro")||probe.equals("level-37"))continue;
+      camera=Math.max(0,Math.min(4,intent.getIntExtra("probe_camera",0)));
+      int ticks=intent.getIntExtra("probe_ticks",-1);
+      probeName=intent.getStringExtra("probe_name");
+      if(probeName==null)probeName=probe;
+      practice=true;stageScore=0;stageLives=3;stageLetters=stageNokia=0;
+      renderProbe=false;
+      open(i);
+      if(ticks>=0&&game.runtimeCamera!=null)
+        for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+      renderProbe=ticks>=0;
+      hud.invalidate();
+      gl.requestRender();
+      break;
     }
   }
 
