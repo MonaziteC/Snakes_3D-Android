@@ -74,20 +74,23 @@ final class LiveCornerRingTest {
   static double[][] mesh(Game g,RuntimeCamera c,int face, NativeCornerRecords.Ring p){
     if(!nativeDirectionalMesh)return sceneAdaptedMesh(g,c,face,p);
     // Native 3f50c/524/538 order and quarter scale, instead of the current Scene side basis.
-    int[] rot=OriginalView.compose(OriginalView.ry(-p.angle[1]),OriginalView.rx(-p.angle[0]));
-    float x=p.position[0]/4096f,z=p.position[2]/4096f;
-    c.beginCell(x,z);
+    final int one=4096, scale=(p.flags&1024)!=0?1638:1024;
+    int[] rot=OriginalView.compose(OriginalView.rx(-p.angle[0]),OriginalView.ry(-p.angle[1]));
+    int[] scaled=OriginalView.compose(new int[]{scale,0,0,0,0,scale,0,0,0,0,scale,0,0,0,0,one},rot);
+    int[] moved=OriginalView.compose(scaled,OriginalView.translation(0,p.position[1],c.terrain.zTranslation(p.position[2])));
+    int[] world=OriginalView.compose(moved,c.terrain.localMatrix(p.position[0]));
     double[][] out=new double[5][];
     for(int i=0;i<5;i++){
-      int sx=SnakeMesh.RING[3*i]>>2,sy=SnakeMesh.RING[3*i+1]>>2,sz=SnakeMesh.RING[3*i+2]>>2;
-      int X=OriginalCameraTarget.mul(rot[0],sx)+OriginalCameraTarget.mul(rot[1],sy)+OriginalCameraTarget.mul(rot[2],sz);
-      int Y=OriginalCameraTarget.mul(rot[4],sx)+OriginalCameraTarget.mul(rot[5],sy)+OriginalCameraTarget.mul(rot[6],sz);
-      int Z=OriginalCameraTarget.mul(rot[8],sx)+OriginalCameraTarget.mul(rot[9],sy)+OriginalCameraTarget.mul(rot[10],sz);
-      float[] v=new float[3];
-      c.world(g,x+X/8192f,(p.position[1]+Y)/8192f,z+Z/8192f,v);
-      out[i]=new double[]{v[0],v[1],v[2]};
+      int sx=SnakeMesh.RING[3*i],sy=SnakeMesh.RING[3*i+1],sz=SnakeMesh.RING[3*i+2];
+      out[i]=new double[3];
+      for(int j=0;j<3;j++){
+        int u=4*j;
+        long q=(long)world[u]*sx+(long)world[u+1]*sy+(long)world[u+2]*sz+((long)world[u+3]<<12);
+        out[i][j]=(q>>12)/4096d;
+      }
     }
-    c.endCell();return out;
+    return out;
+
   }
   static double winding(double[][] a,double[][] b){
     double v=1;int[] faces=SnakeMesh.BODY_F;
@@ -98,6 +101,32 @@ final class LiveCornerRingTest {
       v=Math.min(v,dot(f1,f2)/Math.sqrt(Math.max(1e-18,dot(f1,f1)*dot(f2,f2))));
     }
     return v;
+  }
+  static int[] raster(RuntimeCamera camera,double[] p) {
+    OriginalProjection.Bounds b=new OriginalProjection.Bounds();
+    b.minX=b.minY=0;b.maxX=240<<12;b.maxY=320<<12;b.minW=1;b.maxW=Integer.MAX_VALUE;
+    int[] q={(int)Math.round(p[0]*4096),(int)Math.round(p[1]*4096),(int)Math.round(p[2]*4096),4096};
+    var v=OriginalProjection.project(q,OriginalView.identity(),camera.chain.final48,camera.chain.camera.projection88,b,true,false,0);
+    return new int[]{v.v[0]>>12,v.v[1]>>12,v.flags};
+  }
+  // 8aa8 / 9634–96b4: gfx+508=2 rejects cross<0, +508=1 rejects cross>=0.
+  static int classify(RuntimeCamera camera,double[][] a,double[][] b){
+    int[] f=SnakeMesh.BODY_F;int result=0;
+    for(int k=0;k<f.length;k+=6){
+      double[][] p=new double[6][];int[][] s=new int[6][];
+      for(int j=0;j<6;j++){int i=f[k+j];p[j]=i<5?a[i]:b[i-5];s[j]=raster(camera,p[j]);}
+      double[] u=cross(minus(p[1],p[0]),minus(p[2],p[0])),v=cross(minus(p[4],p[3]),minus(p[5],p[3]));
+      if(dot(u,v)>=0)continue;
+      boolean clipped=false;for(int[] w:s)clipped|=w[2]!=0;
+      if(clipped){result+=1<<12;continue;}
+      int count=0;
+      for(int offset:new int[]{0,3}){
+        int[] x=s[offset],y=s[offset+1],z=s[offset+2];
+        if(NativeSnakeSubmission.accepts(2,x,y,z))count++;
+      }
+      result+=1<<(4*count);
+    }
+    return result;
   }
   static Game instance(Path path,String level)throws Exception{
     return new Game(new ByteArrayInputStream(Files.readAllBytes(path.resolve("maps/"+level))),
@@ -112,6 +141,11 @@ final class LiveCornerRingTest {
     var route=find(g,face);setup(g,route);setup(baseline,route);
     var live=new LiveCornerRing(g);g.ringAudit=live;
     RuntimeCamera c=new RuntimeCamera(g,7,0,true);c.beginGeometryAt(0,0);
+    RuntimeCamera view=new RuntimeCamera(g,OriginalCamera.levelCameraByte(Files.readAllBytes(p.resolve("original/"+name+".dat"))),0);
+    for(int k=0;k<134;k++)view.advanceWorldCamera(g,0);
+    int[] culls=new int[4],actualCulls=new int[4];
+    int currentPairs=0;
+    Scene render=WallHeadGeometryTraceTest.renderer(g,view);render.bodyFaceAudit=new ArrayList<>();
     int ticks=0,negative=0;double min=1,flatMin=1;int bad=0,lagBad=0;
     for(int turn:route.steps){
       int direction=TouchControls.worldHeading(g.heading,turn,face,g.dirs);
@@ -123,6 +157,19 @@ final class LiveCornerRingTest {
         g.stepRound(.046874f,0,false);baseline.stepRound(.046874f,0,false);ticks++;
         yes(g.frac==baseline.frac&&g.currentQ==baseline.currentQ&&g.units==baseline.units
              &&g.head==baseline.head&&g.heading==baseline.heading,"observer changed game");
+        view.advanceWorldCamera(g,0);
+        if(!nativeDirectionalMesh){
+          view.beginGeometry(g);
+          render.count=0;render.bodyFaceAudit.clear();
+          int prev=g.body[Math.min(1,g.length-1)];
+          render.snake(g,g.dx(prev,g.head)*(1-g.frac),g.dz(prev,g.head)*(1-g.frac));
+          for(var pair:render.bodyFaceAudit){
+            var A=Arrays.copyOfRange(pair,0,5);var B=Arrays.copyOfRange(pair,5,10);
+            int cl=classify(view,A,B);
+            for(int x=0;x<4;x++)actualCulls[x]+=(cl>>>(4*x))&15;
+            currentPairs++;
+          }
+        }
         int q=Math.round(g.frac*16384)&4095;
         for(int lag=2;lag+2<live.count()&&lag+2<g.units;lag+=2){
           double w=winding(mesh(g,c,face,live.atLag(lag,q)),mesh(g,c,face,live.atLag(lag+2,q)));
@@ -134,7 +181,10 @@ final class LiveCornerRingTest {
              System.out.printf("  bad %s face%d cell=(%d,%d) frac=%.5f phase=%d lag%d %s/%s yaw %d→%d cos %.5f%n",
                 name,face,g.gridX(g.head),g.gridZ(g.head),g.frac,q,lag,Arrays.toString(h.position),Arrays.toString(t.position),h.angle[1],t.angle[1],w);}
           }
-          if(w<0)negative++;
+          if(w<0){negative++;
+            int cl=classify(view,mesh(g,c,face,live.atLag(lag,q)),mesh(g,c,face,live.atLag(lag+2,q)));
+            for(int x=0;x<4;x++)culls[x]+=(cl>>>(4*x))&15;
+          }
         }
         if(g.head!=before)break;
       }
@@ -142,10 +192,12 @@ final class LiveCornerRingTest {
     }
     System.out.printf(Locale.ROOT,"%s face%d observed commits=%d quarter-events=%d active-turns=%d ticks=%d min BODY_F cos %.5f (%d negative, t%d lag%d), forced flat chart min %.5f%n",
        name,face,live.commits,live.quarters,live.turns,ticks,min,negative,bad,lagBad,flatMin);
+    System.out.printf("cull surviving0/1/2/clipped %s%n",Arrays.toString(culls));
+    if(!nativeDirectionalMesh)System.out.printf("actual Scene body pairs %d cull surviving0/1/2/clipped %s%n",currentPairs,Arrays.toString(actualCulls));
     yes(live.turns>=3&&live.quarters>=14,"moving quarter history not exercised");
   }
   public static void main(String[] args)throws Exception{
-    fixture();Path p=Path.of(args[0],"assets");
+    fixture();NativeSnakeSubmission.selfCheck();Path p=Path.of(args[0],"assets");
     for(boolean mode:new boolean[]{false,true}){
       nativeDirectionalMesh=mode;System.out.println("direct native model rotation="+mode);
       for(String n:new String[]{"level-20","level-26"})for(int f=0;f<2;f++)map(p,n,f);
