@@ -49,6 +49,34 @@ def endpoint_tracking(kind, first=None, armed=False):
         return 'endpoint', True, None
     return None, False, ('candidate-completion' if armed else 'discard-partial')
 
+def default_pickup_award(type_):
+    # 37cb8 accepts a trigger override if its vtable+32 returns != -1.
+    # These defaults apply only when that override does not supply a value.
+    return {0x19000:0,0x1a000:5}[type_]
+
+def route_event_score(board, touches, length, completed):
+    # 436a4 chooses length>>4; 43780,438f4,43974 pass tier into 3d934
+    # and 437d4 separately passes +724 only after endpoint-origin gate.
+    # Score accumulated by the native score-event object, not HUD grouping.
+    tier=board[7+(length>>4)]
+    return len(touches)*tier + (board[11] if completed else 0)
+
+def four_node_trace():
+    # See the 32110 occupancy gate. Assumes no other object occupies the
+    # four route cells and no cancellation before we step the terminal cell.
+    born={}
+    counts=[]
+    for tick,node in enumerate(sweep(4,8)):
+        # Player movement/collection precedes the path's 38d88 trigger pass.
+        if tick>=4:
+            touched=tick-4
+            assert touched in born
+            del born[touched] # 37e44..4c immediately clears board occupancy.
+        if tick<7: # Once completion is signalled, do not assume its clear frame.
+            born.setdefault(node,tick)
+        counts.append(tuple(sorted(born)))
+    return counts
+
 def main():
     # Origin gate, not completion correctness: CLevel 3ab84 must still match
     # both endpoint positions on one native trigger and pass its own gates.
@@ -64,6 +92,15 @@ def main():
     assert entries('bonus_01')[2]==route[0]
     assert route_in_port('bonus_01',2)==route
     board=decode(raw/'bonus_01.dat')
+    from struct import unpack_from
+    config=unpack_from('>12H',(assets/'maps'/'bonus_01').read_bytes())
+    assert config[7:12]==(5,10,15,20,5)
+    assert four_node_trace()[:7]==[(0,),(0,1),(0,1,2),(0,1,2,3),(1,2,3),(1,2,3),(0,1,3)]
+    assert default_pickup_award(0x19000)==0 and default_pickup_award(0x1a000)==5
+    assert route_event_score(config,route,5,True)==25
+    assert route_event_score(config,route[::-1],5,True)==25
+    assert route_event_score(config,route[1:],5,False)==15
+    assert route_event_score(config,route,20,True)==45
     assert route[0] in board[5] and route[-1] in board[6]
     assert all(p in board[4] for p in route[1:-1])
     assert re.search(r'^100,\s*2,\s*1,\s*108,\s*s,\s*0\b',(raw/'bonus_01.lsc').read_text(),re.M)
