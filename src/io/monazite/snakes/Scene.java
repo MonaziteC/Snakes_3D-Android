@@ -408,16 +408,22 @@ final class Scene implements GLSurfaceView.Renderer {
 
   void snake(Game g, float ox, float oz) {
     int color = g.shield > 0 ? 0x37efff : 0xff130d;
-    float dx = (float) cos(g.angle), dz = (float) sin(g.angle), x = 0, z = 0;
+    int targetFace=g.face(g.head);
+    int sourceFace=RuntimeCamera.precedingFace(g);
+    boolean crossing=nativeFaceWorld&&targetFace!=sourceFace;
+    float angle=crossing?g.heading*g.stepAngle():g.angle;
+    float dx = (float) cos(angle), dz = (float) sin(angle), x = 0, z = 0;
     // Body+128 is centered at ±4096 Q12 on the respective native face.
     // Keep Android mesh scale/shape adaptation, but move its ring origin
     // with the same physical position supplied to the original camera.
     float datum=nativeFaceWorld?.5f:0f;
     float headY=nativeFaceWorld?RuntimeCamera.localHeadY(g):0f;
-    section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, headY, 0);
+    float headTilt=crossing?OriginalSnakeHeadPose.tilt(sourceFace,targetFace,RuntimeCamera.faceStepQ12(g)):0f;
+    section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, headY, headTilt);
     faceSet(SnakeMesh.HEAD_F, color);
     ridges(SnakeMesh.HEAD_EDGE);
-    float left = (g.units - 1) * .25f, by = headY, bn = 0;
+    float left = (g.units - 1) * .25f, by = headY, bn = headTilt;
+    float oppositeTilt=crossing?OriginalSnakeHeadPose.localBodyTilt(true):(float)PI;
     for (int i = 1; left > .001f; i++) {
       boolean known = i < g.length;
       float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
@@ -425,12 +431,12 @@ final class Scene implements GLSurfaceView.Renderer {
       if(known && ((boundedBoard()||curve.curved()) && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f || boundedBoard()&&abs(g.z(g.body[i-1])-g.z(g.body[i]))>g.n*.4f)) {
         x=renderDx(g,g.body[i],g.head)-ox; z=renderDz(g,g.body[i],g.head)-oz;
         by=datum+BoardGeometry.surface(g.face(g.body[i]),activeFace);
-        bn=g.face(g.body[i])==activeFace?0:(float)PI;
+        bn=g.face(g.body[i])!=activeFace?oppositeTilt:0f;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
         left-=min(left,1f); continue;
       }
       float endY = known ? datum+BoardGeometry.surface(g.face(g.body[i]),activeFace) : by;
-      float endN = known ? (g.face(g.body[i])==activeFace?0:(float)PI) : bn;
+      float endN = known ? (g.face(g.body[i])!=activeFace?oppositeTilt:0f) : bn;
       float startY=by, startN=bn;
       float horizontal = (float) sqrt(ax * ax + az * az);
       float span = max(horizontal, abs(endY-startY));
