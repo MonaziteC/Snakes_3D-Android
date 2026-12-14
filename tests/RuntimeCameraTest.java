@@ -27,10 +27,51 @@ class RuntimeCameraTest {
       // Compare GL homogeneous X/Y against actual recovered Q12 screen projection.
       c.world(g,0,0,0,pos);checkProjection(c,pos);c.world(g,.4f,.2f,.4f,pos);checkProjection(c,pos);
     }
+    checkShortMotion(g,c,name);
     tested++;
    }
   }
   assert tested>0;System.out.println("Runtime camera: "+tested+" maps, opening, seam continuity and GL projection cross-check.");
+ }
+ // Isolate movement from scripted objectives, pickups and enemies.
+ static void checkShortMotion(Game g,RuntimeCamera c,String name){
+   if(g.n<5)return;
+   java.util.Arrays.fill(g.map,(byte)0);
+   g.rules.clear();g.drops.clear();g.foes.clear();
+   g.training=true;g.bonus=false;g.ending=false;g.wait=false;g.done=false;g.over=false;
+   g.queue=g.second=0;g.heading=0;g.units=16;g.goal=4;g.length=2;
+   g.head=g.previousHead=g.idx(1,g.n/2,0);
+   g.body[0]=g.head;g.body[1]=g.idx(0,g.n/2,0);
+   g.frac=0;
+   int start=g.head;
+   g.move();
+   assert g.previousHead==start && g.head==g.next(start,0):name+" move history";
+   g.frac=.25f;
+   float x=RuntimeCamera.headX(g),z=RuntimeCamera.headZ(g);
+   assert Math.abs(x-(g.x(start)+.25f))<.001f:name+" normal interpolation";
+   g.shield=0;g.invulnerable=0;g.fill=false;
+   g.hit(16);
+   assert g.units==4 && g.length==1:name+" minimum length";
+   assert Math.abs(RuntimeCamera.headX(g)-x)<.001f && Math.abs(RuntimeCamera.headZ(g)-z)<.001f:name+" shrink changed position";
+   assert Math.abs(g.motionOffsetX()+.75f)<.001f:name+" map offset lost";
+   g.frac=1;
+   float end=RuntimeCamera.headX(g);
+   g.frac=0;
+   g.move();
+   assert g.length==1:name+" minimum length move";
+   assert Math.abs(RuntimeCamera.headX(g)-end)<.001f:name+" discontinuity at grid step";
+   for(int i=0;i<=4;i++){
+     g.frac=i*.25f;
+     float expected=end+g.frac;
+     assert Math.abs(RuntimeCamera.headX(g)-expected)<.001f:name+" short snake interpolation";
+     c.sample(g);c.beginGeometry(g);
+     assert Math.abs(c.body.position[0]/4096f-expected)<.001f:name+" camera target";
+     assert Math.abs(c.geometryX-expected)<.001f:name+" geometry origin";
+   }
+   g.power=2;g.use();
+   assert g.previousHead==g.head && g.motionOffsetX()==0 && g.motionOffsetZ()==0:name+" teleport history";
+   g.reset();
+   assert g.previousHead==g.head && g.motionOffsetX()==0 && g.motionOffsetZ()==0:name+" reset history";
  }
  static void checkProjection(RuntimeCamera c,float[] pos){
    float[] m=new float[16],view=new float[16];

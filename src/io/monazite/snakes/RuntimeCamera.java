@@ -27,8 +27,8 @@ final class RuntimeCamera {
     beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
-  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
-  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
+  static float headX(Game g){return g.x(g.head)+g.motionOffsetX();}
+  static float headZ(Game g){return g.z(g.head)+g.motionOffsetZ();}
   void sample(Game g){
     float x=headX(g),z=headZ(g);
     int qx=Math.round(x*4096),qz=Math.round(z*4096);

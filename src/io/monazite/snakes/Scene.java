@@ -292,18 +292,22 @@ final class Scene implements GLSurfaceView.Renderer {
     ridges(SnakeMesh.HEAD_EDGE);
     float left = (g.units - 1) * .25f, by = 0, bn = 0;
     for (int i = 1; left > .001f; i++) {
-      boolean known = i < g.length;
-      float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
-      float az = known ? g.dz(g.body[i - 1], g.body[i]) + (i == 1 ? oz : 0) : dz * left;
-      if(known && ((boundedBoard()||curve.curved()) && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f || boundedBoard()&&abs(g.z(g.body[i-1])-g.z(g.body[i]))>g.n*.4f)) {
-        x=renderDx(g,g.body[i],g.head)-ox; z=renderDz(g,g.body[i],g.head)-oz;
-        by=BoardGeometry.surface(g.body[i]/g.area,activeFace);
-        bn=g.body[i]/g.area==activeFace?0:(float)PI;
+      // A one-cell snake still has a real last movement segment.
+      boolean lastStep = i == 1 && !g.wait && g.previousHead != g.head;
+      boolean known = lastStep || i < g.length;
+      int from = known ? g.body[i - 1] : g.head;
+      int to = lastStep ? g.previousHead : known ? g.body[i] : g.head;
+      float ax = known ? g.dx(from, to) + (i == 1 ? ox : 0) : dx * left;
+      float az = known ? g.dz(from, to) + (i == 1 ? oz : 0) : dz * left;
+      if(known && ((boundedBoard()||curve.curved()) && abs(g.x(from)-g.x(to))>g.n/2f || boundedBoard()&&abs(g.z(from)-g.z(to))>g.n*.4f)) {
+        x=renderDx(g,to,g.head)-ox; z=renderDz(g,to,g.head)-oz;
+        by=BoardGeometry.surface(to/g.area,activeFace);
+        bn=to/g.area==activeFace?0:(float)PI;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
         left-=min(left,1f); continue;
       }
-      float endY = known ? BoardGeometry.surface(g.body[i]/g.area,activeFace) : by;
-      float endN = known ? (g.body[i]/g.area==activeFace?0:(float)PI) : bn;
+      float endY = known ? BoardGeometry.surface(to/g.area,activeFace) : by;
+      float endN = known ? (to/g.area==activeFace?0:(float)PI) : bn;
       float startY=by, startN=bn;
       float horizontal = (float) sqrt(ax * ax + az * az);
       float span = max(horizontal, abs(endY-startY));
@@ -376,10 +380,7 @@ final class Scene implements GLSurfaceView.Renderer {
     activeFace = drawFace = side;
     curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
     boolean hex = g.dirs == 6;
-    int prev = g.wait ? g.head : g.body[min(1, g.length - 1)];
-    float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
-    if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
-    if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
+    float ox = g.motionOffsetX(), oz = g.motionOffsetZ();
     float frameDt=cameraGame==g?max(0,min(.1f,time-lastClock)):0;
     cameraPeek=cameraGame==g?VisualMotion.approach(cameraPeek,g.peek,frameDt,14):g.peek;
     float camAngle = menu ? time * .14f : preview ? .8f + time * .22f : g.angle + cameraPeek;

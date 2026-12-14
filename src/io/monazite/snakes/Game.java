@@ -45,6 +45,8 @@ final class Game {
   int[] style, body = new int[256], colors, fx = new int[32], fxType = new int[32];
   float[] fxTime = new float[32], fxDuration = new float[32];
   byte[] map;
+  // Movement history is independent of the number of occupied body cells.
+  int previousHead;
   int head,
       length,
       goal = 4,
@@ -193,6 +195,22 @@ final class Game {
     return delta(z(p) - z(q), n * (dirs == 6 ? .8660254f : 1));
   }
 
+  // Shared render-space interpolation: never derive the last step from body[1].
+  // Nonperiodic terrain must not interpolate across a discontinuous board seam.
+  int motionStart() { return wait ? head : previousHead; }
+
+  float motionOffsetX() {
+    int p = motionStart();
+    if (rawMode != 2 && abs(x(p) - x(head)) > n / 2f) return 0;
+    return dx(p, head) * (1 - frac);
+  }
+
+  float motionOffsetZ() {
+    int p = motionStart();
+    if (rawMode != 2 && abs(z(p) - z(head)) > n * .4f) return 0;
+    return dz(p, head) * (1 - frac);
+  }
+
   int next(int p, int d) {
     int x = p % n, z = p % area / n;
     d = (d + dirs) % dirs;
@@ -206,7 +224,7 @@ final class Game {
   }
 
   void reset() {
-    head = spawn;
+    head = previousHead = spawn;
     length = 1;
     units = 5;
     launchingGrowth = true;
@@ -408,7 +426,7 @@ final class Game {
         sound.play("hyperspace2_2");
       }
       length = 1;
-      body[0] = head;
+      body[0] = previousHead = head;
       invulnerable = 1;
     }
     power = 0;
@@ -581,7 +599,11 @@ final class Game {
             break;
           }
         }
-        if (wall(p)) return;
+        if (wall(p)) {
+          // No step was committed; do not replay the previous segment.
+          previousHead = head;
+          return;
+        }
       }
     }
     if (landing(head, p) != p) {
@@ -599,6 +621,7 @@ final class Game {
       }
     if (length < goal) length++;
     System.arraycopy(body, 0, body, 1, length - 1);
+    previousHead = head;
     body[0] = head = p;
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
