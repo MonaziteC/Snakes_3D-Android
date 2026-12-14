@@ -509,7 +509,7 @@ final class Scene implements GLSurfaceView.Renderer {
     if(original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
     int hx = g.head % g.n, hz = g.head % g.area / g.n;
-    float row = hex ? .8660254f : 1;
+    float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
     if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
     System.arraycopy(g.colors,0,pathColors,0,pathColors.length);
@@ -532,7 +532,7 @@ final class Scene implements GLSurfaceView.Renderer {
         // Each periodic cell appears once. Tile vertices stay in the chosen chart.
         if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
         int p = g.idx(hx + dx, hz + dz, side);
-        float x = dx - ox + (hex ? (((hz + dz) & 1) - (hz & 1)) * .5f : 0), z = dz * row - oz;
+        float x = dx - ox + g.gridRowOffset(hz + dz) - g.gridRowOffset(hz), z = dz * row - oz;
         int t = g.tile(p), c = pathColors[p];
         if (g.gap(p)) continue;
         if (t == 2) c = 0x22ff41;

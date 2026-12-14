@@ -16,6 +16,23 @@ class RuntimeCameraTest {
     Game g=new Game(m,l,name,id->{});
     int level=OriginalCamera.levelCameraByte(Files.readAllBytes(Paths.get("assets/original",name+".dat")));
     RuntimeCamera c=new RuntimeCamera(g,level,0);
+    if(name.equals("level-07")||name.equals("level-20")){
+      assert g.dirs==6;
+      for(int f=0;f<2;f++){
+        int p=g.idx(3,6,f),q=g.idx(3,7,f);
+        assert Math.round(g.x(p)*4096)==12288;
+        assert Math.round(g.x(q)*4096)==14336;
+        assert Math.round(g.z(p)*4096)==21282;
+        assert Math.round(g.z(q)*4096)==24829;
+        assert Math.round(g.dz(q,p)*4096)==3547;
+      }
+    }
+    if(name.equals("level-17")||name.equals("level-20")){
+      int z=name.equals("level-17")?8:0;
+      assert g.rawMode==7;
+      assert g.tile(g.idx(0,z,0))==7 && g.tile(g.idx(0,z,1))==7;
+      assert g.gap(g.idx(0,z,0)) && g.gap(g.idx(0,z,1));
+    }
     float[] vp=new float[16],view=new float[16],pos=new float[3];
     assert c.opening()&&c.introTerrainFlag();
     for(int i=1;i<=133;i++){
