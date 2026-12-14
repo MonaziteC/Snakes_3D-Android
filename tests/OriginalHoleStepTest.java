@@ -36,6 +36,21 @@ final class OriginalHoleStepTest {
       check(escape == regular, "previous face differs: honor the supplied lateral candidate");
       int reverseCross = OriginalHoleStep.chooseStep(aperture, regular, next, area, true);
       check(reverseCross == area + aperture, "vertical step is symmetric on both faces");
+      int tunnel = OriginalHoleStep.chooseStep(area + regular, regular, area + aperture, area,
+          false, true);
+      check(tunnel == regular, "explicit Tunnel request overrides aperture and face-history guards");
+      check(OriginalHoleStep.chooseStep(tunnel, area + regular, aperture, area, false)
+          == aperture, "cleared Tunnel request does not repeat");
+      for (int dirs : new int[]{4, 6}) {
+        for (int heading = 0; heading < dirs; heading++) {
+          int h = OriginalHoleStep.onDestinationFace(heading, 1, 0, dirs);
+          check(h == (heading + dirs / 2) % dirs, "preserve raw heading at the opposite face");
+          check(OriginalHoleStep.onDestinationFace(h, 0, 1, dirs) == heading,
+              "face-frame conversion must be reversible");
+          check(OriginalHoleStep.onDestinationFace(h, 0, 0, dirs) == h,
+              "no heading remap on a same-face step");
+        }
+      }
     }
   }
 }
