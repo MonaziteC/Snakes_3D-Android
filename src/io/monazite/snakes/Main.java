@@ -32,6 +32,7 @@ public class Main extends Activity {
   private boolean playTouchStream;
   private final int[] hudScreenOrigin=new int[2];
   boolean renderProbe;
+  OriginalInputTrace inputTiming;
   private final OriginalWorldClock worldClock = new OriginalWorldClock(System::nanoTime);
   private final android.os.Handler worldHandler = new android.os.Handler(android.os.Looper.getMainLooper());
   private Runnable pendingWorldTick;
@@ -60,9 +61,13 @@ public class Main extends Activity {
 
   private void postWorldTick() {
     long ticket = worldClock.generation();
-    long left = worldClock.deadline() - System.nanoTime();
+    long due = worldClock.deadline();
+    long left = due - System.nanoTime();
     pendingWorldTick = () -> {
+      OriginalInputTrace timing=inputTiming;
+      if(timing!=null)timing.mark(OriginalInputTrace.WORLD_DISPATCH,-1,0,0,due);
       synchronized (this) {
+        if(timing!=null)timing.mark(OriginalInputTrace.WORLD_LOCK_ENTER,-1,0,0,due);
         if (worldClock.generation() != ticket) return;
         pendingWorldTick = null;
         if (!worldActive()) { stopWorldClock(); return; }
@@ -83,7 +88,19 @@ public class Main extends Activity {
 
   private void tickWorldAndOpening(float dt) {
     boolean alreadyDying=game.dying();
+    OriginalInputTrace timing=inputTiming;
+    int owner=0,turn=0,beforeApplied=0,beforeForced=0;
+    if(timing!=null){
+      owner=game.queueOwner;turn=game.queue;
+      beforeApplied=game.turnEvents;beforeForced=game.forcedTurnEvents;
+    }
     game.stepRound(dt,camera,multiTouchProbe==0);
+    if(timing!=null){
+      if(game.turnEvents>beforeApplied)timing.mark(OriginalInputTrace.WORLD_APPLIED,owner,turn,game.heading,game.ticks);
+      else if(game.forcedTurnEvents>beforeForced)timing.mark(OriginalInputTrace.WORLD_FORCED,owner,turn,game.lastTurnSuppression,game.ticks);
+      else if(turn!=0&&(game.queue==0||game.queueOwner!=owner))timing.mark(OriginalInputTrace.WORLD_DROPPED,owner,turn,game.queueOwner,game.ticks);
+      timing.mark(OriginalInputTrace.WORLD_END,game.queueOwner,game.currentQ,Float.floatToRawIntBits(game.frac),game.ticks);
+    }
     if(!alreadyDying&&game.dying())clearInput();
   }
 
@@ -286,6 +303,7 @@ public class Main extends Activity {
     // Debug-signed test builds expose a deterministic frame selector for the
     // emulator only. Normal launches and release builds ignore these extras.
     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
+      if(getIntent().getBooleanExtra("probe_touch_timing",false))inputTiming=new OriginalInputTrace();
       String probe=getIntent().getStringExtra("probe_level");
       if(probe!=null){
         for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
@@ -486,6 +504,11 @@ public class Main extends Activity {
   // Route PLAY at the Activity window entry. Preserve the owner until last UP or CANCEL.
   @Override public boolean dispatchTouchEvent(MotionEvent event) {
     int kind=event.getActionMasked();
+    if(inputTiming!=null&&(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN)){
+      int at=event.getActionIndex();
+      inputTiming.mark(OriginalInputTrace.ANDROID_DOWN,event.getPointerId(at),screen,kind,
+          android.os.SystemClock.uptimeMillis()-event.getEventTime());
+    }
     if(kind==MotionEvent.ACTION_DOWN)
       playTouchStream=screen==PLAY&&hud!=null&&hud.isShown()&&hud.getWidth()>0;
     if(!playTouchStream) return super.dispatchTouchEvent(event);
@@ -498,12 +521,16 @@ public class Main extends Activity {
         hud.probeRoute("window",event.getPointerId(0),null,local.getX(),local.getY());
       return hud.dispatchTouchEvent(local);
     } finally {
+      if(inputTiming!=null&&(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN))
+        inputTiming.mark(OriginalInputTrace.ANDROID_RETURN,event.getPointerId(event.getActionIndex()),screen,kind,event.getEventTime());
       local.recycle();
       if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL)playTouchStream=false;
     }
   }
 
   private void clearInput() {
+    if(inputTiming!=null&&game!=null&&game.queue!=0)
+      inputTiming.mark(OriginalInputTrace.CANCEL,game.queueOwner,game.queue,screen,game.ticks);
     controls.clear();
     if (hud != null) { hud.menuTouches.clear(); hud.playTouches.clear(); }
     if (game != null) { game.boost=false; game.brake=false; game.peek=0; game.clearTurns(); }
@@ -524,7 +551,11 @@ public class Main extends Activity {
   private void playPress(int owner, TouchControls.Action action) {
     if (screen != PLAY || game == null || renderProbe
         || (game.dying() && action!=TouchControls.Action.PAUSE)
-        || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+        || (game.runtimeCamera != null && game.runtimeCamera.opening())) {
+      if(inputTiming!=null)inputTiming.mark(OriginalInputTrace.DOWN_GUARD,owner,action.ordinal(),screen,
+          game==null?-1:(game.dying()?1:0)|(renderProbe?2:0)|(game.runtimeCamera!=null&&game.runtimeCamera.opening()?4:0));
+      return;
+    }
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
     boolean accepted=false;
     switch (action) {
@@ -554,7 +585,10 @@ public class Main extends Activity {
         // Both input ownership and consumption stay unchanged; don't buzz for
         // a first-slot turn the next native vertical step is forced to ignore.
         boolean nextForced=game.queue==0&&game.forcedTurnReason()!=Game.TURN_NONE;
+        int slot=game.queue==0?1:2;
         game.turn(relative,owner);
+        if(inputTiming!=null)inputTiming.mark(OriginalInputTrace.QUEUED,owner,relative,
+            slot|(nextForced?4:0)|(before!=0?8:0),game.ticks);
         accepted=!nextForced&&(before!=relative||beforeOwner!=owner);
         break;
       }
@@ -676,6 +710,9 @@ public class Main extends Activity {
     }
 
     private void probeRoute(String phase,int pointer,TouchControls.Action action,float x,float y){
+      if(inputTiming!=null&&(phase.equals("down-control")||phase.equals("down-playfield")))
+        inputTiming.mark(OriginalInputTrace.RESOLVE,pointer,action==null?-1:action.ordinal(),
+            (phase.equals("down-control")?1:0),game==null?-1:game.ticks);
       if(frameProbeGame!=game)return;
       android.util.Log.i("SnakesProbeInput","ROUTE case="+frameProbeCase+" "+phase
           +" id="+pointer+" action="+action+" x="+x+" y="+y
@@ -1396,18 +1433,29 @@ public class Main extends Activity {
     }
 
     public boolean onTouchEvent(MotionEvent e) {
+      int kind=e.getActionMasked();
+      boolean down=kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN;
+      OriginalInputTrace timing=inputTiming;
+      int pointer=down?e.getPointerId(e.getActionIndex()):-1;
+      if(timing!=null&&down)timing.mark(OriginalInputTrace.HUD_BEFORE_LOCK,pointer,0,0,e.getEventTime());
       synchronized (Main.this) {
-        int kind=e.getActionMasked();
+        if(timing!=null&&down)timing.mark(OriginalInputTrace.HUD_LOCK_ENTER,pointer,0,0,e.getEventTime());
         if(kind==MotionEvent.ACTION_CANCEL){
           // Cancel only the touchscreen stream. Physical keys are separate owners.
           TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
           controls.releaseTouch();
           menuTouches.clear();playTouches.clear();
-          if(game!=null){game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);}
+          if(game!=null){
+            if(timing!=null)timing.mark(OriginalInputTrace.CANCEL,game.queueOwner,game.queue,game.second,game.ticks);
+            game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);
+          }
           invalidate();return true;
         }
         int i=e.getActionIndex(),id=e.getPointerId(i);
-        if(viewport==null) return true;
+        if(viewport==null){
+          if(timing!=null&&down)timing.mark(OriginalInputTrace.DOWN_GUARD,pointer,-1,screen,8);
+          return true;
+        }
         float x=viewport.x(e.getX(i)),y=viewport.y(e.getY(i));
         if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
           if (layoutScreen!=screen&&screen!=PLAY){
