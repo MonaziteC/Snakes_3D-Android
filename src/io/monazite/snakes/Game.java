@@ -892,8 +892,9 @@ final class Game {
     }
     if (wait || over || dying()) return;
     tick();
-    int microQ = currentQ >> 2; // SIS 0x4274c..4276c, configured pace factor 4096.
-    speed = (4 * microQ) * HZ / 65536f;
+    // SIS +284 accumulates Q/4 per microstep; 43a20 crosses a segment at
+    // 4096 and 42b94 subtracts 16384 per cell, not 65536.
+    speed = (4 * (currentQ >> 2)) * HZ / 16384f;
     // Preserve the port's initial frac=1 launch commit, then four original microsteps.
     if (frac >= 1) {
       frac -= 1;
@@ -901,11 +902,16 @@ final class Game {
     }
     for (int i = 0; i < 4 && !wait && !over && !done && !dying(); ++i) {
       int oldSegment = (int)(frac * 4);
-      frac += microQ / 65536f;
-      if ((int)(frac * 4) != oldSegment) segment();
-      if (frac >= 1) {
-        frac -= 1;
-        move();
+      // Original 426f8 rereads currentQ on each invocation; a hit can slow
+      // the next invocation in this same outer round.
+      frac += (currentQ >> 2) / 16384f;
+      int lastSegment = (int)(frac * 4);
+      for(int j=oldSegment; j<lastSegment && !wait && !over && !done && !dying(); ++j) {
+        segment(); // 43a48 returns to 427cc for each threshold crossed.
+        if (j==3) {
+          frac -= 1;
+          move();
+        }
       }
     }
     checkCompletion();
