@@ -592,9 +592,12 @@ final class Scene implements GLSurfaceView.Renderer {
     float left = (g.units - 1) * .25f, by = headY, bn = headTilt;
     float oppositeTilt=crossing?OriginalSnakeHeadPose.localBodyTilt(true):(float)PI;
     float ringDue=nativeFaceWorld?OriginalSnakeRingStations.firstDistance(presentationFrac):.5f;
-    boolean planarBodyResidual=nativeFaceWorld&&g.rawMode==2&&g.dirs==4&&!crossing
+    boolean ordinaryBody=nativeFaceWorld&&!crossing
         &&!g.training&&!g.wait&&!g.launching&&!g.dying()&&g.respawn==null&&!g.done&&!g.over&&g.flip==0;
-    float ringResidual=planarBodyResidual?ringDue-OriginalSnakeRingStations.VISIBLE_INTERVAL:0f;
+    boolean planarBodyResidual=ordinaryBody&&g.rawMode==2&&g.dirs==4;
+    boolean followLeg=ordinaryBody&&!g.ending&&!original.opening()
+        &&(planarBodyResidual||g.rawMode==7&&g.dirs==6);
+    float ringResidual=(planarBodyResidual||followLeg)?ringDue-OriginalSnakeRingStations.VISIBLE_INTERVAL:0f;
     int retained=planarBodyResidual&&presentationFrac>=0&&presentationFrac<1
         ?retainedStraightTail(g,1+(int)Math.ceil(max(0,left-presentationFrac)),RuntimeCamera.geometryPrevious(g)):-1;
     int knownCount=retained>=0?retained+1:g.length;
@@ -654,17 +657,35 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         // SIS 3f3d4–3f494 keeps the selected even records, but adds each
         // record's own position/angle vectors times the unconsumed quarter.
-        // Our exact subset is known flat, square, unit-length, unrotated
-        // history: position advances along its stored axis; angle delta is zero.
-        // Keep path accounting and unproved corners/face changes/tail separate.
+        // Preserve the ring schedule and the tail. On adjacent same-face legs,
+        // approximate the tangent by sampling the path 1/8 step on either side.
         float rx=x,rz=z;
         if(ringResidual>0&&visibleRing&&known&&(retained>=0?left>.001f:left>=OriginalSnakeRingStations.RECORD_PHASE)
-            &&by==headY&&bn==headTilt&&tx==dx&&tz==dz&&travelled>=ringResidual
+            &&by==headY&&bn==headTilt&&travelled>=ringResidual
             &&Math.abs(horizontal-phaseSpan)<1e-4f
             &&g.onMap(from)&&g.onMap(to)&&g.face(from)==targetFace
             &&g.face(to)==targetFace&&!g.gap(from)&&!g.gap(to)) {
-          rx+=dx*ringResidual;
-          rz+=dz*ringResidual;
+          if(followLeg&&abs(g.gridX(from)-g.gridX(to))<=1&&abs(g.gridZ(from)-g.gridZ(to))<=1) {
+            rx+=ringResidual*g.dx(from,to);
+            rz+=ringResidual*g.dz(from,to);
+            boolean older=distance<.0001f;
+            float overlap=.125f-(older?ringResidual:travelled-ringResidual);
+            int k=older?i+1:i-2;
+            if(k>=0&&k<knownCount&&(older||overlap>0)) {
+              int other=retained>=0?g.presentationBodyCell(k):g.body[k],pivot=older?to:from;
+              if(g.onMap(other)&&!g.gap(other)&&g.face(other)==targetFace
+                  &&abs(g.gridX(other)-g.gridX(pivot))<=1&&abs(g.gridZ(other)-g.gridZ(pivot))<=1) {
+                float w=max(0,overlap)*(older?1:-1);
+                float mx=dx*(.25f-abs(w))+w*g.dx(pivot,other);
+                float mz=dz*(.25f-abs(w))+w*g.dz(pivot,other);
+                float len=(float)sqrt(mx*mx+mz*mz);
+                if(len>.01f) {tx=mx/len;tz=mz/len;}
+              }
+            }
+          } else if(planarBodyResidual&&tx==dx&&tz==dz) {
+            rx+=dx*ringResidual;
+            rz+=dz*ringResidual;
+          }
         }
         section(SnakeMesh.RING, 15, rx, rz, tx, tz, by, bn);
         faceSet(SnakeMesh.BODY_F, color);
