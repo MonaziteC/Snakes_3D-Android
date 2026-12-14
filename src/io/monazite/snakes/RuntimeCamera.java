@@ -90,6 +90,8 @@ final class RuntimeCamera {
   void update(Game g,float dt,int selected){update(g,dt,selected,false);}
   void update(Game g,float dt,int selected,boolean present){
     renderYawActive=false;
+    // The state10 camera is advanced exactly once by Game.stepRound.
+    if(g.respawn!=null&&g.respawn.state==10)return;
     accumulator+=Math.max(0,dt)*Game.HZ;
     while(accumulator>=1){
       accumulator-=1;
@@ -113,7 +115,11 @@ final class RuntimeCamera {
         &&!g.dying()&&!g.done&&!g.over&&g.respawn==null&&g.flip<=0
         &&precedingFace(g)==face(g)&&chain.camera.view.f1b4==0&&g.peek==0&&OriginalSegmentPresentation.eligible(g);
   }
-  void advanceWorldCamera(Game g,int selected){
+  void advanceWorldCamera(Game g,int selected){advanceWorldCamera(g,selected,-1);}
+  void advanceDeathCamera(Game g,int selected,int yaw){
+    advanceWorldCamera(g,selected,yaw);
+  }
+  private void advanceWorldCamera(Game g,int selected,int deathYaw){
     renderYawActive=false;
     // Smooth actual raw-direction changes at the existing visual rate. An
     // aperture/edge changes pitch only, because rawYawQ12 is unchanged.
@@ -123,7 +129,8 @@ final class RuntimeCamera {
     else {
       if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
       // SIS state10 updates gfx+436 by +17 before 24ee0; palette is separate.
-      if(g.respawn!=null&&g.respawn.state!=5)chain.camera.view.f1b4=g.respawn.yawOffset;
+      if(deathYaw>=0)chain.camera.view.f1b4=deathYaw;
+      else if(g.respawn!=null&&g.respawn.state!=5)chain.camera.view.f1b4=g.respawn.yawOffset;
       else if(g.completionScene!=null)chain.camera.view.f1b4=g.completionScene.yawQ12;
       chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
     }

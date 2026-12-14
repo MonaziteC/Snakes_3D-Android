@@ -970,7 +970,13 @@ final class Game {
     }
     boolean opening=c!=null&&c.opening();
     if(respawn!=null) {
+      OriginalRespawnTimeline round=respawn;
+      boolean deathCamera=round.state==10;
       worldTick(dt);
+      // SIS 2a2b0..2a2dc: dispatch +17 yaw, update world, then camera.
+      // Keep the dispatched round on the stack: the final-life callback clears
+      // respawn before its last camera matrix is rendered.
+      if(deathCamera&&c!=null)c.advanceDeathCamera(this,selected,round.yawOffset);
       if(respawn!=null&&respawn.resetSnake) {
         // State 5 initialization precedes its 100 and 33 callbacks.
         openingPickupTick(); // original state-5 phase-0 CLevel update at 29448.

@@ -32,6 +32,7 @@ java -ea -cp build/tests io.monazite.snakes.OriginalTurnRouteTraceTest
 java -ea -cp build/tests io.monazite.snakes.OriginalSnakeHeadPoseTest
 java -ea -cp build/tests io.monazite.snakes.OriginalFlipProjectionTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathFlowTest
+java -ea -cp build/tests io.monazite.snakes.DeathCameraCadenceTest
 java -ea -cp build/tests io.monazite.snakes.OriginalRespawnTimelineTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathLifeLayoutTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathLifePixelsTest

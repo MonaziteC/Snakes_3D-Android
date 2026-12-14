@@ -1,0 +1,5 @@
+# Fixed state10 camera cadence
+
+S60 state10 dispatch 2a294 uses 2a2b0–2a2dc to reset/increment the native +0x436/effective f1b4 yaw by +17 mod4096 before 267dc and then camera getter/render-state update 24ee0. Android was forwarding the world yaw field from an independently throttled HUD accumulator, not from that callback. Advance the camera once in the state10 world path; a last-life round must keep its final yaw value even after clearing the respawn objects. State3 camera behavior, CExplosion trajectory models, death RGB444 compositing, and original life HUD phases beyond those already connected are independent, and not claimed repaired.
+
+Java fixture runs authored fatal walls in L01/L03, with no fake collision or elapsed clock. It checks one life debit, 96/96 Q12 matrices, wraparound, pause and equal matrices across zero versus five intervening HUD updates, last life, and the existing 4 + 1 initialization + 100 + 33 callback respawn. The ordinary level clock starts after the true opening; there is no invented numerical death countdown. Drawn pixels / input on Android are not tested here.
