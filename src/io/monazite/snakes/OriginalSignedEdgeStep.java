@@ -9,7 +9,7 @@ final class OriginalSignedEdgeStep {
  record Pos(int x,int z,int face) {}
  enum Kind { HORIZONTAL, PERIODIC, APERTURE, OUTER }
  record Step(Pos target,int rawHeading,Kind kind) {}
- static final int[] S={1,2,4,8}, H={129,130,131,132,133,134};
+ static final int[] S_CANON={8,1,4,2}, H_CANON={130,132,131,129,133,134};
  private static boolean bounded(int mode) {return mode==3||mode==7;}
  private static boolean periodic(int mode) {return mode==1||mode==2||mode==8;}
  static boolean inBoard(Pos p,int width,int depth){

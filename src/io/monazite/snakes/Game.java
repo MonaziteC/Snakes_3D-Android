@@ -171,8 +171,31 @@ final class Game {
     return side * area + ((z % n + n) % n) * n + (x % n + n) % n;
   }
 
-  int tile(int p) {
-    return map[p] - 1;
+  boolean edgeMode() { return doubleSided && !training && (rawMode == 3 || rawMode == 7); }
+  boolean onMap(int p) { return p >= 0 && p < 2 * area; }
+  private int edgeSpan() { return n + 2; }
+  private int edgeArea() { return edgeSpan() * edgeSpan(); }
+
+  int coordinate(int x, int z, int side) {
+    if (x >= 0 && z >= 0 && x < n && z < n) return side*area+z*n+x;
+    if (!edgeMode() || x < -1 || z < -1 || x > n || z > n || side < 0 || side > 1)
+      throw new IllegalArgumentException("coordinate outside the native edge apron");
+    return 2*area+side*edgeArea()+(z+1)*edgeSpan()+x+1;
+  }
+
+  int face(int p) { return onMap(p) ? p / area : (p-2*area)/edgeArea(); }
+  int gridX(int p) { return onMap(p) ? p % n : ((p-2*area)%edgeArea())%edgeSpan()-1; }
+  int gridZ(int p) { return onMap(p) ? (p % area) / n : ((p-2*area)%edgeArea())/edgeSpan()-1; }
+  int tile(int p) { return onMap(p) ? map[p]-1 : -1; } // native 37f1c returns no flags outside.
+  int edgeProjectedNext(int p,int selected,int committed) {
+    int side=face(p);
+    int[] raw=dirs==4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
+    int si=Math.floorMod(selected+(side==0?dirs/2:0),dirs);
+    int ci=Math.floorMod(committed+(side==0?dirs/2:0),dirs);
+    var step=OriginalSignedEdgeStep.step(rawMode,dirs==6,n,n,
+        new OriginalSignedEdgeStep.Pos(gridX(p),gridZ(p),side),
+        -1,raw[ci],raw[si],false);
+    return coordinate(step.target().x(),step.target().z(),step.target().face());
   }
 
   // CLevel placement 0x35bc0..0x35c1c: x+=2048 on odd rows,
@@ -182,11 +205,11 @@ final class Game {
   float gridRowOffset(int row) { return dirs == 6 ? (row & 1) * .5f : 0f; }
 
   float x(int p) {
-    return p % n + gridRowOffset(p % area / n);
+    return gridX(p) + gridRowOffset(gridZ(p));
   }
 
   float z(int p) {
-    return (p % area / n) * gridRowSpacing();
+    return gridZ(p) * gridRowSpacing();
   }
 
   float delta(float v, float span) {
@@ -194,15 +217,15 @@ final class Game {
   }
 
   float dx(int p, int q) {
-    return delta(x(p) - x(q), n);
+    return edgeMode() ? x(p)-x(q) : delta(x(p) - x(q), n);
   }
 
   float dz(int p, int q) {
-    return delta(z(p) - z(q), n * gridRowSpacing());
+    return edgeMode() ? z(p)-z(q) : delta(z(p) - z(q), n * gridRowSpacing());
   }
 
   int next(int p, int d) {
-    int x = p % n, z = p % area / n;
+    int x = gridX(p), z = gridZ(p);
     d = (d + dirs) % dirs;
     if (d == 0) x++;
     else if (d == dirs / 2) x--;
@@ -210,7 +233,7 @@ final class Game {
       if (dirs == 6) x += (z & 1) - (d == 2 || d == 4 ? 1 : 0);
       z += d < dirs / 2 ? 1 : -1;
     }
-    return idx(x, z, p / area);
+    return idx(x, z, face(p));
   }
 
   private int previousCommittedHead = -1;
@@ -265,7 +288,7 @@ final class Game {
 
   // Some maps store a single mask for a hole through the whole board.
   boolean gap(int p) {
-    return tile(p) == 7 || tile((p + area) % (2 * area)) == 7;
+    return onMap(p) && (tile(p) == 7 || tile((p + area) % (2 * area)) == 7);
   }
 
   int landing(int from, int to) {
@@ -413,7 +436,7 @@ final class Game {
       if (power == 2) {
         effect(head,5);
         previousCommittedHead = -1;
-        head = (head + area) % (2 * area);
+        head = coordinate(gridX(head),gridZ(head),1-face(head));
         effect(head,5);
         flip = .45f;
         say(387);
@@ -421,7 +444,7 @@ final class Game {
       } else {
         effect(head,6);
         for (int i = 0; i < area; i++) {
-          int p = rng.nextInt(area) + head / area * area;
+          int p = rng.nextInt(area) + face(head) * area;
           if (!wall(p) && !gap(p)) {
             head = p;
             break;
@@ -464,7 +487,7 @@ final class Game {
             break;
           }
         for (int p = 0; p < map.length; p++) {
-          if ((predefined ? tile(p) != 16 + type : tile(p) != -1 || p / area != head / area)
+          if ((predefined ? tile(p) != 16 + type : tile(p) != -1 || p / area != face(head))
               || gap(p)
               || p == head) continue;
           boolean busy = false;
@@ -583,7 +606,7 @@ final class Game {
   void move() {
     int sourceHeading = heading;
     if (queue != 0) {
-      heading = TouchControls.worldHeading(heading, queue, head / area, dirs);
+      heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
       turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
       queue=second;queueOwner=secondOwner;
       second=0;secondOwner=-1;
@@ -591,11 +614,12 @@ final class Game {
     // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
     boolean useOriginalAperture = !training && doubleSided;
     boolean currentAperture = useOriginalAperture && gap(head);
-    if (currentAperture) heading = sourceHeading; // body +16 = committed +8
-    int p = next(head, heading);
-    if (currentAperture && previousCommittedHead >= 0)
-      p = OriginalHoleStep.chooseStep(head, previousCommittedHead, p, area, true);
-    boolean naturalVertical = p / area != head / area;
+    if (currentAperture || (edgeMode() && !onMap(head))) heading = sourceHeading; // body +16 = committed +8
+    int p = edgeMode() ? edgeProjectedNext(head, heading, sourceHeading) : next(head,heading);
+    // Aperture intent has priority over geometric boundary intent, like opcode 8192 at 42d20.
+    if (currentAperture && previousCommittedHead >= 0 && face(previousCommittedHead)==face(head))
+      p = coordinate(gridX(head),gridZ(head),1-face(head));
+    boolean naturalVertical = face(p) != face(head);
     if (wall(p)) {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
@@ -608,10 +632,12 @@ final class Game {
         if (naturalVertical) return; // no in-plane substitute for this vertical attempt
         for (int k = 1; k <= dirs / 2; k++) {
           int d = heading + k;
-          if (wall(next(head, d))) d = heading - k;
-          if (!wall(next(head, d))) {
+          if (wall(edgeMode()?edgeProjectedNext(head,d,sourceHeading):next(head,d))) d = heading - k;
+          int candidate=edgeMode()?edgeProjectedNext(head,d,sourceHeading):next(head,d);
+          if (!wall(candidate)) {
             heading = (d + dirs) % dirs;
-            p = next(head, heading);
+            p = candidate;
+            naturalVertical = face(p) != face(head);
             break;
           }
         }
@@ -635,7 +661,7 @@ final class Game {
     System.arraycopy(body, 0, body, 1, length - 1);
     previousCommittedHead = head;
     if (naturalVertical) {
-      heading = OriginalHoleStep.onDestinationFace(heading, head / area, p / area, dirs);
+      heading = OriginalHoleStep.onDestinationFace(heading, face(head), face(p), dirs);
       flip = .45f; // existing visual transition; not an activated Tunnel item
     }
     body[0] = head = p;
@@ -703,7 +729,7 @@ final class Game {
       int f = foes.get(i), destination = head;
       if (f < 0) continue;
       boolean thief = isThief(i);
-      if (f / area != head / area && !thief) continue;
+      if (f / area != face(head) && !thief) continue;
       if (thief) {
         float best = Float.MAX_VALUE;
         for (Rule r : rules)
