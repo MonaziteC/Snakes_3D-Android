@@ -6,7 +6,7 @@ final class OriginalInputTrace {
   static final int ANDROID_DOWN=1,HUD_BEFORE_LOCK=2,HUD_LOCK_ENTER=3,RESOLVE=4,QUEUED=5,
       WORLD_DISPATCH=6,WORLD_LOCK_ENTER=7,WORLD_APPLIED=8,WORLD_FORCED=9,WORLD_END=10,
       GL_LOCK_ENTER=11,GL_SUBMIT_START=12,GL_SUBMIT_END=13,GL_LOCK_LEAVE=14,
-      DOWN_GUARD=15,CANCEL=16,WORLD_DROPPED=17,ANDROID_RETURN=18;
+      DOWN_GUARD=15,CANCEL=16,WORLD_DROPPED=17,ANDROID_RETURN=18,SIDE_INSETS=19;
   static final int COUNT=4096;
   private final long[] nanos=new long[COUNT], note=new long[COUNT];
   private final int[] type=new int[COUNT],owner=new int[COUNT],a=new int[COUNT],b=new int[COUNT];
