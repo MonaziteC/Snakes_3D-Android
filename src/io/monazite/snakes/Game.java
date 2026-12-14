@@ -1,0 +1,779 @@
+package io.monazite.snakes;
+
+import static java.lang.Math.*;
+
+import java.io.*;
+import java.util.*;
+
+/** Pure Java simulation. Locations are packed as (side * size + row) * size + column. */
+final class Game {
+  interface Audio {
+    void play(String id);
+  }
+
+  static final class Rule {
+    int id, point, initial, amount, hits, progress;
+    char mode;
+    String to;
+    boolean on;
+    float deadline;
+  }
+
+  final ArrayList<Rule> rules = new ArrayList<>();
+  final ArrayList<Integer> foes = new ArrayList<>();
+  final Random rng;
+  final Audio sound;
+  final int n, area, dirs, limit, target, base, spawn;
+  final int[] tier = new int[4], pools = new int[32];
+  final int startDir, pathAward, neutral, rawMode;
+  final boolean doubleSided;
+  int[] override;
+  int[][] routes;
+  int units, grow, currentQ, targetQ, ticks;
+  boolean fill, timedOut;
+  float tickFrac;
+  static final float HZ = 1000000f / 46874f;
+  static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
+  final ArrayList<Drop> drops = new ArrayList<>();
+
+  static class Drop {
+    int pos, type, ttl;
+  }
+
+  int[] style, body = new int[256], colors, fx = new int[32], fxType = new int[32];
+  float[] fxTime = new float[32], fxDuration = new float[32];
+  byte[] map;
+  int head,
+      length,
+      goal = 4,
+      heading,
+      score,
+      lives = 3,
+      multi = 1,
+      progress,
+      nameId = 353,
+      hint,
+      letters,
+      nokia,
+      power;
+  int queue, second, flash, notice, fxIdx;
+  boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
+  float energy = 100,
+      fuel = 100,
+      shield,
+      time,
+      clock, visualClock,
+      angle,
+      frac,
+      speed,
+      enemyClock,
+      invulnerable,
+      toast,
+      flip,
+      peek, hitTint;
+
+  Game(InputStream board, InputStream script, String name, Audio audio) throws IOException {
+    this(board, script, name, audio, new Random());
+  }
+
+  Game(InputStream board, InputStream script, String name, Audio audio, Random random)
+      throws IOException {
+    rng = random;
+    sound = audio;
+    bonus = name.startsWith("bonus");
+    training = name.startsWith("intro");
+    ending = name.equals("level-37");
+    try (DataInputStream in = new DataInputStream(new BufferedInputStream(board))) {
+      n = in.readUnsignedShort();
+      area = n * n;
+      spawn = in.readUnsignedShort();
+      dirs = in.readUnsignedShort() * 2;
+      limit = in.readUnsignedShort();
+      target = max(1, in.readUnsignedShort());
+      base = in.readUnsignedShort();
+      int code = in.readUnsignedShort();
+      // CSnakeBody::reset and CLevel::direction use different enums for the two grids.
+      int dir =
+          dirs == 4
+              ? (code == 1 ? 1 : code == 2 ? 3 : code == 8 ? 0 : 2)
+              : (code == 130
+                  ? 0
+                  : code == 132 ? 1 : code == 131 ? 2 : code == 133 ? 4 : code == 134 ? 5 : 3);
+      startDir = (dir + (spawn / area == 0 ? dirs / 2 : 0)) % dirs;
+      for (int i = 0; i < 4; i++) tier[i] = in.readUnsignedShort();
+      pathAward = in.readUnsignedShort();
+      for (int i = 0; i < 32; i++) pools[i] = in.readUnsignedByte();
+      neutral = (int) ((((long) base * 4096 * 0x6666) >> 18) * 0xcccc >> 18);
+      map = new byte[area * 2];
+      in.readFully(map);
+      int count = in.readUnsignedShort();
+      routes = new int[count][];
+      style = new int[count];
+      override = new int[count];
+      Arrays.fill(override, -1);
+
+      for (int i = 0; i < count; i++) {
+        int[] line = routes[i] = new int[in.readUnsignedShort()];
+        for (int j = 0; j < line.length; j++) line[j] = in.readUnsignedShort();
+
+        int type = tile(line[0]);
+        if (type == 8 || type == 9) foes.add(line[0]);
+      }
+      colors = new int[area * 2];
+      for (int i = 0; i < colors.length; i++)
+        colors[i] =
+            (in.readUnsignedByte() << 16) | (in.readUnsignedByte() << 8) | in.readUnsignedByte();
+      rawMode = in.readUnsignedByte();
+      doubleSided = in.readUnsignedByte() != 0;
+    }
+    try (BufferedReader reader = new BufferedReader(new InputStreamReader(script, "UTF-8"))) {
+      for (String l; (l = reader.readLine()) != null; ) {
+        l = l.replaceAll("\\s+", "").replaceAll(";.*", "");
+        if (l.startsWith("n:0x")) nameId = Integer.decode(l.substring(2)) & 4095;
+        if (l.startsWith("T1:0x")) hint = Integer.decode(l.substring(3)) & 4095;
+        if (l.startsWith("p:") || l.startsWith("s:")) {
+          String[] s = l.substring(2).split(",");
+          (l.charAt(0) == 'p' ? style : override)[Integer.parseInt(s[0])] = Integer.parseInt(s[1]);
+        }
+        if (l.isEmpty() || !Character.isDigit(l.charAt(0))) continue;
+        String[] a = l.replace(",s0", ",s,0").split(",");
+        if (a.length < 6) continue;
+        Rule r = new Rule();
+        r.id = Integer.parseInt(a[0]);
+        r.point = a[1].equals("x") ? -1 : Integer.parseInt(a[1]);
+        r.initial = Integer.parseInt(a[2]);
+        r.to = a[3];
+        r.mode = a[4].charAt(0);
+        r.amount = Integer.parseInt(a[5]);
+        if (r.point >= routes.length) r.point = -1;
+        rules.add(r);
+      }
+    }
+    for (Rule r : rules) if (r.initial == 1) activate(r, 0);
+    if (rules.isEmpty())
+      for (int j = 0; j < routes.length; j++) {
+        Rule r = new Rule();
+        r.point = j;
+        r.to = "x";
+        r.on = true;
+        rules.add(r);
+      }
+    time = limit;
+    reset();
+    refreshDrops(true);
+  }
+
+  int idx(int x, int z, int side) {
+    return side * area + ((z % n + n) % n) * n + (x % n + n) % n;
+  }
+
+  int tile(int p) {
+    return map[p] - 1;
+  }
+
+  float x(int p) {
+    return p % n + (dirs == 6 && ((p / n) & 1) == 1 ? .5f : 0);
+  }
+
+  float z(int p) {
+    return p % area / n * (dirs == 6 ? .8660254f : 1);
+  }
+
+  float delta(float v, float span) {
+    return v - round(v / span) * span;
+  }
+
+  float dx(int p, int q) {
+    return delta(x(p) - x(q), n);
+  }
+
+  float dz(int p, int q) {
+    return delta(z(p) - z(q), n * (dirs == 6 ? .8660254f : 1));
+  }
+
+  int next(int p, int d) {
+    int x = p % n, z = p % area / n;
+    d = (d + dirs) % dirs;
+    if (d == 0) x++;
+    else if (d == dirs / 2) x--;
+    else {
+      if (dirs == 6) x += (z & 1) - (d == 2 || d == 4 ? 1 : 0);
+      z += d < dirs / 2 ? 1 : -1;
+    }
+    return idx(x, z, p / area);
+  }
+
+  void reset() {
+    head = spawn;
+    length = 1;
+    units = 5;
+    launchingGrowth = true;
+    grow = 0;
+    fill = false;
+    goal = 4;
+    currentQ = 4096;
+    targetQ = neutral;
+    ticks = 0;
+    tickFrac = 0;
+    body[0] = head;
+    energy = units;
+    fuel = 100;
+    queue = second = 0;
+    shield = 0;
+    invulnerable = .3f;
+    heading = startDir;
+    int tail = head;
+    for (int i = 1; i < 2; i++) {
+      tail = next(tail, heading + dirs / 2);
+      if (wall(tail) || gap(tail)) break;
+      body[length++] = tail;
+    }
+
+    angle = heading * stepAngle();
+    frac = 1;
+    flip = peek = 0;
+    launching = true;
+    wait = true;
+    boost = brake = false;
+  }
+
+  float stepAngle() {
+    return (float) (2 * PI / dirs);
+  }
+
+  boolean wall(int p) {
+    return tile(p) == 0 || tile(p) == 1;
+  }
+
+  boolean solid(int p) {
+    return tile(p) == 1;
+  }
+
+  // Some maps store a single mask for a hole through the whole board.
+  boolean gap(int p) {
+    return tile(p) == 7 || tile((p + area) % (2 * area)) == 7;
+  }
+
+  int landing(int from, int to) {
+    if (!training && !gap(from) && gap(to)) return (to + area) % (2 * area);
+    return to;
+  }
+
+  void activate(Rule r, int depth) {
+    if (depth > 30) return;
+    if (r.initial == 2) return;
+    if (r.mode == 'a' && ++r.hits < r.amount) return;
+    r.hits = 0;
+    r.progress = 0;
+    r.on = true;
+    r.deadline = clock + r.amount;
+    if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
+  }
+
+  void fire(Rule r, int depth) {
+    r.on = false;
+    r.progress = 0;
+    if (depth > 30 || r.to.equals("x") || r.to.isEmpty()) return;
+    String[] refs = r.to.replaceAll("[^0-9:]", "").split(":");
+    if (refs.length == 0) return;
+    int choose = r.to.startsWith("|") ? rng.nextInt(refs.length) : -1;
+    for (int i = 0; i < refs.length; i++)
+      if ((choose < 0 || choose == i) && refs[i].length() > 0) {
+        int id = Integer.parseInt(refs[i]);
+        for (Rule q : rules) if (q.id == id) activate(q, depth + 1);
+      }
+  }
+
+  Rule active(int loc) {
+    for (Rule r : rules) if (r.on && r.point >= 0 && routes[r.point][r.progress] == loc) return r;
+    return null;
+  }
+
+  // Both ends carry the same 0x100000 flag. Entry via a middle tile cannot complete the path.
+  Rule pathAt(int loc) {
+    Rule r = active(loc);
+    if (r != null) return r;
+    for (Rule q : rules)
+      if (q.on && q.point >= 0 && q.progress == 0) {
+        int[] a = routes[q.point];
+        if (a.length > 1 && a[a.length - 1] == loc) {
+          for (int i = 0; i < a.length / 2; i++) {
+            int v = a[i];
+            a[i] = a[a.length - 1 - i];
+            a[a.length - 1 - i] = v;
+          }
+          return q;
+        }
+      }
+    return null;
+  }
+
+  void turn(int d) {
+    if (queue == 0) queue = d;
+    else second = d;
+    wait = false;
+  }
+
+  void say(int id) {
+    notice = id;
+    toast = 1.25f;
+  }
+
+  void effect(int p, int type) {
+    int j = fxIdx++ % fx.length;
+    fx[j] = p;
+    fxType[j] = type;
+    fxTime[j] = fxDuration[j] = .55f;
+  }
+
+  // Original body stores samples at quarter-cell intervals in a 64-entry ring.
+  void segment() {
+    if (fill || grow > 0) {
+      units = min(63, units + 1);
+      if (units == 63) fill = false;
+      if (grow > 0) grow--;
+    } else if (units < 15 && launchingGrowth) units++;
+    if (units >= 15) launchingGrowth = false;
+    energy = units;
+    goal = max(1, (units + 3) / 4);
+  }
+
+  boolean launchingGrowth;
+
+  void hit(int amt) {
+    if (shield > 0 || invulnerable > 0) return;
+    flash = 8;
+    hitTint=8f/60;
+    invulnerable = .22f;
+    if (fill) {
+      fill = false;
+      return;
+    }
+    if (units > 4) amt = min(amt, units - 4);
+    units -= amt;
+    energy = units;
+    currentQ = 2048;
+    goal = max(1, (units + 3) / 4);
+    length = min(length, goal);
+    if (units < 4) {
+      say(393);
+      die();
+    }
+  }
+
+  void die() {
+    sound.play("die2_1");
+    effect(head, 2);
+    multi = 1;
+    power = 0;
+    if (--lives <= 0) {
+      over = true;
+      return;
+    }
+    reset();
+    if (timedOut) {
+      time = limit;
+      timedOut = false;
+    }
+  }
+
+  void use() {
+    if (power == 0) return;
+    if (power == 1) {
+      effect(head,4);
+      shield = 160f / HZ;
+      say(385);
+      sound.play("invincible1_2");
+    } else {
+      if (power == 2) {
+        effect(head,5);
+        head = (head + area) % (2 * area);
+        effect(head,5);
+        flip = .45f;
+        say(387);
+        sound.play("tunnel2_2");
+      } else {
+        effect(head,6);
+        for (int i = 0; i < area; i++) {
+          int p = rng.nextInt(area) + head / area * area;
+          if (!wall(p) && !gap(p)) {
+            head = p;
+            break;
+          }
+        }
+        effect(head,6);
+        say(388);
+        sound.play("hyperspace2_2");
+      }
+      length = 1;
+      body[0] = head;
+      invulnerable = 1;
+    }
+    power = 0;
+  }
+
+  void reward(int points) {
+    int v = points * multi;
+    score += v;
+    progress += points;
+  }
+
+  // Block 3d350 loads the initial count. At 38de8 the refill probability is inclusive.
+  void refreshDrops(boolean initial) {
+    if (training || ending) return;
+    for (int type = 0; type < 8; type++) {
+      int i = type * 4;
+      if (pools[i + 1] == 0) continue;
+      int count = 0;
+      for (Drop d : drops) if (d.type == type) count++;
+      int want = pools[i];
+      if (!initial && count >= want && count < pools[i + 1] && rng.nextInt(100) <= pools[i + 2])
+        want = count + 1;
+      while (count++ < min(want, pools[i + 1])) {
+        int selected = -1, hits = 0;
+        boolean predefined = false;
+        for (int p = 0; p < map.length; p++)
+          if (tile(p) == 16 + type) {
+            predefined = true;
+            break;
+          }
+        for (int p = 0; p < map.length; p++) {
+          if ((predefined ? tile(p) != 16 + type : tile(p) != -1 || p / area != head / area)
+              || gap(p)
+              || p == head) continue;
+          boolean busy = false;
+          for (Drop d : drops) if (d.pos == p) busy = true;
+          for (int k = 1; k < length; k++) if (body[k] == p) busy = true;
+          if (!busy && rng.nextInt(++hits) == 0) selected = p;
+        }
+        if (selected < 0) break;
+        Drop d = new Drop();
+        d.type = type;
+        d.pos = selected;
+        d.ttl = pools[i + 3] * 20;
+        drops.add(d);
+      }
+    }
+  }
+
+  void pickup(int s, int value) {
+    reward(value);
+    sound.play("pickup1_2");
+    switch (s) {
+      case 1:
+        fill = true;
+        say(390);
+        break;
+      case 2:
+        fuel = min(100, fuel + 10);
+        say(391);
+        break;
+      case 3:
+        fuel = 100;
+        say(392);
+        break;
+      case 4:
+        say(386);
+        break;
+      case 5:
+        power = 1;
+        say(385);
+        break;
+      case 6:
+        power = 2;
+        say(387);
+        break;
+      case 7:
+        power = 3;
+        say(388);
+        break;
+      default:
+        grow = 1;
+        say(389);
+    }
+  }
+
+  void collect(Rule r) {
+    int[] line = routes[r.point];
+    int loc = line[r.progress], t = tile(loc);
+    effect(loc, 0);
+    if (line.length > 1) {
+      reward(tier[min(3, units >> 4)]);
+      sound.play("ppath_collect3_1");
+      if (++r.progress < line.length) return;
+      reward(pathAward);
+      multi++;
+      sound.play("ppath_comp1_3");
+    } else if (t >= 24 && t <= 29) {
+      letters |= 1 << (t - 24);
+      if (override[r.point] >= 0) reward(override[r.point]);
+      sound.play(letters == 63 ? "word_complete1_1" : "take_lead1_1");
+    } else if (t >= 30 && t <= 34) {
+      nokia = t - 30 == nokia ? nokia + 1 : (t == 30 ? 1 : 0);
+      gotNokia = true;
+      if (override[r.point] >= 0) reward(override[r.point]);
+      if (nokia == 5) {
+        score += 5000;
+        nokia = 0;
+        sound.play("word_complete1_1");
+      } else sound.play("take_lead1_1");
+    } else if (t == 35) {
+      lives++;
+      if (override[r.point] >= 0) reward(override[r.point]);
+      sound.play("extra_life1_1");
+    } else {
+      int s = style[r.point];
+      pickup(s, override[r.point] >= 0 ? override[r.point] : VALUE[s]);
+    }
+    fire(r, 0);
+    for (Rule cancel : rules)
+      if (cancel.initial == 2 && cancel.point == r.point && cancel.to.startsWith("~"))
+        for (String id : cancel.to.substring(1).split(":"))
+          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) q.on = false;
+  }
+
+  void checkCompletion() {
+    if (done || over || training || ending) return;
+    if (bonus ? time <= 0 : progress >= target) {
+      done = true;
+      score += (int) ceil(time) * 10;
+      sound.play("level_complete2_1");
+    }
+  }
+
+  void encounter(int i) {
+    if (invulnerable > 0) return;
+    if (shield > 0) {
+      effect(foes.get(i), 3);
+      foes.set(i, -1);
+      reward(200);
+      sound.play("break_wall3_2");
+    } else {
+      hit(1);
+      if (!wait && !over && units <= 4) die();
+    }
+  }
+
+  void move() {
+    if (queue != 0) {
+      heading = (heading + (head / area == 1 ? 1 : -1) * queue + dirs) % dirs;
+      queue = second;
+      second = 0;
+    }
+    int p = next(head, heading);
+    if (wall(p)) {
+      boolean solid = solid(p);
+      sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
+      hit(solid ? 16 : 2);
+      if (wait || over) return;
+      if (!solid) {
+        effect(p, 1);
+        map[p] = 0;
+      } else {
+        for (int k = 1; k <= dirs / 2; k++) {
+          int d = heading + k;
+          if (wall(next(head, d))) d = heading - k;
+          if (!wall(next(head, d))) {
+            heading = (d + dirs) % dirs;
+            p = next(head, heading);
+            break;
+          }
+        }
+        if (wall(p)) return;
+      }
+    }
+    if (landing(head, p) != p) {
+      effect(p,5);
+      p = landing(head, p);
+      effect(p,5);
+      flip = .45f;
+      sound.play("tunnel2_2");
+      say(387);
+    }
+    for (int i = 0; i < length - (length >= goal ? 1 : 0); i++)
+      if (body[i] == p) {
+        die();
+        return;
+      }
+    if (length < goal) length++;
+    System.arraycopy(body, 0, body, 1, length - 1);
+    body[0] = head = p;
+    if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
+    else if (tile(head) == 3) targetQ = 2048;
+    else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);
+    else if (targetQ > neutral) {
+      targetQ -= 512;
+      if (targetQ < 4096) targetQ = neutral;
+    }
+    Rule r = pathAt(head);
+    for (Rule q : rules)
+      if (q.on && q.progress > 0 && q != r) {
+        q.progress = 0;
+        multi = 1;
+      }
+    if (r != null) collect(r);
+    else if (tile(head) == 4) {
+      for (Rule q : rules)
+        if (q.on && q.point >= 0 && routes[q.point].length > 1) {
+          boolean found = false;
+          for (int p0 : routes[q.point])
+            if (p0 == head) {
+              found = true;
+              break;
+            }
+          if (found) {
+            reward(tier[min(3, units >> 4)]);
+            sound.play("ppath_collect3_1");
+            break;
+          }
+        }
+    }
+    for (int i = drops.size() - 1; i >= 0; i--) {
+      Drop d = drops.get(i);
+      if (d.pos == head) {
+        drops.remove(i);
+        effect(head, 0);
+        pickup(d.type, VALUE[d.type]);
+        refreshDrops(false);
+        break;
+      }
+    }
+
+    for (int i = 0; i < foes.size(); i++)
+      if (foes.get(i) == head) {
+        encounter(i);
+        break;
+      }
+    if (!done && !training && !bonus && !ending) {
+      boolean left = false;
+      for (Rule q : rules)
+        if (q.on && (q.point < 0 || tile(routes[q.point][0]) != 8 && tile(routes[q.point][0]) != 9))
+          left = true;
+      if (!left && progress < target) {
+        for (Rule q : rules)
+          if (q.initial == 1 && q.point >= 0 && tile(routes[q.point][0]) < 24) activate(q, 0);
+      }
+    }
+    checkCompletion();
+  }
+
+  void seekers() {
+    for (int i = 0; i < foes.size(); i++) {
+      int f = foes.get(i), destination = head;
+      if (f < 0) continue;
+      boolean thief = isThief(i);
+      if (f / area != head / area && !thief) continue;
+      if (thief) {
+        float best = Float.MAX_VALUE;
+        for (Rule r : rules)
+          if (r.on && r.point >= 0 && tile(routes[r.point][0]) == 15) {
+            int p = routes[r.point][0];
+            float d = abs(dx(f, p)) + abs(dz(f, p));
+            if (d < best) {
+              best = d;
+              destination = p;
+            }
+          }
+      }
+      float cost = Float.MAX_VALUE;
+      int move = f;
+      for (int d = 0; d < dirs; d++) {
+        int p = next(f, d);
+        if (wall(p) || gap(p) || foes.contains(p)) continue;
+        // Original snake seekers cannot advance onto a pickup or active path.
+        if (!thief && (active(p) != null || tile(p) == 2 || tile(p) == 3)) continue;
+        float c = abs(dx(p, destination)) + abs(dz(p, destination)) + rng.nextFloat() * .6f;
+        if (c < cost) {
+          cost = c;
+          move = p;
+        }
+      }
+      foes.set(i, move);
+      if (move == head) encounter(i);
+      Rule r = active(move);
+      if (thief && r != null && tile(move) == 15) fire(r, 0);
+    }
+  }
+
+  boolean isThief(int index) {
+    for (int[] line : routes)
+      if ((tile(line[0]) == 8 || tile(line[0]) == 9) && index-- == 0) return tile(line[0]) == 8;
+    return false;
+  }
+
+  void tick() {
+    boolean expired = false;
+    for (int i = drops.size() - 1; i >= 0; i--) {
+      Drop d = drops.get(i);
+      if (d.ttl > 0 && --d.ttl == 0) {
+        drops.remove(i);
+        expired = true;
+      }
+    }
+    if (expired) refreshDrops(false);
+    if (boost && (bonus || fuel > 0)) {
+      currentQ = min(12288, currentQ + 512);
+      if (!bonus) fuel--;
+    } else {
+      if (brake && (bonus || fuel > 0)) {
+        targetQ = 2048;
+        if (!bonus) fuel = max(0, fuel - 2);
+      }
+      currentQ += currentQ >= targetQ ? -max(250, (currentQ - 4096) >> 4) : 512;
+    }
+    if (fuel == 0 && (boost || brake)) {
+      sound.play("boost_expired2_2");
+      boost = brake = false;
+    }
+    if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
+  }
+
+  void advance(float dt) {
+    visualClock += dt;
+    toast -= dt;
+    flip = max(0, flip-dt);
+    for (int i = 0; i < fx.length; i++) fxTime[i] -= dt;
+    hitTint=max(0,hitTint-dt);
+    flash=(int)ceil(hitTint*60);
+    if (done || over || wait) return;
+    clock += dt;
+    if (launching) {
+      launching = false;
+      Rule first = active(head);
+      if (first != null && tile(head) == 15) collect(first);
+    }
+    for (Rule r : rules) if (r.on && r.mode == 't' && clock >= r.deadline) fire(r, 0);
+    float oldTime = time;
+    time = max(0, time - dt);
+    if (oldTime >= 5 && time < 5) sound.play("time_low1_2");
+    if (oldTime > 0 && time <= 0 && !bonus) {
+      timedOut = true;
+      say(394);
+      die();
+      return;
+    }
+    shield -= dt;
+    invulnerable -= dt;
+    enemyClock += dt;
+    if (enemyClock > 20f / HZ) {
+      enemyClock = 0;
+      seekers();
+    }
+    if (wait || over) return;
+    tickFrac += dt * HZ;
+    while (tickFrac >= 1) {
+      tickFrac--;
+      tick();
+    }
+    speed = currentQ * HZ / 65536f;
+    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
+    int prev = (int) (frac * 4);
+    frac += dt * speed;
+    for (int a1 = prev; a1 < (int) (frac * 4); a1++) segment();
+    while (frac >= 1 && !wait && !over && !done) {
+      frac -= 1;
+      move();
+    }
+    checkCompletion();
+  }
+}
