@@ -36,8 +36,10 @@ final class RuntimeCamera {
     beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
-  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
-  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
+  static float headX(Game g){return headX(g,g.frac);}
+  static float headX(Game g,float frac){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-frac);}
+  static float headZ(Game g){return headZ(g,g.frac);}
+  static float headZ(Game g,float frac){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-frac);}
   static int face(Game g){return g.face(g.head);}
   static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.face(g.body[1]);}
   static int faceNormal(int face){return face==0?-1:1;}
@@ -105,7 +107,8 @@ final class RuntimeCamera {
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.
-  void beginGeometry(Game g){beginGeometryAt(headX(g),headZ(g));}
+  void beginGeometry(Game g){beginGeometry(g,g.frac);}
+  void beginGeometry(Game g,float presentationFrac){beginGeometryAt(headX(g,presentationFrac),headZ(g,presentationFrac));}
   void beginGeometryAt(float x,float z){geometryX=x;geometryZ=z;endCell();}
   // CLevel samples its column transform once at the cell center, then submits
   // all local offsets through that same frame (0x36164/0x36f6c, 0x36224).
