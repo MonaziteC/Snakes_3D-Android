@@ -5,7 +5,7 @@ import java.nio.file.*;
 final class OriginalWhiteGeometryTest {
   static void yes(boolean b){if(!b)throw new AssertionError();}
   public static void main(String[] args)throws Exception {
-    yes(OriginalWhitePlatePose.chartZAxis(0)==-1&&OriginalWhitePlatePose.chartZAxis(1)==1);
+    yes(OriginalWhitePlatePose.localY(.125f,0)==.375f&&OriginalWhitePlatePose.localY(.125f,1)==.625f);
     yes(OriginalWhitePlatePose.HEIGHT==.5f);
     yes(OriginalWhitePlatePose.modelScale(512)==.0625f&&OriginalWhitePlatePose.modelScale(4096)==.5f);
     int[] colors={0xddf,0xbbf,0x99f,0x77f,0x55d,0x33b,0x119,0x008};
@@ -27,11 +27,12 @@ final class OriginalWhiteGeometryTest {
     camera.beginCell(0,0);
     float[] ground=new float[3],front=new float[3],back=new float[3];
     camera.world(g,0,0,0,ground);
-    camera.world(g,0,OriginalWhitePlatePose.HEIGHT,.35f*.5f*OriginalWhitePlatePose.chartZAxis(1),front);
-    camera.world(g,0,-OriginalWhitePlatePose.HEIGHT,.35f*.5f*OriginalWhitePlatePose.chartZAxis(0),back);
+    camera.world(g,0,OriginalWhitePlatePose.HEIGHT,.35f*.5f,front);
+    camera.world(g,0,-OriginalWhitePlatePose.HEIGHT,.35f*.5f,back);
     camera.endCell();
-    for(int i=0;i<3;i++)yes(Math.abs((front[i]+back[i])*.5f-ground[i])<.001f);
-    yes(front[2]>ground[2]&&back[2]<ground[2]);
+    // Native +Z is shared by both faces; the face transform only moves their pivots.
+    for(int i=0;i<2;i++)yes(Math.abs((front[i]+back[i])*.5f-ground[i])<.001f);
+    yes(front[2]>ground[2]&&Math.abs(front[2]-back[2])<.001f);
     System.out.println("SIS_WHITE_NATIVE_BIX_TWO_FACE_CURVE_PASS "+curved);
   }
 }
