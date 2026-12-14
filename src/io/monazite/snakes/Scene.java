@@ -728,7 +728,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     drawFace = activeFace;
     if(!preview){
-      if(!g.death.bareExplosion())snake(g,ox,oz);
+      if(!g.respawnHidesSnake())snake(g,ox,oz);
       else if(g.death.flashStrength()>0)
         // The old BIX remains a presentation adapter for the native-style
         // death clock; native CExplosion trajectories are not replaced by it.

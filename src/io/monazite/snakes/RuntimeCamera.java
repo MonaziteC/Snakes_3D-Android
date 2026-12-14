@@ -71,15 +71,20 @@ final class RuntimeCamera {
   void update(Game g,float dt,int selected){
     accumulator+=Math.max(0,dt)*Game.HZ;
     while(accumulator>=1){
-      accumulator-=1;sample(g);
-      int m=mode(selected);
-      if(opening())chain.advance(m,true,240,320,body,terrain);
-      else {
-        if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
-        chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
-      }
-      selection=selected;
+      accumulator-=1;
+      advanceWorldCamera(g,selected);
     }
+  }
+  void advanceWorldCamera(Game g,int selected){
+    sample(g);int m=mode(selected);
+    if(opening())chain.advance(m,true,240,320,body,terrain);
+    else {
+      if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
+      // SIS state10 updates gfx+436 by +17 before 24ee0; palette is separate.
+      if(g.respawn!=null&&g.respawn.state!=5)chain.camera.view.f1b4=g.respawn.yawOffset;
+      chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
+    }
+    selection=selected;
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.

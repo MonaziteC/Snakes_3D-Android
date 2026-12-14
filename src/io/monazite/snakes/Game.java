@@ -61,6 +61,8 @@ final class Game {
   int turnEvents, lastRelativeTurn, lastTurnHeading;
   int queueOwner=-1, secondOwner=-1;
   final OriginalDeathFlow death=new OriginalDeathFlow();
+  OriginalRespawnTimeline respawn;
+  boolean respawnHidesSnake(){return death.bareExplosion() && (respawn==null||respawn.state!=5||respawn.phase==0);}
   boolean dying(){return death.active();}
   boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
   private boolean automaticStartPending;
@@ -410,11 +412,22 @@ final class Game {
         multi=1;
         power=0;
         --lives;
-        death.reset();
-        if(lives<=0){over=true;return;}
-        reset();
-        if(timedOut){time=limit;timedOut=false;}
+        int currentOffset=runtimeCamera==null?0:runtimeCamera.chain.camera.view.f1b4;
+        respawn=new OriginalRespawnTimeline(lives,currentOffset);
       }
+  }
+
+  private void advanceRespawn() {
+    respawn.dispatch();
+    if(respawn.state==7){
+      over=true;
+      respawn=null;death.reset();
+    }else if(respawn.resetSnake){
+      reset();time=limit;timedOut=false;
+    }else if(respawn.startLevelClock){
+      time=limit;
+      respawn=null;death.reset();
+    }
   }
 
   void use() {
@@ -806,7 +819,26 @@ final class Game {
     angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
   }
 
+  /** One scheduled outer round including opening, death, and active body work. */
+  void stepRound(float dt,int selected,boolean allowStart) {
+    RuntimeCamera c=runtimeCamera;
+    boolean opening=c!=null&&c.opening();
+    if(respawn!=null) {
+      worldTick(dt);
+      if(respawn!=null&&respawn.resetSnake) {
+        // State 5 initialization precedes its 100 and 33 callbacks.
+        runtimeCamera=new RuntimeCamera(this,levelCamera,selected);
+      }else if(opening)c.advanceWorldCamera(this,selected);
+      if(respawn==null&&!over&&c!=null&&!c.opening()&&allowStart)
+        startAfterOpening(true);
+    }else if(opening) {
+      c.advanceWorldCamera(this,selected);
+      if(!c.opening()&&allowStart)startAfterOpening(true);
+    }else worldTick(dt);
+  }
+
   void worldTick(float dt) {
+    if(respawn!=null){advanceRespawn();return;}
     if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
     clock += dt;

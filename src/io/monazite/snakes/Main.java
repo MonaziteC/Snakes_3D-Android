@@ -39,8 +39,8 @@ public class Main extends Activity {
 
   private boolean worldActive() {
     return running && screen == PLAY && game != null && !renderProbe
-        && (!game.wait || game.dying()) && !game.done && !game.over
-        && (game.runtimeCamera == null || !game.runtimeCamera.opening());
+        && !game.done && !game.over
+        && (!game.wait || game.dying() || (game.runtimeCamera!=null&&game.runtimeCamera.opening()));
   }
 
   private void stopWorldClock() {
@@ -72,15 +72,19 @@ public class Main extends Activity {
           float dt = Math.min(.09f, (dispatchNs - previousWorldNs) * 1e-9f);
           previousWorldNs = dispatchNs;
           postWorldTick(); // the native callback re-arms before world update
-          boolean alreadyDying=game.dying();
-          game.worldTick(dt);
-          if(!alreadyDying&&game.dying())clearInput();
+          tickWorldAndOpening(dt);
           if (!worldActive()) stopWorldClock();
           hud.invalidate();
         })) postWorldTick();
       }
     };
     worldHandler.postDelayed(pendingWorldTick, Math.max(1L, (left + 999_999L) / 1_000_000L));
+  }
+
+  private void tickWorldAndOpening(float dt) {
+    boolean alreadyDying=game.dying();
+    game.stepRound(dt,camera,multiTouchProbe==0);
+    if(!alreadyDying&&game.dying())clearInput();
   }
 
   // Set only on a debuggable, explicitly selected emulator game.
@@ -1105,12 +1109,10 @@ public class Main extends Activity {
           if(renderProbe) {
             // Freeze at the requested deterministic frame for screenshot audit.
           } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
+            // The native opening and death/respawn phases all use the one-shot world scheduler.
             game.visualClock+=dt;
-            game.runtimeCamera.update(game,dt,camera);
-            if(running&&multiTouchProbe==0)game.startAfterOpening(!game.runtimeCamera.opening());
           } else {
-            boolean justStarted=running&&multiTouchProbe==0&&game.runtimeCamera!=null&&game.startAfterOpening(true);
-            if(!justStarted)game.advanceVisual(dt);
+            game.advanceVisual(dt);
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
           }
           if (game.over) {

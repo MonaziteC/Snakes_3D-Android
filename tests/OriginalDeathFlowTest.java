@@ -12,7 +12,7 @@ final class OriginalDeathFlowTest {
   }
   static void need(boolean yes,String context){if(!yes)throw new AssertionError(context);}
   static void holdUntilFinished(Game g,int lives){
-    for(int i=0;g.dying()&&i<160;i++)g.worldTick(1f/Game.HZ);
+    for(int i=0;g.dying()&&i<400;i++)g.worldTick(1f/Game.HZ);
     need(!g.dying()&&g.lives==lives,"one debit after ending");
   }
   public static void main(String[] args)throws Exception{

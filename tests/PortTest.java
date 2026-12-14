@@ -61,7 +61,7 @@ public class PortTest {
     g.invulnerable = 0;
     g.hit(2);
     assert g.dying() && g.lives == 3;
-    for(int step=0;g.dying()&&step<160;step++)g.worldTick(1f/Game.HZ);
+    for(int step=0;g.dying()&&step<400;step++)g.worldTick(1f/Game.HZ);
     assert g.lives == 2 && g.wait;
     g.pickup(1, 200);
     for (int i = 0; i < 70; i++) g.segment();
