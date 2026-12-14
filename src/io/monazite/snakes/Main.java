@@ -1073,13 +1073,27 @@ public class Main extends Activity {
       drawNativeDeathLives(c);
     }
 
+    private final Paint menuBackdropPaint=new Paint();
+    private GameViewport menuBackdropViewport;
+    private LinearGradient menuHeaderShade;
+    private float menuHeaderBottom;
+    void drawMenuHeaderShade(Canvas c) {
+      // Screen decoration, not content: the map is rendered on the full
+      // surface, so neither shade may stop at a gesture/cutout safe inset.
+
+      if(menuBackdropViewport!=viewport){
+        menuBackdropViewport=viewport;
+        menuHeaderBottom=MenuBackdrop.headerFadeEnd(viewport);
+        menuHeaderShade=new LinearGradient(0,viewport.top,0,menuHeaderBottom,
+            Color.BLACK,Color.TRANSPARENT,Shader.TileMode.CLAMP);
+        menuBackdropPaint.setShader(menuHeaderShade);
+      }
+      c.drawRect(0,0,viewport.pixelWidth,menuHeaderBottom,menuBackdropPaint);
+    }
+
     void menuUI(Canvas c) {
       boolean cont = prefs.contains("at");
-      float y = H * .325f;
-      paint.setShader(
-          new LinearGradient(0, 0, 0, y + 8, 0xff000000, 0x00000000, Shader.TileMode.CLAMP));
-      c.drawRect(0, 0, W, y + 8, paint);
-      paint.setShader(null);
+      float y = H * MenuBackdrop.HEADER_FRACTION;
       sprite(
           c,
           prefs.getBoolean("master", false) ? "mastlogo" : "mainlogo",
@@ -1392,16 +1406,6 @@ public class Main extends Activity {
         W=viewport.width;
         H=viewport.height;
         C=W/2;
-        if(screen==PLAY&&game!=null&&!game.done&&!game.over
-            &&(game.runtimeCamera==null||!game.runtimeCamera.opening()))
-          drawStatusScrimBeyondSafe(c);
-        c.translate(viewport.left,viewport.top);
-        c.scale(unit,unit);
-        c.clipRect(0,0,W,H);
-        bounds.clear();
-        actions.clear();
-        playBindings.clear();
-        layoutScreen=screen;
         if (screen == PLAY) {
           if(renderProbe) {
             // Freeze at the requested deterministic frame for screenshot audit.
@@ -1430,6 +1434,23 @@ public class Main extends Activity {
               if (r.on && r.mode == 't' && game.clock >= r.deadline) game.fire(r, 0);
           }
         }
+        // The state above chooses the page, and the physical surface shade
+        // isn't part of the safe-area text, buttons or input geometry.
+        if(screen==PLAY) {
+          if(game!=null&&!game.done&&!game.over
+             &&(game.runtimeCamera==null||!game.runtimeCamera.opening()))
+            drawStatusScrimBeyondSafe(c);
+        }else{
+          c.drawColor(MenuBackdrop.panelTint(screen==MENU,screen==INTRO||screen==SELECT));
+          if(screen==MENU)drawMenuHeaderShade(c);
+        }
+        c.translate(viewport.left,viewport.top);
+        c.scale(unit,unit);
+        c.clipRect(0,0,W,H);
+        bounds.clear();
+        actions.clear();
+        playBindings.clear();
+        layoutScreen=screen;
         if (screen == PLAY) {
           if(game.completionActive())drawCompletionOverlay(c);
           else if(game.runtimeCamera!=null && game.runtimeCamera.opening())drawOpeningOverlay(c);
@@ -1444,19 +1465,7 @@ public class Main extends Activity {
             }
           }
         }
-        else {
-          rect(
-              c,
-              0,
-              0,
-              W,
-              H,
-              0,
-              screen == MENU
-                  ? 0x92040711
-                  : screen == INTRO || screen == SELECT ? 0x53000816 : 0xe3050c18);
-          panels(c);
-        }
+        else panels(c);
         syncWorldClock();
         gl.requestRender();
         if (running) {
