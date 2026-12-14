@@ -1,0 +1,5 @@
+# Completed turn pulses and a later cancellation
+
+Android may reuse a pointer ID across separate DOWN/UP streams. A completed first tap can wait in one of two Game slots until the next cell boundary. With b5, a later CANCEL removed all pending touch-owned slots even if that previous stream had already finished. A short settled pulse followed by an unrelated canceled gesture is reproduced on ordinary L03 and L26 cells, not on a wrap/collision. Final ACTION_UP commits currently pending touch pulses; CANCEL only removes uncompleted touch pulses. Does not grow or reprioritize the queue, change the two-slot replacement policy, coordinates, long/short thresholds or native direction handling. A physical key remains independent; actual focus loss/explicit pause still resets all input.
+
+Run local test.sh, or FinishedTouchCancelTest with the regular test classes, for mirrored next cells, same ID reuse, current stream cancellation, keyboard owner retention and tail promotion. Separate Instrumentation code may be added to the private existing test bundle; Android dispatch/device behavior remains unverified. No new production trace or switch.

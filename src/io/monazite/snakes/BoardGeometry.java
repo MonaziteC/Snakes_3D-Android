@@ -5,6 +5,15 @@ package io.monazite.snakes;
  */
 final class BoardGeometry {
   static final float SEPARATION = 1f;
+  // Local X/Z vertices recovered at CLevel 0x33904..0x33e14; world units are Q12.
+  static final int[] SQUARE_RIM = {-4096,-4096, 4096,-4096, 4096,4096, -4096,4096};
+  static final int[] HEX_RIM = {-4096,-2364, -4096,2364, 0,4729, 4096,2364, 4096,-2364, 0,-4729};
+  static final int WALL_TOP_Q12 = 8192;
+  // Original wall matrix [1,1] is ±2048 Q12, not a Y translation.
+  static final int WALL_HEIGHT_SCALE_Q12 = 2048;
+  static float wallHeight() { return halfWorld(OriginalCameraTarget.mul(WALL_TOP_Q12,WALL_HEIGHT_SCALE_Q12)); }
+  static int[] terrainRim(boolean hex) { return hex ? HEX_RIM : SQUARE_RIM; }
+  static float halfWorld(int q12) { return q12 / 8192f; }
   static float surface(int side,int active) { return side==active?0f:-SEPARATION; }
   static float normal(int side,int active) { return side==active?1f:-1f; }
   static float y(float height,int side,int active) { return surface(side,active)+normal(side,active)*height; }

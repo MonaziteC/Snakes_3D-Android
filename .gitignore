@@ -1,9 +1,3 @@
-build/
-*.jks
-*.apk
-.gradle/
-local.properties
-__pycache__/
-verification/raw/
-verification/*.pak
-.idea/
+/build/
+/debug.jks
+/local.properties

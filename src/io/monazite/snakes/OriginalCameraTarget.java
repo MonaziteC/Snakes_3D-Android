@@ -33,6 +33,12 @@ public final class OriginalCameraTarget {
             if(mode==2||(mode==9&&originX!=(centerX<<12)))p=wrapOnce(x-originX,width<<12,(width/2)<<12);
             return OriginalView.translation(p<<1,0,0);
         }
+        void sampleColumn(int x,int[] out){
+            int i=Math.max(-1,Math.min(width,x>>12));
+            int f=Math.max(0,Math.min(4096,x-(i<<12)));
+            int a=(i+1)*16,b=a+16;
+            for(int j=0;j<16;j++)out[j]=columns[a+j]+mul(columns[b+j]-columns[a+j],f);
+        }
         private int[] column(int i){int o=(i+1)*16;if(columns==null||o<0||o+16>columns.length)throw new IllegalArgumentException("missing original column matrix "+i);return Arrays.copyOfRange(columns,o,o+16);}
         public int tilt(int x){
             int d=x-(centerX<<12);

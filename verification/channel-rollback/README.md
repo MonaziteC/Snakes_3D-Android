@@ -1,0 +1,5 @@
+# Restore cd6bfe5 white channel / switch retirement visuals
+
+This rollback restores the shipped cd6bfe5 render path on ordinary PATH ground scoring and physical 0x1a000 SWITCH collection. The white scene slots still release on actual touch and do not themselves create any added visual emission; the scored contact emits the same one generic FX as cd6bfe5. The letter-only pickup BIX queue, word HUD, high-resolution HUD, Home logos, ground pulse, scores, triggers and sounds remain independent. This is a rollback, not a claim that the previous generic FX is native S60.
+
+Run `python verification/channel-rollback/verify_frames.py /path/to/checkout` for the same harness against the candidate and against cd6bfe5. Then in each checkout run the candidate's `verification/pickup-effects/mesa_frames.py build/channel-frames` and compare the 6 PNGs: B01 entry, two middle, exit; real L10 shared ordinary-owner cell; L25 separate white switch. The harness tests exact hit points, one additional generic event per B01/L25 contact and parity of score/downstream scripts. Host GL is Mesa at 918×2048, not Android.

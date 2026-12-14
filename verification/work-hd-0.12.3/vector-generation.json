@@ -1,0 +1,80 @@
+{
+  "SisVectorMenuFrames": {
+    "frames": 3,
+    "paths": 49,
+    "clips": 5,
+    "gradient_draws": 14
+  },
+  "SisVectorHud_mainlogo": {
+    "frames": 1,
+    "paths": 24,
+    "clips": 2,
+    "gradient_draws": 7
+  },
+  "SisVectorHud_mastlogo": {
+    "frames": 1,
+    "paths": 24,
+    "clips": 2,
+    "gradient_draws": 7
+  },
+  "SisVectorHud_life": {
+    "frames": 1,
+    "paths": 4,
+    "clips": 1,
+    "gradient_draws": 0
+  },
+  "SisVectorHud_health_normal": {
+    "frames": 65,
+    "paths": 258,
+    "clips": 193,
+    "gradient_draws": 64
+  },
+  "SisVectorHud_boost": {
+    "frames": 52,
+    "paths": 154,
+    "clips": 103,
+    "gradient_draws": 51
+  },
+  "SisVectorHud_clock": {
+    "frames": 9,
+    "paths": 63,
+    "clips": 18,
+    "gradient_draws": 0
+  },
+  "SisVectorHud_evolver_bar_empty": {
+    "frames": 1,
+    "paths": 2,
+    "clips": 1,
+    "gradient_draws": 0
+  },
+  "SisVectorHud_evolver_bar_full": {
+    "frames": 1,
+    "paths": 2,
+    "clips": 1,
+    "gradient_draws": 0
+  },
+  "SisVectorHud_shield": {
+    "frames": 12,
+    "paths": 0,
+    "clips": 12,
+    "gradient_draws": 36
+  },
+  "SisVectorHud_tunnel": {
+    "frames": 12,
+    "paths": 36,
+    "clips": 12,
+    "gradient_draws": 36
+  },
+  "SisVectorHud_tele": {
+    "frames": 12,
+    "paths": 54,
+    "clips": 12,
+    "gradient_draws": 0
+  },
+  "SisVectorHud_bigfatnumbers": {
+    "frames": 10,
+    "paths": 10,
+    "clips": 10,
+    "gradient_draws": 0
+  }
+}
