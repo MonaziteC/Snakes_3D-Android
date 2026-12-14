@@ -62,19 +62,23 @@ final class SnakeWindingABTest {
     g.length=1;g.heading=route.heading;g.frac=0;
   }
   static final class Result{
-    int frames,removed,guarded,holeGrow,peakHole,peakLoss,holesFrames;
+    int frames,removed,guarded,holeGrow,peakHole,peakLoss,holesFrames,splitFrames,peakBefore,peakAfter,peakIslandsBefore,peakIslandsAfter;
     int[] max=new int[6];String witness="";
     void add(SnakeSoftwareRaster a,SnakeSoftwareRaster b,boolean inspectHoles,String at){
       frames++;removed+=b.removed;guarded+=b.guarded;int[] d=SnakeSoftwareRaster.maskDiff(a,b);
       for(int i=0;i<max.length;i++)max[i]=Math.max(max[i],d[i]);
-      int h=inspectHoles?SnakeSoftwareRaster.holes(b.owner)-SnakeSoftwareRaster.holes(a.owner):0;
+      int ha=inspectHoles?SnakeSoftwareRaster.holes(a.owner):0,hb=inspectHoles?SnakeSoftwareRaster.holes(b.owner):0;
+      int h=hb-ha;peakBefore=Math.max(peakBefore,ha);peakAfter=Math.max(peakAfter,hb);
+      int ca=SnakeSoftwareRaster.components(a.owner),cb=SnakeSoftwareRaster.components(b.owner);
+      peakIslandsBefore=Math.max(peakIslandsBefore,ca);peakIslandsAfter=Math.max(peakIslandsAfter,cb);
+      if(cb>ca)splitFrames++;
       if(h>0){holeGrow+=h;holesFrames++;peakHole=Math.max(peakHole,h);}
       if(d[0]>peakLoss){peakLoss=d[0];witness=at;}
       yes(d[1]==0,"mask removal cannot add silhouette");
     }
     void print(String s){
-      System.out.printf(Locale.ROOT,"%s frames=%d removed=%d clipped/guarded=%d peak lost/gain/whiteLost/whiteRevealed/headLost/tailLost=%s holeGrowthPx=%d max=%d frames=%d @%s%n",
-          s,frames,removed,guarded,Arrays.toString(max),holeGrow,peakHole,holesFrames,witness);
+      System.out.printf(Locale.ROOT,"%s frames=%d removed=%d clipped/guarded=%d peak lost/gain/whiteLost/whiteRevealed/headLost/tailLost=%s holeGrowthPx=%d max=%d frames=%d @%s absoluteHolePeak=%d→%d componentPeak=%d→%d newSplitFrames=%d%n",
+          s,frames,removed,guarded,Arrays.toString(max),holeGrow,peakHole,holesFrames,witness,peakBefore,peakAfter,peakIslandsBefore,peakIslandsAfter,splitFrames);
     }
   }
   static Scene render(Game g,RuntimeCamera v)throws Exception{
