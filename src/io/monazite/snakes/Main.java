@@ -898,33 +898,47 @@ public class Main extends Activity {
         if(title>=0){
           String name=t(game.nameId);
           openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
-              OriginalOpeningOverlay.Y_TITLE,title);
-          if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OriginalOpeningOverlay.Y_NAME,title);
+              OpeningTextSlots.TITLE,title);
+          if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
         }
         if(guide>=0){
-          openingLabel(c,t(OriginalOpeningOverlay.HINT1),OriginalOpeningOverlay.Y_HINT1,guide);
-          openingLabel(c,t(OriginalOpeningOverlay.HINT2),OriginalOpeningOverlay.Y_HINT2,guide);
+          openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
+          openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
         }
         if(seconds>=0){
           int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
           for(int n=2;n>=0;n--){
-            openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,170,15,14,seconds);
+            openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,seconds);
             value/=10;
           }
-          openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OriginalOpeningOverlay.Y_SECONDS,seconds);
+          openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
         }
       }finally{c.restore();}
     }
 
-    private void openingLabel(Canvas c,String value,int baseline,int shade) {
+    private final android.graphics.Rect openingInk=new android.graphics.Rect();
+    private void openingLabel(Canvas c,String value,int slot,int shade) {
+      if(value.isEmpty())return;
       paint.setStyle(Paint.Style.FILL);
       paint.setColor(0xff000000|shade*0x111111);
-      paint.setTextAlign(Paint.Align.CENTER);
+      paint.setTextAlign(Paint.Align.LEFT);
       paint.setTypeface(bold);
-      paint.setTextSize(13);
+      paint.setTextSize(OpeningTextSlots.nominal(slot));
+      // Fit actual ink, not baseline/advance alone: fallback CJK glyphs may
+      // protrude above the baseline and differ from the primary font metrics.
+      for(int attempt=0;attempt<3;attempt++){
+        paint.getTextBounds(value,0,value.length(),openingInk);
+        float fit=OpeningTextSlots.fit(slot,openingInk.width(),openingInk.height(),
+            paint.measureText(value));
+        if(fit>=1)break;
+        paint.setTextSize(paint.getTextSize()*fit*.97f);
+      }
+      paint.getTextBounds(value,0,value.length(),openingInk);
       float width=paint.measureText(value);
-      if(width>220)paint.setTextSize(13*220/width);
-      c.drawText(value,OriginalOpeningOverlay.X_TITLE,baseline,paint);
+      if(OpeningTextSlots.fit(slot,openingInk.width(),openingInk.height(),width)<1)return;
+      float x=OpeningTextSlots.x(openingInk.left,openingInk.right);
+      float y=OpeningTextSlots.baseline(slot,openingInk.top,openingInk.bottom);
+      c.drawText(value,x,y,paint);
     }
 
     float shadeHeight=-1;
