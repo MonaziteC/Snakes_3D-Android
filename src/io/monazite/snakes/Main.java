@@ -753,6 +753,25 @@ public class Main extends Activity {
       }
     }
 
+    final int[] deathLifeCenters=new int[6];
+
+    private void drawNativeDeathLives(Canvas c) {
+      OriginalRespawnTimeline r=game.respawn;
+      // Only the source-proven small-life icon layout is available here.
+      // Phase 2 needs its native tint; phase 4 uses an animated working sprite.
+      if(r==null||r.state!=10||r.phase!=3)return;
+      int count=OriginalDeathLifeLayout.centers(r.phase,r.tickInPhase,r.livesAfterDebit,240,320,deathLifeCenters);
+      if(count<=0)return;
+      RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(W/H);
+      float l=(1-fit.sx)*W*.5f,top=(1-fit.sy-fit.shiftY)*H*.5f;
+      float scaleX=fit.sx*W/240,scaleY=fit.sy*H/320;
+      for(int k=0;k<count;k++){
+        float x=l+(deathLifeCenters[2*k]-OriginalDeathLifeLayout.AX)*scaleX;
+        float y=top+(deathLifeCenters[2*k+1]-OriginalDeathLifeLayout.AY)*scaleY;
+        sprite(c,"life",0,1,x,y,OriginalDeathLifeLayout.SPRITE_W*scaleX,OriginalDeathLifeLayout.SPRITE_H*scaleY);
+      }
+    }
+
     void play(Canvas c) {
       if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
       float top=H-108;
@@ -805,6 +824,7 @@ public class Main extends Activity {
         float alpha=VisualMotion.noticeAlpha(game.toast);
         label(c,t(game.notice),top-17-5*(1-alpha),18,((int)(255*alpha)<<24)|(white&0xffffff));
       }
+      drawNativeDeathLives(c);
     }
 
     void menuUI(Canvas c) {
