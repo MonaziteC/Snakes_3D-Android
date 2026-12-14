@@ -40,6 +40,13 @@ final class OriginalOpeningOverlay {
     if(eighth==0)return 0;
     return Math.max(0,Math.min(8,8-openingSeconds(phase,tick,levelLimit)/eighth));
   }
+  /** Android display-only sweep synchronized to the 000->limit numeric ramp.
+   * The recovered SIS clockFrame itself switches directly from 8 to 0 at tick 80. */
+  static int displayClockFrame(int phase,int tick) {
+    if(!clockVisible(phase,tick))return -1;
+    if(phase!=1||tick>=80)return 0;
+    return 8-((tick-48)>>>2);
+  }
   static int clockX(int phase,int tick) { return 79+((3-79)*slide(phase,tick)>>4); }
   static int clockY(int phase,int tick) { return 170+((294-170)*slide(phase,tick)>>4); }
   static int barX() { return 74; }

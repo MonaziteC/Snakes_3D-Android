@@ -938,7 +938,7 @@ public class Main extends Activity {
       }
       if(OriginalOpeningOverlay.clockVisible(phase,tick)){
         int shade=phase==1?seconds:15;
-        originalClock(c,OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),
+        originalClock(c,OriginalOpeningOverlay.displayClockFrame(phase,tick),
             p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),shade);
       }
       c.save();
