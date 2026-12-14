@@ -66,5 +66,10 @@ final class LiveCornerRing implements Game.RingAudit {
     return r(new int[]{p.position[0]+OriginalCameraTarget.mul(p.step[0],phase),p.position[1]+OriginalCameraTarget.mul(p.step[1],phase),p.position[2]+OriginalCameraTarget.mul(p.step[2],phase)},
         new int[]{p.angle[0]+OriginalCameraTarget.mul(p.angleStep[0],phase),p.angle[1]+OriginalCameraTarget.mul(p.angleStep[1],phase),p.angle[2]+OriginalCameraTarget.mul(p.angleStep[2],phase)},p.step,p.angleStep);
   }
+  NativeCornerRecords.Ring physicalHead(int phase){
+    if(point==null)return null;
+    return r(new int[]{point[0]+OriginalCameraTarget.mul(delta[0],phase),point[1]+OriginalCameraTarget.mul(delta[1],phase),point[2]+OriginalCameraTarget.mul(delta[2],phase)},
+        new int[]{euler[0]+OriginalCameraTarget.mul(da[0],phase),euler[1]+OriginalCameraTarget.mul(da[1],phase),euler[2]+OriginalCameraTarget.mul(da[2],phase)},delta,da);
+  }
   int count(){return history.size();}
 }
