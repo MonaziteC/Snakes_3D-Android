@@ -247,6 +247,7 @@ final class Game {
     void added(Drop d);
     void removed(Drop d);
     void touch(int from,int to);
+    default boolean permitPickup(Rule r,int cell){return true;}
     void beginWorld();
     void endWorld();
   }
@@ -618,6 +619,7 @@ final class Game {
   void collect(Rule r) {
     int[] line = routes[r.point];
     int loc = line[r.progress], t = tile(loc);
+    if(pickupObserver!=null && !pickupObserver.permitPickup(r,loc))return;
     effect(loc, 0);
     if (line.length > 1) {
       reward(tier[min(3, units >> 4)]);

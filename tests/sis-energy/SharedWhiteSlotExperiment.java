@@ -64,7 +64,7 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
   Item observeCommittedHead(int before) {
     if(game.head==before)return null;
     Item touch=slots.get(game.head);
-    if(touch!=null&&(touch.type==PATH||touch.type==SWITCH)) {
+    if(touch!=null&&touch.type==PATH) {
       release(touch,true);return touch;
     }
     return null;
@@ -115,6 +115,28 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
     if(slot!=null&&slot.owner==drop)release(slot,false);
   }
   public void touch(int from,int to){ if(game.head==to)lastTouched=observeCommittedHead(from); }
+  // Only positively identified native switches are gated. A route plate is a
+  // zero-value entity consumed on position commit; the route's scored ground
+  // flags continue through Game.collect even if no plate occupies that cell.
+  public boolean permitPickup(Game.Rule rule,int cell) {
+    if(!verifiedWhite.test(rule))return true;
+    Item live=slots.get(cell);
+    if(live==null || live.owner!=rule || live.type!=SWITCH)return false;
+    lastTouched=live;
+    return release(live,true);
+  }
+  // Render-side clients can read a snapshot, not create/consume. This is only
+  // an experimental export; the production Scene does not use it.
+  static final class DrawState {
+    final int cell,type,scaleQ12;
+    final long generation;
+    DrawState(Item i){cell=i.cell;type=i.type;scaleQ12=i.q12;generation=i.generation;}
+  }
+  java.util.List<DrawState> visibleItems() {
+    ArrayList<DrawState> out=new ArrayList<>();
+    for(Item it:slots.values())if(it.type==PATH||it.type==SWITCH)out.add(new DrawState(it));
+    return java.util.Collections.unmodifiableList(out);
+  }
   public void beginWorld(){ageExisting();}
   public void endWorld(){for(Game.Rule r:game.rules)runSweep(r);}
 
