@@ -73,6 +73,11 @@ final class Game {
   int lastTurnSuppression;
   int queueOwner=-1, secondOwner=-1;
   private boolean queueTouchFinished,secondTouchFinished;
+  // Only homogeneous touch bursts extend the established two-slot policy.
+  // Direction is implicit in the tail; preserve each OS owner's release state.
+  private final int[] repeatOwner=new int[2];
+  private final boolean[] repeatFinished=new boolean[repeatOwner.length];
+  private int repeats;
   final OriginalDeathFlow death=new OriginalDeathFlow();
   OriginalRespawnTimeline respawn;
   boolean respawnHidesSnake(){return death.bareExplosion() && (respawn==null||respawn.state!=5||respawn.phase==0);}
@@ -410,16 +415,25 @@ final class Game {
 
   void turn(int d){turn(d,-1);}
 
-  void turn(int d,int owner) {
-    if(dying())return;
+  boolean turn(int d,int owner) {
+    if(dying())return false;
     if(queue==0){queue=d;queueOwner=owner;queueTouchFinished=false;}
-    else{second=d;secondOwner=owner;secondTouchFinished=false;}
+    else if(owner>=0&&queueOwner>=0&&secondOwner>=0&&queue==d&&second==d){
+      if(repeats==repeatOwner.length)return false;
+      repeatOwner[repeats]=owner;repeatFinished[repeats++]=false;
+    }else{
+      // Preserve latest-tail correction for a direction change or physical
+      // key. A new steering intent can displace the remaining touch burst.
+      second=d;secondOwner=owner;secondTouchFinished=false;repeats=0;
+    }
     wait=false;
+    return true;
   }
 
   void clearTurns(){
     queue=second=0;queueOwner=secondOwner=-1;
     queueTouchFinished=secondTouchFinished=false;
+    repeats=0;
   }
 
   /** A non-final pointer can complete before another finger's stream is canceled. */
@@ -427,6 +441,7 @@ final class Game {
     if(owner<0)return;
     if(queueOwner==owner)queueTouchFinished=true;
     if(secondOwner==owner)secondTouchFinished=true;
+    for(int i=0;i<repeats;i++)if(repeatOwner[i]==owner)repeatFinished[i]=true;
   }
 
   /** Final successful ACTION_UP commits pending pulses from this touch stream.
@@ -434,18 +449,28 @@ final class Game {
   void finishTouchTurns(){
     if(queueOwner>=0)queueTouchFinished=true;
     if(secondOwner>=0)secondTouchFinished=true;
+    for(int i=0;i<repeats;i++)repeatFinished[i]=true;
   }
 
   void cancelTouchTurns(){
-    if(secondOwner>=0&&!secondTouchFinished){
-      second=0;secondOwner=-1;secondTouchFinished=false;
+    int kept=0;
+    for(int i=0;i<repeats;i++)if(repeatFinished[i]){
+      repeatOwner[kept]=repeatOwner[i];repeatFinished[kept++]=true;
     }
+    repeats=kept;
+    if(secondOwner>=0&&!secondTouchFinished)takeRepeatOrClearSecond();
     if(queueOwner>=0&&!queueTouchFinished)shiftTurns();
+  }
+
+  private void takeRepeatOrClearSecond(){
+    if(repeats==0){second=0;secondOwner=-1;secondTouchFinished=false;return;}
+    secondOwner=repeatOwner[0];secondTouchFinished=repeatFinished[0];
+    if(--repeats!=0){repeatOwner[0]=repeatOwner[1];repeatFinished[0]=repeatFinished[1];}
   }
 
   private void shiftTurns(){
     queue=second;queueOwner=secondOwner;queueTouchFinished=secondTouchFinished;
-    second=0;secondOwner=-1;secondTouchFinished=false;
+    takeRepeatOrClearSecond();
   }
 
   void say(int id) {
