@@ -1,0 +1,9 @@
+build/
+*.jks
+*.apk
+.gradle/
+local.properties
+__pycache__/
+verification/raw/
+verification/*.pak
+.idea/
