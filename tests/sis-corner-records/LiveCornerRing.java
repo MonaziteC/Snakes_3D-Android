@@ -61,8 +61,15 @@ final class LiveCornerRing implements Game.RingAudit {
     int end=history.size()-1;
     if(lag<0||lag>end||phase<0||phase>=4096)throw new IllegalArgumentException();
     var p=history.get(end-lag);
-    if(corner!=null&&k<4&&lag<=1&&end>=1)
-      return corner.within(k,phase,history.get(end),history.get(end-1))[lag];
+    if(corner!=null&&k<4&&lag<=2&&end>=2){
+      var pair=corner.within(k,phase,history.get(end),history.get(end-1));
+      if(lag<=1)return pair[lag];
+      if(k==0){ // 43e70..43eb4 writes lag2 +48 from the live lag1/lag2 positions.
+        var pos=pair[1].position;
+        p=r(p.position,p.angle,new int[]{NativeCornerRecords.wrapDiff(pos[0],p.position[0],g.n),
+            pos[1]-p.position[1],NativeCornerRecords.wrapDiff(pos[2],p.position[2],g.n)},p.angleStep).flags(p.flags);
+      }
+    }
     return r(new int[]{p.position[0]+OriginalCameraTarget.mul(p.step[0],phase),p.position[1]+OriginalCameraTarget.mul(p.step[1],phase),p.position[2]+OriginalCameraTarget.mul(p.step[2],phase)},
         new int[]{p.angle[0]+OriginalCameraTarget.mul(p.angleStep[0],phase),p.angle[1]+OriginalCameraTarget.mul(p.angleStep[1],phase),p.angle[2]+OriginalCameraTarget.mul(p.angleStep[2],phase)},p.step,p.angleStep);
   }
