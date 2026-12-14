@@ -33,7 +33,6 @@ final class Game {
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
   boolean fill, timedOut;
-  float tickFrac;
   static final float HZ = 1000000f / 46874f;
   static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
   final ArrayList<Drop> drops = new ArrayList<>();
@@ -61,7 +60,10 @@ final class Game {
   int queue, second, flash, notice, fxIdx;
   int turnEvents, lastRelativeTurn, lastTurnHeading;
   int queueOwner=-1, secondOwner=-1;
+  final OriginalDeathFlow death=new OriginalDeathFlow();
+  boolean dying(){return death.active();}
   boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
+  private boolean automaticStartPending;
   float energy = 100,
       fuel = 100,
       shield,
@@ -213,7 +215,10 @@ final class Game {
     return idx(x, z, p / area);
   }
 
+  private int previousCommittedHead = -1;
+
   void reset() {
+    previousCommittedHead = -1;
     head = spawn;
     length = 1;
     units = 5;
@@ -224,7 +229,6 @@ final class Game {
     currentQ = 4096;
     targetQ = neutral;
     ticks = 0;
-    tickFrac = 0;
     body[0] = head;
     energy = units;
     fuel = 100;
@@ -245,6 +249,7 @@ final class Game {
     flip = peek = 0;
     launching = true;
     wait = true;
+    automaticStartPending=true;
     boost = brake = false;
   }
 
@@ -322,6 +327,7 @@ final class Game {
   void turn(int d){turn(d,-1);}
 
   void turn(int d,int owner) {
+    if(dying())return;
     if(queue==0){queue=d;queueOwner=owner;}
     else{second=d;secondOwner=owner;}
     wait=false;
@@ -363,7 +369,7 @@ final class Game {
   boolean launchingGrowth;
 
   void hit(int amt) {
-    if (shield > 0 || invulnerable > 0) return;
+    if (dying() || shield > 0 || invulnerable > 0) return;
     flash = 8;
     hitTint=8f/60;
     invulnerable = .22f;
@@ -384,22 +390,35 @@ final class Game {
   }
 
   void die() {
-    sound.play("die2_1");
-    effect(head, 2);
-    multi = 1;
-    power = 0;
-    if (--lives <= 0) {
-      over = true;
-      return;
-    }
-    reset();
-    if (timedOut) {
-      time = limit;
-      timedOut = false;
-    }
+    if(done||over||!death.begin())return;
+    clearTurns();
+    boost=brake=false;
+    peek=0;
+  }
+
+  private void advanceDeath() {
+      if(death.state==OriginalDeathFlow.SHRINK){
+        units=OriginalDeathFlow.shrinkLength(units);
+        energy=units;
+        goal=max(1,(units+3)/4);
+        length=min(length,goal);
+        if(units>1)return;
+        death.startExplosion();
+        sound.play("die2_1");
+      }
+      if(death.advanceExplosion()) {
+        multi=1;
+        power=0;
+        --lives;
+        death.reset();
+        if(lives<=0){over=true;return;}
+        reset();
+        if(timedOut){time=limit;timedOut=false;}
+      }
   }
 
   void use() {
+    if(dying())return;
     if (power == 0) return;
     if (power == 1) {
       effect(head,4);
@@ -409,6 +428,7 @@ final class Game {
     } else {
       if (power == 2) {
         effect(head,5);
+        previousCommittedHead = -1;
         head = (head + area) % (2 * area);
         effect(head,5);
         flip = .45f;
@@ -555,7 +575,7 @@ final class Game {
   }
 
   void checkCompletion() {
-    if (done || over || training || ending) return;
+    if (done || over || dying() || training || ending) return;
     if (bonus ? time <= 0 : progress >= target) {
       done = true;
       score += (int) ceil(time) * 10;
@@ -577,22 +597,32 @@ final class Game {
   }
 
   void move() {
+    if(dying())return;
+    int sourceHeading = heading;
     if (queue != 0) {
       heading = TouchControls.worldHeading(heading, queue, head / area, dirs);
       turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
       queue=second;queueOwner=secondOwner;
       second=0;secondOwner=-1;
     }
+    // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
+    boolean useOriginalAperture = !training && doubleSided;
+    boolean currentAperture = useOriginalAperture && gap(head);
+    if (currentAperture) heading = sourceHeading; // body +16 = committed +8
     int p = next(head, heading);
+    if (currentAperture && previousCommittedHead >= 0)
+      p = OriginalHoleStep.chooseStep(head, previousCommittedHead, p, area, true);
+    boolean naturalVertical = p / area != head / area;
     if (wall(p)) {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
       hit(solid ? 16 : 2);
-      if (wait || over) return;
+      if (wait || over || dying()) return;
       if (!solid) {
         effect(p, 1);
         map[p] = 0;
       } else {
+        if (naturalVertical) return; // no in-plane substitute for this vertical attempt
         for (int k = 1; k <= dirs / 2; k++) {
           int d = heading + k;
           if (wall(next(head, d))) d = heading - k;
@@ -605,7 +635,7 @@ final class Game {
         if (wall(p)) return;
       }
     }
-    if (landing(head, p) != p) {
+    if (!useOriginalAperture && landing(head, p) != p) {
       effect(p,5);
       p = landing(head, p);
       effect(p,5);
@@ -620,6 +650,11 @@ final class Game {
       }
     if (length < goal) length++;
     System.arraycopy(body, 0, body, 1, length - 1);
+    previousCommittedHead = head;
+    if (naturalVertical) {
+      heading = OriginalHoleStep.onDestinationFace(heading, head / area, p / area, dirs);
+      flip = .45f; // existing visual transition; not an activated Tunnel item
+    }
     body[0] = head = p;
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
@@ -751,13 +786,28 @@ final class Game {
     if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
   }
 
-  void advance(float dt) {
+  // Android opt-in: consume one fresh spawn only after its opening has finished.
+  // A paused or background Activity must not call this gate.
+  boolean startAfterOpening(boolean openingFinished) {
+    if(!automaticStartPending||!openingFinished||done||over)return false;
+    automaticStartPending=false;
+    if(!wait)return false;
+    wait=false;
+    return true;
+  }
+
+  void advanceVisual(float dt) {
     visualClock += dt;
     toast -= dt;
     flip = max(0, flip-dt);
     for (int i = 0; i < fx.length; i++) fxTime[i] -= dt;
     hitTint=max(0,hitTint-dt);
     flash=(int)ceil(hitTint*60);
+    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
+  }
+
+  void worldTick(float dt) {
+    if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
     clock += dt;
     if (launching) {
@@ -782,20 +832,23 @@ final class Game {
       enemyClock = 0;
       seekers();
     }
-    if (wait || over) return;
-    tickFrac += dt * HZ;
-    while (tickFrac >= 1) {
-      tickFrac--;
-      tick();
-    }
-    speed = currentQ * HZ / 65536f;
-    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
-    int prev = (int) (frac * 4);
-    frac += dt * speed;
-    for (int a1 = prev; a1 < (int) (frac * 4); a1++) segment();
-    while (frac >= 1 && !wait && !over && !done) {
+    if (wait || over || dying()) return;
+    tick();
+    int microQ = currentQ >> 2; // SIS 0x4274c..4276c, configured pace factor 4096.
+    speed = (4 * microQ) * HZ / 65536f;
+    // Preserve the port's initial frac=1 launch commit, then four original microsteps.
+    if (frac >= 1) {
       frac -= 1;
       move();
+    }
+    for (int i = 0; i < 4 && !wait && !over && !done && !dying(); ++i) {
+      int oldSegment = (int)(frac * 4);
+      frac += microQ / 65536f;
+      if ((int)(frac * 4) != oldSegment) segment();
+      if (frac >= 1) {
+        frac -= 1;
+        move();
+      }
     }
     checkCompletion();
   }

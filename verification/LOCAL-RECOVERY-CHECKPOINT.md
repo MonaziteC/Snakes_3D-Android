@@ -1,0 +1,3 @@
+# Isolated local recovery checkpoint
+Parents: button-free playable candidate 1ac6f21 (d015dc8 adds only test scripts); components 81fee9c native-facing camera, 0911e3e intro autostart, 2792040 death split, 2e9509a fixed world timing, 625e2d2 actual internal aperture. Keep the single reset pending gate and the fixed world scheduler; render only changes visual state. No outer-edge rules, single-active-face change, menu changes, CI or publication.
+CPU: real 48 next-cell camera fixture, 133-step start, death + nonfatal wall + last-life, two official-map holes, and one chained same-world round trip. Android dispatch remains a separate local gate. Original state10/restart choreography is intentionally not implemented in this checkpoint.

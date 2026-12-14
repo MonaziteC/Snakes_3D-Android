@@ -76,7 +76,7 @@ public class Drive {
           }
           int before = g.head;
           for (int i = 0; i < 220 && before == g.head && !g.done && !g.over && !g.wait; i++)
-            g.advance(1 / 60f);
+            g.worldTick(.046874f);
           moves++;
           if (args.length > 0 && moves % 300 == 0)
             System.out.println(

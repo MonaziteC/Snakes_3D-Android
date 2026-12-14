@@ -76,7 +76,7 @@ capture_select level-36_boss6 29 select-boss36
 capture_select level-01 30 select-square01
 capture_select level-20 31 select-curved20
 start level-03 0 -1 9
-wait_frame '^case=9 camera=[0-9]+ opening=0 wait=1 '
+wait_frame '^case=9 camera=[0-9]+ opening=0 wait=0 '
 snap live-level03
 # The actual right-turn binding both releases the wait state and queues the turn.
 # Enter would allow unrelated straight-line movement to pass the test.
@@ -90,7 +90,7 @@ snap level03-moving
 check_turn(){
   local case_id="$1" level="$2" mode="$3" turn="$4"; shift 4
   start "$level" "$mode" -1 "$case_id"
-  wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=1 "
+  wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=0 "
   if [[ "$1" == "zone" ]]; then tap_zone "$case_id" "$2"; else adb shell input "$@"; fi
   wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=0 .* queue=0 .* turns=1 turn=$turn "
 }
@@ -100,9 +100,9 @@ check_turn 12 level-20 3 1 zone left
 # Android key path also uses the shared relative-action dispatch.
 check_turn 13 level-07 4 -2 keycombination -t 120 59 22
 start level-03 1 -1 14
-wait_frame '^case=14 camera=0 opening=0 wait=1 '
+wait_frame '^case=14 camera=0 opening=0 wait=0 '
 tap_zone 14 camera
-wait_frame '^case=14 camera=6 opening=0 wait=1 '
+wait_frame '^case=14 camera=6 opening=0 wait=0 '
 # A fixed tick has no prior texture. This real opening must use its history.
 start level-01 1 -1 19
 wait_frame '^case=19 camera=[0-9]+ opening=1 .* fbmode=2 history=1 '

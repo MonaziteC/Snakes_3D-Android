@@ -43,7 +43,7 @@ check_touch(){
   local case_id="$1" level="$2" mode="$3" zone="$4" turn="$5" action
   action="${zone^^}"
   start "$level" "$mode" -1 "$case_id"
-  wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=1 "
+  wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=0 "
   tap_zone "$case_id" "$zone"
   wait_frame "^case=$case_id camera=[0-9]+ opening=0 wait=0 .* queue=0 .* turns=1 turn=$turn "
   input_log | grep -F "ROUTE case=$case_id window "

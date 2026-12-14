@@ -51,7 +51,7 @@ public class Smoke {
       for (int i = 0; i < 3000; i++) {
         g.wait = false;
         if (i % 14 == 0) g.turn(i % 28 == 0 ? 1 : -1);
-        g.advance(.05f);
+        g.worldTick(.046874f);
       }
     }
     if (count != 60 || points != 1140 || paths != 611)
