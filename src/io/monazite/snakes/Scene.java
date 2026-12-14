@@ -434,7 +434,9 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   java.util.ArrayList<double[][]> bodyFaceAudit; // JVM audit only
+  java.util.ArrayList<int[]> presentationRasterAudit;
   void faceSet(int[] faces, int color) {
+    if(presentationRasterAudit!=null)presentationRasterAudit.add(new int[]{count,faces==SnakeMesh.BODY_F?2:faces==SnakeMesh.HEAD_F?1:3});
     if(bodyFaceAudit!=null&&faces==SnakeMesh.BODY_F){
       double[][] pair=new double[10][3];
       for(int k=0;k<10;k++){
@@ -466,6 +468,7 @@ final class Scene implements GLSurfaceView.Renderer {
 
   // Thin ribbons for the original edge pairs, independent of hardware line-width support.
   void ridges(int[] edges, int color) {
+    if(presentationRasterAudit!=null)presentationRasterAudit.add(new int[]{count,4});
     for (int j = 0; j < edges.length; j += 2) {
       int a = edges[j] * 3, b = edges[j + 1] * 3;
       float x = part[a],
