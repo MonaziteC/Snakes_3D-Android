@@ -35,6 +35,7 @@ final class Game {
   int[] override;
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
+  int curvedWallFrom=-1,curvedWallTo=-1;
   int presentationHardWallTick = -100; // read only by Android display
   // Native state 5 advances CLevel pickups even while the stage HUD/controls
   // are held. It is a fixed callback clock, not a render or per-snake clock.
@@ -281,6 +282,7 @@ final class Game {
     targetQ = neutral;
     ticks = 0;
     presentationHardWallTick = -100;
+    curvedWallFrom=curvedWallTo=-1;
     body[0] = head;
     energy = units;
     fuel = 100;
@@ -740,10 +742,14 @@ final class Game {
     if (currentAperture && previousCommittedHead >= 0 && face(previousCommittedHead)==face(head))
       p = coordinate(gridX(head),gridZ(head),1-face(head));
     boolean naturalVertical = face(p) != face(head);
+    boolean curvedSolidContact=false;
     if (wall(p)) {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
-      if(solid)presentationHardWallTick=ticks;
+      if(solid){
+        presentationHardWallTick=ticks;
+        if(rawMode==7){curvedWallFrom=curvedWallTo=-1;curvedSolidContact=true;}
+      }
       hit(solid ? 16 : 2);
       if (wait || over || dying()) return;
       if (!solid) {
@@ -786,6 +792,8 @@ final class Game {
       flip = .45f; // existing visual transition; not an activated Tunnel item
     }
     body[0] = head = p;
+    if(curvedSolidContact&&!naturalVertical){curvedWallFrom=previousCommittedHead;curvedWallTo=head;}
+    else if(rawMode==7){curvedWallFrom=curvedWallTo=-1;}
     if(white!=null)white.touch(previousCommittedHead,head);
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;

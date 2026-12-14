@@ -13,6 +13,7 @@ final class RuntimeCamera {
   float accumulator;
   private boolean renderYawActive;
   private int renderYaw, renderHeading;
+  private int[] curvedWallView;
   float geometryX,geometryZ;
   float cellX,cellZ;
   int cellZTranslation;
@@ -137,7 +138,22 @@ final class RuntimeCamera {
     beginGeometryAt(headX(g,fraction),headZ(g,fraction));
   }
 
-  void beginGeometryAt(float x,float z){geometryX=x;geometryZ=z;endCell();}
+  void beginGeometryAt(float x,float z){curvedWallView=null;geometryX=x;geometryZ=z;endCell();}
+  void beginCurvedWallGeometry(Game g,float fraction){
+    beginGeometry(g,fraction,false);
+    if(!OriginalSegmentPresentation.curveEligible(g))return;
+    int x=Math.round(geometryX*4096), z=Math.round(geometryZ*4096);
+    int[] basis=terrain.localMatrix(x);
+    // Native getter's homogeneous origin: terrain matrix * (0,bodyY,z,1).
+    int y=bodyY(g),zz=terrain.zTranslation(z);
+    int tx=-columnOrigin(basis,0,y,zz),ty=-columnOrigin(basis,4,y,zz),tz=-columnOrigin(basis,8,y,zz);
+    OriginalView.Fields f=chain.camera.view;
+    if(tx!=f.f168||ty!=f.f16c||tz!=f.f170)
+      curvedWallView=OriginalView.view108(f,f.f180,tx,ty,tz);
+  }
+  private static int columnOrigin(int[] m,int i,int y,int z){
+    return m[i+3]+(int)(((long)m[i+1]*y+(long)m[i+2]*z)>>12);
+  }
   // CLevel samples its column transform once at the cell center, then submits
   // all local offsets through that same frame (0x36164/0x36f6c, 0x36224).
   void beginCell(float x,float z){
@@ -205,8 +221,8 @@ final class RuntimeCamera {
   void matrices(float aspect,float[] vp,float[] view){matrices(canvasFit(aspect),vp,view);}
   void matrices(CanvasFit fit,float[] vp,float[] view){
     int[] p=chain.camera.projection88;
-    int[] v=renderYawActive?OriginalView.view108(chain.camera.view,renderYaw):OriginalView.view108(chain.camera.view);
-    int[] a=renderYawActive?OriginalView.compose(v,chain.matrixC8):chain.final48;
+    int[] v=curvedWallView!=null?curvedWallView:renderYawActive?OriginalView.view108(chain.camera.view,renderYaw):OriginalView.view108(chain.camera.view);
+    int[] a=curvedWallView!=null||renderYawActive?OriginalView.compose(v,chain.matrixC8):chain.final48;
     float sx=fit.sx,sy=fit.sy,shiftY=fit.shiftY;
     float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
     for(int i=0;i<4;i++){

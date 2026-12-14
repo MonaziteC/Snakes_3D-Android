@@ -8,17 +8,28 @@ final class OriginalSegmentPresentation {
   private RuntimeCamera camera;
   private int head, previous;
   private float shown;
-  static boolean eligible(Game g){
-    if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||g.rawMode!=2||g.dirs!=4
+  private final boolean curved;
+  OriginalSegmentPresentation(){this(false);}
+  OriginalSegmentPresentation(boolean curved){this.curved=curved;}
+  static boolean eligible(Game g){return eligible(g,false);}
+  static boolean curveEligible(Game g){return eligible(g,true);}
+  private static boolean eligible(Game g,boolean curved){
+    if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||(curved?g.rawMode!=7:g.rawMode!=2||g.dirs!=4)
         ||g.ticks<g.presentationHardWallTick||g.ticks-g.presentationHardWallTick>9
         ||g.wait||g.training||g.launching||g.dying()||g.done||g.over||g.ending
         ||g.respawn!=null||g.flip>0||g.length<2||g.time<=.19f||g.frac<0||g.frac>=1)return false;
     int mode=g.runtimeCamera.chain.camera.mode;
     if(mode!=6&&mode!=7)return false;
+    if(curved&&(g.runtimeCamera.chain.camera.view.f1b4!=0||g.peek!=0))return false;
     int p=g.body[1],h=g.head;
     if(!g.onMap(p)||!g.onMap(h)||g.face(p)!=g.face(h)||g.gap(p)||g.gap(h))return false;
     // Avoid changing a periodic chart or an unproved non-adjacent move.
-    if(Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))!=1)return false;
+    if(curved){
+      if(g.curvedWallFrom!=p||g.curvedWallTo!=h)return false;
+      boolean neighbors=false;
+      for(int d=0;d<g.dirs;d++)if(g.next(p,d)==h){neighbors=true;break;}
+      if(!neighbors||Math.abs(g.gridX(p)-g.gridX(h))>1||Math.abs(g.gridZ(p)-g.gridZ(h))>1)return false;
+    }else if(Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))!=1)return false;
     for(int foe:g.foes)if(foe>=0)return false; // seekers can hit before the next Q update
     return true;
   }
@@ -33,7 +44,7 @@ final class OriginalSegmentPresentation {
    * Main must provide the latest successful world update timestamp, never the HUD tick.
    */
   float sample(Game g,long elapsedNs){
-    if(!eligible(g)) {
+    if(!eligible(g,curved)) {
       owner=null;camera=null;shown=0;
       return g==null?0:g.frac;
     }

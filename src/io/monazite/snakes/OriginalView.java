@@ -32,9 +32,12 @@ public final class OriginalView {
     /** 63a8..6700. Preserve each intermediate Q12 rounding and the original +17c gate. */
     public static int[] view108(Fields f){return view108(f,f.f180);}
     static int[] view108(Fields f,int yaw){
+        return view108(f,yaw,f.f168,f.f16c,f.f170);
+    }
+    static int[] view108(Fields f,int yaw,int x,int y,int z){
         int[] r=rotation(f,yaw);
         r=compose(r,translation(0,0,f.f1a8));
-        int[] v=compose(translation(f.f168,f.f16c,f.f170),r);
+        int[] v=compose(translation(x,y,z),r);
         v=compose(v,translation(0,0,f.f178));
         r=identity();
         if(f.f198!=0)r=compose(r,rz(f.f198));

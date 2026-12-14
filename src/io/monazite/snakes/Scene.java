@@ -639,9 +639,14 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   private final OriginalSegmentPresentation segmentPresentation=new OriginalSegmentPresentation();
+  private final OriginalSegmentPresentation curvedWallPresentation=new OriginalSegmentPresentation(true);
   void render(Game g) {
+    boolean curveWall=host.screen==Main.PLAY||host.screen==Main.PAUSE;
+    curveWall=curveWall&&OriginalSegmentPresentation.curveEligible(g);
     long elapsed=host.presentationElapsed(g);
-    float presentationFrac=segmentPresentation.sample(g,elapsed);
+    float flatFrac=segmentPresentation.sample(g,elapsed);
+    float curveFrac=curvedWallPresentation.sample(curveWall?g:null,elapsed);
+    float presentationFrac=curveWall?curveFrac:flatFrac;
     count = lineCount = 0;
     renderedGame=g;
     countProbeMap=host.frameProbeGame==g;
@@ -654,7 +659,10 @@ final class Scene implements GLSurfaceView.Renderer {
       if(selectionGame!=g){selectionGame=g;selectionGeometry=new RuntimeCamera(g,g.levelCamera,0,true);}
       original=selectionGeometry;
       original.beginGeometryAt(g.x(boardOrigin),g.z(boardOrigin));
-    }else if(original!=null)original.beginGeometry(g,presentationFrac,elapsed>=0);
+    }else if(original!=null){
+      if(curveWall)original.beginCurvedWallGeometry(g,presentationFrac);
+      else original.beginGeometry(g,presentationFrac,elapsed>=0);
+    }
     final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
