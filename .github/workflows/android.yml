@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -25,7 +25,11 @@ jobs:
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - run: bash test.sh
       - run: bash build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Snakes-debug
-          path: build/Snakes-0.11.apk
+      - name: Publish signed APK to private repository release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          tag="android-preview-${GITHUB_RUN_ID}"
+          gh release create "$tag" build/Snakes-0.11.apk --target "$GITHUB_SHA" --title "Snakes Android 0.11 preview (build ${GITHUB_RUN_NUMBER})" --notes "Private test APK. Source: $GITHUB_SHA. Debug signing; uninstall an older differently signed build if necessary." --prerelease
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Snakes-0.11.apk" >> "$GITHUB_STEP_SUMMARY"
