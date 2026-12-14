@@ -454,7 +454,8 @@ final class Scene implements GLSurfaceView.Renderer {
 
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
 
-  void snake(Game g, float ox, float oz) {
+  void snake(Game g, float ox, float oz) {snake(g,ox,oz,g.frac);}
+  void snake(Game g, float ox, float oz,float presentationFrac) {
     // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
     rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
     boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.active(g);
@@ -476,7 +477,7 @@ final class Scene implements GLSurfaceView.Renderer {
     ridges(SnakeMesh.HEAD_EDGE, edgeColor);
     float left = (g.units - 1) * .25f, by = headY, bn = headTilt;
     float oppositeTilt=crossing?OriginalSnakeHeadPose.localBodyTilt(true):(float)PI;
-    float ringDue=nativeFaceWorld?OriginalSnakeRingStations.firstDistance(g.frac):.5f;
+    float ringDue=nativeFaceWorld?OriginalSnakeRingStations.firstDistance(presentationFrac):.5f;
     for (int i = 1; left > .001f; i++) {
       boolean known = i < g.length;
       float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
@@ -486,7 +487,7 @@ final class Scene implements GLSurfaceView.Renderer {
         by=datum+BoardGeometry.surface(g.face(g.body[i]),activeFace);
         bn=g.face(g.body[i])!=activeFace?oppositeTilt:0f;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
-        float skip=min(left,nativeFaceWorld&&i==1?g.frac:1f);
+        float skip=min(left,nativeFaceWorld&&i==1?presentationFrac:1f);
         left-=skip;
         if(nativeFaceWorld)ringDue=OriginalSnakeRingStations.skipGap(ringDue,skip);
         continue;
@@ -500,7 +501,7 @@ final class Scene implements GLSurfaceView.Renderer {
       if (horizontal > .0001f) { dx = ax / horizontal; dz = az / horizontal; }
       // Native body history spacing is measured in motion phases, not distance in
       // the curved scene. Carry the next retained even ring across cell boundaries.
-      float phaseSpan=nativeFaceWorld&&known?(i==1?g.frac:1f):span;
+      float phaseSpan=nativeFaceWorld&&known?(i==1?presentationFrac:1f):span;
       if(phaseSpan<.0001f)continue;
       float travelled=0, distance=min(phaseSpan,left);
       if(!nativeFaceWorld)ringDue=.5f;
@@ -613,7 +614,9 @@ final class Scene implements GLSurfaceView.Renderer {
     Matrix.multiplyMM(vp,0,proj,0,view,0);
   }
 
+  private final OriginalSegmentPresentation segmentPresentation=new OriginalSegmentPresentation();
   void render(Game g) {
+    float presentationFrac=host.smoothSegmentPreview?segmentPresentation.sample(g,host.presentationElapsed(g)):g.frac;
     count = lineCount = 0;
     renderedGame=g;
     countProbeMap=host.frameProbeGame==g;
@@ -626,7 +629,7 @@ final class Scene implements GLSurfaceView.Renderer {
       if(selectionGame!=g){selectionGame=g;selectionGeometry=new RuntimeCamera(g,g.levelCamera,0,true);}
       original=selectionGeometry;
       original.beginGeometryAt(g.x(boardOrigin),g.z(boardOrigin));
-    }else if(original!=null)original.beginGeometry(g);
+    }else if(original!=null)original.beginGeometry(g,presentationFrac);
     final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
@@ -637,7 +640,7 @@ final class Scene implements GLSurfaceView.Renderer {
     curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
     boolean hex = g.dirs == 6;
     int prev = g.wait ? g.head : g.body[min(1, g.length - 1)];
-    float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
+    float ox = g.dx(prev, g.head) * (1 - presentationFrac), oz = g.dz(prev, g.head) * (1 - presentationFrac);
     if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
     if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
     if(selectionPreview)ox=oz=0;
@@ -823,7 +826,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     drawFace = activeFace;
     if(!preview){
-      if(!g.respawnHidesSnake())snake(g,ox,oz);
+      if(!g.respawnHidesSnake())snake(g,ox,oz,presentationFrac);
       else if(g.death.flashStrength()>0)
         // The old BIX remains a presentation adapter for the native-style
         // death clock; native CExplosion trajectories are not replaced by it.
