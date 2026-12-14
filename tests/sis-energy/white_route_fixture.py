@@ -39,7 +39,27 @@ def path_accepts_node(route, node, other):
     # 327f4..32830 only. Membership is necessary, not sufficient for reward.
     return other==0 and node in route
 
+def endpoint_tracking(kind, first=None, armed=False):
+    # Only boolean states from 43758..43a14. Native value accounting is separate.
+    if kind == 'outside':
+        return None, False, None
+    if kind == 'middle':
+        return ('middle' if first is None else first), armed, None
+    if first is None:
+        return 'endpoint', True, None
+    return None, False, ('candidate-completion' if armed else 'discard-partial')
+
 def main():
+    # Origin gate, not completion correctness: CLevel 3ab84 must still match
+    # both endpoint positions on one native trigger and pass its own gates.
+    first,armed,mark=endpoint_tracking('endpoint')
+    first,armed,mark=endpoint_tracking('middle',first,armed)
+    assert endpoint_tracking('endpoint',first,armed)[2]=='candidate-completion'
+    first,armed,mark=endpoint_tracking('middle')
+    assert endpoint_tracking('endpoint',first,armed)[2]=='discard-partial'
+    first,armed,_=endpoint_tracking('endpoint')
+    first,armed,_=endpoint_tracking('outside',first,armed)
+    assert endpoint_tracking('endpoint',first,armed)[2] is None
     route=[(25,1,4),(24,1,4),(23,1,4),(22,1,4)]
     assert entries('bonus_01')[2]==route[0]
     assert route_in_port('bonus_01',2)==route
@@ -56,6 +76,7 @@ def main():
     assert p==(31,0,23) and p in decode(raw/'level-25.dat')[15]
     s=(raw/'level-25.lsc').read_text()
     assert re.search(r'^304,\s*22,\s*0,\s*&110:305,\s*s,\s*0\b',s,re.M)
+    assert re.search(r'^109,\s*3,\s*0,\s*304,\s*s,\s*0\b',s,re.M)
     assert not re.search(r'^p:\s*22,',s,re.M)
     print('SIS_WHITE_ROUTE_EVIDENCE_PASS')
 if __name__=='__main__': main()
