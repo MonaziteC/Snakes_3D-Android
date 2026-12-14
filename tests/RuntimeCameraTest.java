@@ -13,6 +13,12 @@ class RuntimeCameraTest {
   assert java.util.Arrays.equals(BoardGeometry.terrainRim(true),new int[]{-4096,-2364,-4096,2364,0,4729,4096,2364,4096,-2364,0,-4729});
   assert BoardGeometry.WALL_TOP_Q12==8192;
   assert BoardGeometry.wallHeight()==.5f;
+  // Adjacent regular hexes share the full edge; diagonal error is the original
+  // one-Q12 rounding residue, not the old 0.19-cell inset seam.
+  int[] hexRim=BoardGeometry.terrainRim(true);
+  assert hexRim[6]-hexRim[2]==8192 && hexRim[7]==hexRim[3];
+  assert Math.abs(hexRim[5]-(2*3547+hexRim[1]))==1;
+  assert Math.abs(hexRim[7]-(2*3547+hexRim[11]))==1;
   // Ordinary energy is archive resource index 0, not a shrunken huge variant.
   java.nio.ByteBuffer ordinary=java.nio.ByteBuffer.wrap(Files.readAllBytes(Paths.get("assets/original/pickup.bix"))).order(java.nio.ByteOrder.LITTLE_ENDIAN);
   assert ordinary.getInt(4)==1 && ordinary.getInt(8)==12 && ordinary.getInt(156)==20;
@@ -47,6 +53,25 @@ class RuntimeCameraTest {
       int lower=g.idx(0,0,0),upper=g.idx(0,0,1);
       assert g.tile(lower)==-1 && g.tile(upper)==7;
       assert g.gap(lower) && g.gap(upper);
+    }
+    int expectedHoles=name.equals("bonus_06")?2833:name.equals("level-35")?2435:name.equals("level-36_boss6")?1754:-1;
+    if(expectedHoles>=0){
+      int holes=0;
+      for(int pos=0;pos<g.area;pos++){
+        assert g.gap(pos)==g.gap(pos+g.area);
+        if(g.gap(pos))holes++;
+      }
+      assert holes==expectedHoles : name+" actual hole count";
+    }
+    RuntimeCamera geometryOnly=new RuntimeCamera(g,level,0,true);
+    int previewCenter=g.idx(g.n/2,g.n/2,g.head/g.area);
+    geometryOnly.beginGeometryAt(g.x(previewCenter),g.z(previewCenter));
+    float[] selectPos=new float[3];
+    for(int row=0;row<g.n;row++)for(int col=0;col<g.n;col++){
+      int p=g.idx(col,row,g.head/g.area);
+      float x=g.x(p)-g.x(previewCenter),z=g.z(p)-g.z(previewCenter);
+      geometryOnly.beginCell(x,z);geometryOnly.world(g,x,0,z,selectPos);geometryOnly.endCell();
+      for(float value:selectPos)assert Float.isFinite(value) : name+" invalid preview cell";
     }
     float[] vp=new float[16],view=new float[16],pos=new float[3];
     assert c.opening()&&c.introTerrainFlag();

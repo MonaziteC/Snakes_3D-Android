@@ -15,7 +15,8 @@ final class RuntimeCamera {
   int cellZTranslation;
   final int[] cellMatrix=new int[16];
   boolean matrixForCell;
-  RuntimeCamera(Game g,int datCamera,int selected){
+  RuntimeCamera(Game g,int datCamera,int selected){this(g,datCamera,selected,false);}
+  RuntimeCamera(Game g,int datCamera,int selected,boolean geometryOnly){
     level=OriginalCamera.selectMode(7,true,datCamera);
     selection=selected;
     terrain.mode=g.rawMode;terrain.width=terrain.height=g.n;
@@ -26,8 +27,10 @@ final class RuntimeCamera {
     ts.bend=g.rawMode==7?1024:0;ts.remaining=1;
     OriginalTerrainMatrices.update(ts);
     terrain.columns=ts.columns;terrain.bend=ts.bend;
-    sample(g);
-    chain.begin(mode(selected),240,320,body,terrain);
+    if(!geometryOnly){
+      sample(g);
+      chain.begin(mode(selected),240,320,body,terrain);
+    }
     beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
@@ -60,7 +63,8 @@ final class RuntimeCamera {
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.
-  void beginGeometry(Game g){geometryX=headX(g);geometryZ=headZ(g);endCell();}
+  void beginGeometry(Game g){beginGeometryAt(headX(g),headZ(g));}
+  void beginGeometryAt(float x,float z){geometryX=x;geometryZ=z;endCell();}
   // CLevel samples its column transform once at the cell center, then submits
   // all local offsets through that same frame (0x36164/0x36f6c, 0x36224).
   void beginCell(float x,float z){

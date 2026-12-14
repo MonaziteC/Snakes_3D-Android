@@ -21,7 +21,10 @@ final class Scene implements GLSurfaceView.Renderer {
       ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   final Map<String, Mesh> models = new HashMap<>();
   int count, activeFace, drawFace;
-  RuntimeCamera original;
+  RuntimeCamera original, selectionGeometry;
+  Game selectionGame;
+  boolean selectionPreview;
+  final float[] previewExtents=new float[4];
   Game renderedGame;
   boolean terrainWire;
   int historyProgram, historyPos, historySampler, historyDecay, historyTex;
@@ -40,8 +43,8 @@ final class Scene implements GLSurfaceView.Renderer {
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
   boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
-  float renderDx(Game g,int p,int q){return boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
-  float renderDz(Game g,int p,int q){return boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
+  float renderDx(Game g,int p,int q){return selectionPreview||boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
+  float renderDz(Game g,int p,int q){return selectionPreview||boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
 
   static final class Mesh {
     final int frames, verts;
@@ -466,12 +469,54 @@ final class Scene implements GLSurfaceView.Renderer {
 
   static final String[] FX_NAMES={"pickup_explosion","wall_explosion","snake_explosion","seeker_explode","sheild_explosion","tunnel_explosion","teleport_explosion"};
   static final int[] FX_COLORS={0xaaff33,0xe22bbe,0xff3920,0xffb820,0x31edff,0xffb833,0xf382ff};
+  // Android-only level browser composition. The geometry is the same recovered
+  // terrain as PLAY; framing is not claimed to reproduce the native menu.
+  void includePreviewPoint(float x,float y,float z){
+    float a=view[0]*x+view[4]*y+view[8]*z+view[12];
+    float b=view[1]*x+view[5]*y+view[9]*z+view[13];
+    previewExtents[0]=min(previewExtents[0],a);previewExtents[1]=max(previewExtents[1],a);
+    previewExtents[2]=min(previewExtents[2],b);previewExtents[3]=max(previewExtents[3],b);
+  }
+  void fitSelectionPreview(Game g,int origin,float aspect) {
+    Matrix.setLookAtM(view,0,36,194,67, 0,0,0, 0,1,0);
+    if(activeFace==0)Matrix.scaleM(view,0,1,1,-1);
+    previewExtents[0]=previewExtents[2]=Float.POSITIVE_INFINITY;
+    previewExtents[1]=previewExtents[3]=Float.NEGATIVE_INFINITY;
+    for(int k=0;k<count;k+=6)includePreviewPoint(data[k],data[k+1],data[k+2]);
+    // Include the entire rectangular chart's boundary even if a corner or edge is
+    // a true hole; do not recenter on whichever fragments survived the hole mask.
+    final float ox=g.x(origin),oz=g.z(origin),edgeZ=g.dirs==6?4729/8192f:.5f;
+    for(int col=0;col<g.n;col++)for(int edge=0;edge<2;edge++){
+      int row=edge==0?0:g.n-1;
+      int p=g.idx(col,row,activeFace);
+      float x=g.x(p)-ox,z=g.z(p)-oz;
+      original.beginCell(x,z);
+      for(int j=-1;j<=1;j+=2){
+        project(x+j*.5f,0,z+(row==0?-edgeZ:edgeZ));
+        includePreviewPoint(projected[0],projected[1],projected[2]);
+      }
+      original.endCell();
+    }
+    float spanX=max(1,previewExtents[1]-previewExtents[0]),spanY=max(1,previewExtents[3]-previewExtents[2]);
+    float midX=(previewExtents[0]+previewExtents[1])*.5f,midY=(previewExtents[2]+previewExtents[3])*.5f;
+    float sy=min(1.82f*aspect/spanX,.74f/spanY),halfH=1/sy,halfW=aspect*halfH;
+    Matrix.orthoM(proj,0,midX-halfW,midX+halfW,midY-halfH,midY+halfH,.25f,440);
+    proj[13]-=.10f; // Fits between the level captions and controls.
+    Matrix.multiplyMM(vp,0,proj,0,view,0);
+  }
+
   void render(Game g) {
     count = lineCount = 0;
     renderedGame=g;
+    selectionPreview=host.screen==Main.SELECT;
+    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.head/g.area):g.head;
     original=g.runtimeCamera;
-    if(original!=null)original.beginGeometry(g);
-    final boolean wireBoard=original!=null&&original.introTerrainFlag();
+    if(selectionPreview){
+      if(selectionGame!=g){selectionGame=g;selectionGeometry=new RuntimeCamera(g,g.levelCamera,0,true);}
+      original=selectionGeometry;
+      original.beginGeometryAt(g.x(boardOrigin),g.z(boardOrigin));
+    }else if(original!=null)original.beginGeometry(g);
+    final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
@@ -484,6 +529,7 @@ final class Scene implements GLSurfaceView.Renderer {
     float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
     if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
     if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
+    if(selectionPreview)ox=oz=0;
     float frameDt=cameraGame==g?max(0,min(.1f,time-lastClock)):0;
     cameraPeek=cameraGame==g?VisualMotion.approach(cameraPeek,g.peek,frameDt,14):g.peek;
     float camAngle = menu ? time * .14f : preview ? .8f + time * .22f : g.angle + cameraPeek;
@@ -536,9 +582,9 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     if (side == 0) Matrix.scaleM(view, 0, 1, 1, -1);
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
-    if(original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
+    if(!selectionPreview&&original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
-    int hx = g.head % g.n, hz = g.head % g.area / g.n;
+    int hx = boardOrigin % g.n, hz = boardOrigin % g.area / g.n;
     float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
     if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
@@ -554,8 +600,8 @@ final class Scene implements GLSurfaceView.Renderer {
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? activeFace : 1-activeFace;
     terrainWire=wireBoard;
-    for (int dz = -radius; dz <= radius; dz++)
-      for (int dx = -radius; dx <= radius; dx++) {
+    for (int dz = selectionPreview?-hz:-radius; dz <= (selectionPreview?g.n-1-hz:radius); dz++)
+      for (int dx = selectionPreview?-hx:-radius; dx <= (selectionPreview?g.n-1-hx:radius); dx++) {
         if (g.training && (dx == -radius || dz == -radius)) continue;
         if((boundedBoard()||curve.curved())&&(hx+dx<0||hx+dx>=g.n))continue;
         if(boundedBoard()&&(hz+dz<0||hz+dz>=g.n))continue;
@@ -589,8 +635,8 @@ final class Scene implements GLSurfaceView.Renderer {
           if (p < 0 || p / g.area != side) continue;
           int t = g.tile(p);
           if (t == 8 || t == 9 || (!preview && p == g.head && t == 15)) continue;
-          float x = renderDx(g,p,g.head) - ox, z = renderDz(g,p,g.head) - oz;
-          if (abs(x) > radius || abs(z) > radius) continue;
+          float x = renderDx(g,p,boardOrigin) - ox, z = renderDz(g,p,boardOrigin) - oz;
+          if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
           float bob = (float) sin(time * 4 + j) * .085f;
           if (path.length > 1) {
             // CLevel intermediate/start/end flags select a floor primitive.
@@ -618,8 +664,8 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     for (Game.Drop d : g.drops) {
       if (d.pos / g.area != side) continue;
-      float x = renderDx(g,d.pos,g.head) - ox, z = renderDz(g,d.pos,g.head) - oz;
-      if (abs(x) > radius || abs(z) > radius) continue;
+      float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;
+      if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
       tile(x, z, .016f, .32f, 0x000000, .6f, hex);
       pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time);
     }
@@ -628,9 +674,9 @@ final class Scene implements GLSurfaceView.Renderer {
       if (p < 0 || p / g.area != side) continue;
       mesh(
           g.isThief(i) ? "seeker" : "snake_seeker",
-          renderDx(g,p,g.head) - ox,
+          renderDx(g,p,boardOrigin) - ox,
           .15f,
-          renderDz(g,p,g.head) - oz,
+          renderDz(g,p,boardOrigin) - oz,
           time,
           .58f,
           0xffc215,
@@ -644,18 +690,19 @@ final class Scene implements GLSurfaceView.Renderer {
         int kind=g.fxType[i];
         String[] names=FX_NAMES;
         float fade=1-VisualMotion.ease((age-.82f)/.18f);
-        mesh(names[kind],renderDx(g,p,g.head)-ox,.5f,renderDz(g,p,g.head)-oz,0,
+        mesh(names[kind],renderDx(g,p,boardOrigin)-ox,.5f,renderDz(g,p,boardOrigin)-oz,0,
             kind>=4?.5f:1,FX_COLORS[kind],age,false,fade);
       }
     }
     drawFace = activeFace;
     if (!preview) snake(g, ox, oz);
+    if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
     glUniformMatrix4fv(mat, 1, false, vp, 0);
     glUniformMatrix4fv(modelView,1,false,view,0);
-    glUniform1f(fog, original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
+    glUniform1f(fog, selectionPreview?660:original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
     glEnableVertexAttribArray(vertex);
     glEnableVertexAttribArray(rgb);
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
