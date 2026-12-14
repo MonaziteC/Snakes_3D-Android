@@ -1,18 +1,25 @@
 package io.monazite.snakes;
 
-/** Snake history records follow native four physical quarter steps per grid step
- * (427e8..42844; 3f278..3f2e4 and 3f87c). Existing host positions are interpolated,
- * but stops are anchored at each prior quarter rather than measured from the moving head. */
+/** Ordinary SIS body renderer: history records are quarter steps, but polygons
+ * walk subtractions #2,#4,... from ring head (3f260..3f26c). 3ff10 also has a
+ * stride-one loop, on a DIFFERENT buffer at body+1624 under the +1620 gate. */
 final class OriginalSnakeRingStations {
   private OriginalSnakeRingStations() {}
-  static float interval(float span,float headFraction,boolean first,boolean known) {
-    if(!known)return .25f;
-    return first&&headFraction>1e-5f?span/(4f*headFraction):span/4f;
+  static final float RECORD_PHASE=.25f;
+  static final float VISIBLE_INTERVAL=.5f;
+  static final float EPS=1e-5f;
+
+  /** Interpolated head is after the latest stored quarter: its first historical
+   * visible section is two records back, plus the remaining interpolation. */
+  static float firstDistance(float phase) {
+    phase=Math.max(0f,Math.min(1f,phase));
+    float r=phase-((int)(phase*4f))*RECORD_PHASE;
+    return VISIBLE_INTERVAL+r;
   }
-  static float firstDistance(float interval,float headFraction,boolean first,boolean known) {
-    if(!first||!known)return interval;
-    float q=headFraction*4f;
-    float r=q-(float)Math.floor(q);
-    return r<1e-5f||1f-r<1e-5f?interval:interval*r;
+  static float skipGap(float next,float phases) {
+    next-=phases;
+    while(next<=EPS) next+=VISIBLE_INTERVAL;
+    return next;
   }
+  static boolean visibleHistoryRecord(int offset) {return offset>=2&&(offset&1)==0;}
 }
