@@ -349,6 +349,30 @@ final class Game {
     return null;
   }
 
+  // SIS 4397c–439cc arms a partial traversal on a middle tile, and
+  // 43758–437a8 ends it at an endpoint without arming a fresh run.
+  // Only apply to one unambiguous, active route on one face. Shared paths
+  // need native trigger/occupancy ownership and are left unchanged.
+  private Rule partialEndpoint(int from,int to) {
+    if (!onMap(from) || !onMap(to) || face(from)!=face(to) || tile(from)!=4) return null;
+    int type=tile(to);
+    if(type!=5 && type!=6)return null;
+    Rule result=null;
+    int routesTouching=0;
+    for(Rule q:rules)if(q.on && q.point>=0) {
+      int[] path=routes[q.point];
+      if(path.length==0)continue;
+      boolean fromIn=false,toIn=false,fromMiddle=false;
+      for(int i=0;i<path.length;i++) {
+        if(path[i]==from){fromIn=true; if(i>0&&i<path.length-1)fromMiddle=true;}
+        if(path[i]==to)toIn=true;
+      }
+      if(fromIn||toIn)routesTouching++;
+      if(q.progress==0 && fromMiddle && (to==path[0]||to==path[path.length-1]))result=q;
+    }
+    return routesTouching==1?result:null;
+  }
+
   void turn(int d){turn(d,-1);}
 
   void turn(int d,int owner) {
@@ -704,13 +728,18 @@ final class Game {
       targetQ -= 512;
       if (targetQ < 4096) targetQ = neutral;
     }
-    Rule r = pathAt(head);
+    Rule partial=partialEndpoint(previousCommittedHead,head);
+    Rule r = partial==null?pathAt(head):null;
     for (Rule q : rules)
       if (q.on && q.progress > 0 && q != r) {
         q.progress = 0;
         multi = 1;
       }
     if (r != null) collect(r);
+    else if (partial!=null) {
+      reward(tier[min(3, units >> 4)]);
+      sound.play("ppath_collect3_1");
+    }
     else if (tile(head) == 4) {
       for (Rule q : rules)
         if (q.on && q.point >= 0 && routes[q.point].length > 1) {
