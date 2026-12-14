@@ -21,6 +21,12 @@ final class Scene implements GLSurfaceView.Renderer {
       ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   final Map<String, Mesh> models = new HashMap<>();
   int count, activeFace, drawFace;
+  RuntimeCamera original;
+  Game renderedGame;
+  float introFill=1;
+  float[] lines=new float[65536];
+  FloatBuffer lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+  int lineCount;
   Game cameraGame;
   float lastClock, cameraDistance, cameraBack, cameraAhead, cameraOrtho, cameraPeek;
   int previousScreen=-1;
@@ -112,7 +118,8 @@ final class Scene implements GLSurfaceView.Renderer {
       data = Arrays.copyOf(data, data.length * 2);
       buf = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
-    curve.project(x,BoardGeometry.y(y,drawFace,activeFace),z,projected);
+    project(x,y,z);
+    l*=introFill;
     data[count++] = projected[0];
     data[count++] = projected[1];
     data[count++] = projected[2];
@@ -121,6 +128,20 @@ final class Scene implements GLSurfaceView.Renderer {
     data[count++] = min(1, (c & 255) * (l / 255));
   }
 
+  void project(float x,float y,float z){
+    float h=BoardGeometry.y(y,drawFace,activeFace);
+    if(original!=null)original.world(renderedGame,x,h,z,projected);
+    else curve.project(x,h,z,projected);
+  }
+  void lineV(float x,float y,float z){
+    if(lineCount+6>lines.length){lines=Arrays.copyOf(lines,lines.length*2);lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();}
+    project(x,y+.007f,z);
+    lines[lineCount++]=projected[0];lines[lineCount++]=projected[1];lines[lineCount++]=projected[2];
+    float c=1-introFill;lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
+  }
+  void edge(float x,float z,float a,float b,float y,float h){
+    if(introFill>=1)return;lineV(x,y,z);lineV(a,h,b);
+  }
   void quad(float x, float z, float a, float b, float y, int col, float light) {
     v(x, y, z, col, light);
     v(a, y, z, col, light);
@@ -135,11 +156,16 @@ final class Scene implements GLSurfaceView.Renderer {
 
   void tile(float x, float z, float y, float radius, int col, float l, boolean hex) {
     if (!hex) {
+      edge(x-radius,z-radius,x+radius,z-radius,y,y);
+      edge(x+radius,z-radius,x+radius,z+radius,y,y);
+      edge(x+radius,z+radius,x-radius,z+radius,y,y);
+      edge(x-radius,z+radius,x-radius,z-radius,y,y);
       quad(x - radius, z - radius, x + radius, z + radius, y, col, l);
       return;
     }
     float r = radius * 1.1547f;
     for (int i = 0; i < 6; i++) {
+      edge(x+r*X[i],z+r*Z[i],x+r*X[i+1],z+r*Z[i+1],y,y);
       v(x, y, z, col, l);
       v(x + r * X[i], y, z + r * Z[i], col, l);
       v(x + r * X[i + 1], y, z + r * Z[i + 1], col, l);
@@ -147,6 +173,7 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void side(float x, float z, float xx, float zz, float y, float yy, int c, float light) {
+    edge(x,z,x,z,y,yy);edge(x,z,xx,zz,y,y);
     v(x, y, z, c, light * .55f);
     v(xx, y, zz, c, light * .55f);
     v(xx, yy, zz, c, light);
@@ -334,7 +361,10 @@ final class Scene implements GLSurfaceView.Renderer {
   static final String[] FX_NAMES={"pickup_explosion","wall_explosion","snake_explosion","seeker_explode","sheild_explosion","tunnel_explosion","teleport_explosion"};
   static final int[] FX_COLORS={0xaaff33,0xe22bbe,0xff3920,0xffb820,0x31edff,0xffb833,0xf382ff};
   void render(Game g) {
-    count = 0;
+    count = lineCount = 0;
+    renderedGame=g;
+    original=host.screen==Main.PLAY?g.runtimeCamera:null;
+    introFill=original==null?1:original.fill();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
@@ -398,6 +428,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     if (side == 0) Matrix.scaleM(view, 0, 1, 1, -1);
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
+    if(original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
     int hx = g.head % g.n, hz = g.head % g.area / g.n;
     float row = hex ? .8660254f : 1;
@@ -508,13 +539,19 @@ final class Scene implements GLSurfaceView.Renderer {
     buf.position(0);
     glUniformMatrix4fv(mat, 1, false, vp, 0);
     glUniformMatrix4fv(modelView,1,false,view,0);
-    glUniform1f(fog, preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
+    glUniform1f(fog, original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
     glEnableVertexAttribArray(vertex);
     glEnableVertexAttribArray(rgb);
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
     buf.position(3);
     glVertexAttribPointer(rgb, 3, GL_FLOAT, false, 24, buf);
     glDrawArrays(GL_TRIANGLES, 0, count / 6);
+    if(lineCount>0){
+      lineBuf.clear();lineBuf.put(lines,0,lineCount);lineBuf.position(0);
+      glVertexAttribPointer(vertex,3,GL_FLOAT,false,24,lineBuf);
+      lineBuf.position(3);glVertexAttribPointer(rgb,3,GL_FLOAT,false,24,lineBuf);
+      glDrawArrays(GL_LINES,0,lineCount/6);
+    }
   }
 
   public void onDrawFrame(GL10 gl) {

@@ -1,3 +1,9 @@
+# Snakes 3D · Android 0.11.0 runtime integration preview
+
+0.11 integrates the recovered original camera chain, DAT-selected camera modes, 133-update opening, Q12 terrain columns and homogeneous GL projection into actual gameplay. The Android body producer, mapping of ticks to Game.HZ, GL depth/fog, wireframe-to-color blend and deformation timing are still adaptations; exact original pixels/trajectory are not claimed. Menu/select previews retain the previous camera. Build: `bash test.sh && bash build.sh`; APK: `build/Snakes-0.11.apk`. GitHub Actions builds main automatically.
+
+## Previous research checkpoints
+
 # Snakes 3D · 摄像机与投影反编译 0.10 research checkpoint（Android runtime 0.5.0）
 
 以 S60v3 SIS 为实现依据，N-Gage 实机视频仅供视觉校准。保留原始地图、资源和已恢复的定点数学；修订地图网格、六边形墙体、能量块光照、路径光带、BIX 模型插值、视角/翻面、特效与底部 HUD。精确动态地形变换及 S60 原始渲染器仍未完整恢复。详细证据、校准参数及限制见 `verification/PORT-0.5.md`；此前版本的审计记录保留。

@@ -199,11 +199,20 @@ public class Main extends Activity {
 
   Game load(String name) {
     try {
-      return new Game(
+      Game g = new Game(
           getAssets().open("maps/" + name),
           getAssets().open("original/" + name + ".lsc"),
           name,
           this::sound);
+      try (InputStream in=getAssets().open("original/"+name+".dat")) {
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        byte[] bytes=new byte[4096];int n;
+        while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
+        g.levelCamera=OriginalCamera.levelCameraByte(out.toByteArray());
+      } catch (IOException | IllegalArgumentException missing) {
+        android.util.Log.w("Snakes","DAT camera unavailable for "+name,missing);
+      }
+      return g;
     } catch (IOException e) {
       throw new IllegalStateException(e);
     }
@@ -280,6 +289,7 @@ public class Main extends Activity {
     }
     chapter = Integer.parseInt(name.substring(6, 8));
     screen = PLAY;
+    game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,camera);
     save();
     tune(game.bonus ? "final_seq_8" : tracks[(chapter - 1) % 6 + (chapter > 6 ? 1 : 0)]);
     sound("spawn2_1");
@@ -338,7 +348,7 @@ public class Main extends Activity {
   }
 
   void camera() {
-    camera = (camera + 1) % 3;
+    camera = (camera + 1) % 5;
     prefs.edit().putInt("cam", camera).apply();
   }
 
@@ -556,7 +566,7 @@ public class Main extends Activity {
       sprite(c, "boost", min(51, (int) (game.fuel * .51f)), 52, W - 111, y - 19, 96, 29);
       button(
           c,
-          tr("视角", "CAM") + " " + (camera + 1),
+          tr("视角", "CAM") + " " + (camera==0?"AUTO":Integer.toString(camera)),
           C - 36,
           y - 15,
           72,
@@ -799,7 +809,7 @@ public class Main extends Activity {
                 prefs.edit().putInt("vol", volume).apply();
                 tune(track);
               });
-          row(c, tr("视角", "Camera") + "     " + (camera + 1), y + 200, false, Main.this::camera);
+          row(c, tr("视角", "Camera") + "     " + (camera==0?"AUTO":Integer.toString(camera)), y + 200, false, Main.this::camera);
           back(c);
           break;
         case LANG:
@@ -895,7 +905,13 @@ public class Main extends Activity {
         bounds.clear();
         actions.clear();
         if (screen == PLAY) {
-          game.advance(dt);
+          if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
+            game.visualClock+=dt;
+            game.runtimeCamera.update(game,dt,camera);
+          } else {
+            game.advance(dt);
+            if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
+          }
           if (game.over) {
             screen = OVER;
             record();
@@ -912,7 +928,9 @@ public class Main extends Activity {
               if (r.on && r.mode == 't' && game.clock >= r.deadline) game.fire(r, 0);
           }
         }
-        if (screen == PLAY) play(c);
+        if (screen == PLAY) {
+          if(game.runtimeCamera==null || !game.runtimeCamera.opening())play(c);
+        }
         else {
           rect(
               c,

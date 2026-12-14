@@ -1,0 +1,93 @@
+package io.monazite.snakes;
+
+/** Adapter from the Android simulation to the recovered Q12 S60 camera.
+ * The body producer, time mapping and GL rasterization are port adaptations. */
+final class RuntimeCamera {
+  static final int[] MODES={0,6,7,10};
+  final OriginalIntroCamera chain=new OriginalIntroCamera();
+  final OriginalCameraTarget.Terrain terrain=new OriginalCameraTarget.Terrain();
+  final OriginalCameraTarget.Body body=new OriginalCameraTarget.Body();
+  final int level;
+  int selection;
+  float accumulator;
+  boolean initialized;
+  RuntimeCamera(Game g,int datCamera,int selected){
+    level=OriginalCamera.selectMode(7,true,datCamera);
+    selection=selected;
+    terrain.mode=g.rawMode;terrain.width=terrain.height=g.n;
+    terrain.centerX=terrain.centerZ=g.n/2;
+    terrain.header=g.dirs==6?3:0;
+    OriginalTerrainMatrices.State ts=new OriginalTerrainMatrices.State();
+    ts.mode=g.rawMode;ts.width=g.n;ts.centerX=terrain.centerX;
+    ts.bend=g.rawMode==7?1024:0;ts.remaining=1;
+    OriginalTerrainMatrices.update(ts);
+    terrain.columns=ts.columns;terrain.bend=ts.bend;
+    sample(g);
+    chain.begin(mode(selected),240,320,body,terrain);
+    initialized=true;
+  }
+  int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
+  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode==7&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
+  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];return g.z(g.head)+g.dz(p,g.head)*(1-g.frac);}
+  void sample(Game g){
+    float x=headX(g),z=headZ(g);
+    int qx=Math.round(x*4096),qz=Math.round(z*4096);
+    terrain.originX=qx;terrain.originZ=qz-2048;
+    body.position[0]=qx;body.position[1]=0;body.position[2]=qz;
+    // Rotation about Y maps Android +X heading to original positive camera Z.
+    body.angles[0]=0;body.angles[1]=Math.round((g.angle+g.peek)*2048f/(float)Math.PI)-1024;body.angles[2]=0;
+  }
+  boolean opening(){return chain.intro.active();}
+  float fill(){return Math.max(0,Math.min(1,(chain.intro.totalUpdates()-80)/53f));}
+  void update(Game g,float dt,int selected){
+    accumulator+=Math.max(0,dt)*Game.HZ;
+    while(accumulator>=1){
+      accumulator-=1;sample(g);
+      int m=mode(selected);
+      if(opening())chain.advance(m,true,240,320,body,terrain);
+      else {
+        if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
+        chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
+      }
+      selection=selected;
+    }
+  }
+  // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
+  // half-original-world units, relative to the interpolated head.
+  void world(Game g,float x,float y,float z,float[] out){
+    int qx=Math.round((headX(g)+x)*4096),qz=Math.round((headZ(g)+z)*4096),qy=Math.round(y*8192);
+    int xx,yy;
+    if(terrain.mode==7){
+      int i=qx>>12; i=Math.max(-1,Math.min(terrain.width,i));
+      int f=Math.max(0,Math.min(4096,qx-(i<<12)));
+      int a=(i+1)*16,b=a+16;int[] c=terrain.columns;
+      int m1=lerp(c[a+1],c[b+1],f),m3=lerp(c[a+3],c[b+3],f);
+      int m5=lerp(c[a+5],c[b+5],f),m7=lerp(c[a+7],c[b+7],f);
+      xx=m3+OriginalCameraTarget.mul(m1,qy);yy=m7+OriginalCameraTarget.mul(m5,qy);
+    }else{
+      int p=qx-(terrain.centerX<<12);
+      if(terrain.mode==2)p=OriginalCameraTarget.wrapOnce(qx-terrain.originX,terrain.width<<12,(terrain.width/2)<<12);
+      xx=p<<1;yy=qy;
+    }
+    out[0]=xx/4096f;out[1]=yy/4096f;out[2]=terrain.zTranslation(qz)/4096f;
+  }
+  static int lerp(int a,int b,int f){return a+OriginalCameraTarget.mul(b-a,f);}
+  /** Algebraic GL clip transform of the original screen projection. No CPU perspective divide;
+   * GLES clips polygons in homogeneous coordinates. Fit the original 240x320 canvas, no stretch. */
+  void matrices(float aspect,float[] vp,float[] view){
+    int[] a=chain.final48,p=chain.camera.projection88,v=OriginalView.view108(chain.camera.view);
+    float sx=Math.min(1f,.75f/aspect),sy=Math.min(1f,aspect/.75f);
+    float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
+    for(int i=0;i<4;i++){
+      float X=a[i]/4096f,Y=a[4+i]/4096f,Z=a[8+i]/4096f,W=a[12+i]/4096f;
+      vp[i*4]=sx*(2*px/240*X+(2*cx/240-1)*W);
+      vp[i*4+1]=sy*(-2*py/320*Y+(1-2*cy/320)*W);
+      // Depth is monotonic in the original view-space Z (or W for perspective).
+      vp[i*4+2]=chain.camera.g100==0?v[8+i]/4096f/96f:.98f*W-(i==3?.25f:0);
+      vp[i*4+3]=W;
+      for(int r=0;r<4;r++)view[i*4+r]=(r==2?-1:1)*v[r*4+i]/8192f;
+    }
+    // Affine fog matrix keeps homogeneous bottom row conventional.
+    view[15]=1;
+  }
+}

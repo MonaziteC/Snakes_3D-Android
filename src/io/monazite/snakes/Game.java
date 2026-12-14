@@ -27,6 +27,8 @@ final class Game {
   final int[] tier = new int[4], pools = new int[32];
   final int startDir, pathAward, neutral, rawMode;
   final boolean doubleSided;
+  int levelCamera=7;
+  RuntimeCamera runtimeCamera;
   int[] override;
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;

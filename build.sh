@@ -14,5 +14,5 @@ java -m jdk.compiler/com.sun.tools.javac.Main -encoding UTF-8 -source 8 -target 
 if ! test -f debug.jks; then
  keytool -genkeypair -keystore debug.jks -alias androiddebugkey -storepass android -keypass android -dname "CN=Snakes local debug" -keyalg RSA -keysize 2048 -validity 10000
 fi
-"$bt/apksigner" sign --ks debug.jks --ks-pass pass:android --out build/Snakes-0.5.apk build/aligned.apk
-"$bt/apksigner" verify --verbose build/Snakes-0.5.apk
+"$bt/apksigner" sign --ks debug.jks --ks-pass pass:android --out build/Snakes-0.11.apk build/aligned.apk
+"$bt/apksigner" verify --verbose build/Snakes-0.11.apk
