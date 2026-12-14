@@ -800,6 +800,77 @@ public class Main extends Activity {
       c.drawBitmap(deathLifeScatter,null,dst,paint);
     }
 
+    final android.graphics.LightingColorFilter[] openingShades = new android.graphics.LightingColorFilter[16];
+
+    private void openingSprite(Canvas c,String id,int frame,int frames,float x,float y,
+        float w,float h,int shade){
+      if(shade<0)return;
+      if(shade<15){
+        if(openingShades[shade]==null)
+          openingShades[shade]=new android.graphics.LightingColorFilter(shade*0x111111,0);
+        paint.setColorFilter(openingShades[shade]);
+      }
+      try{sprite(c,id,frame,frames,x,y,w,h);}
+      finally{paint.setColorFilter(null);}
+    }
+
+    private void drawOpeningOverlay(Canvas c) {
+      if(game.bonus || game.training || game.ending)return;
+      OriginalIntro intro=game.runtimeCamera.chain.intro;
+      int phase=intro.phase(), tick=intro.counter();
+      int title=OriginalOpeningOverlay.titleShade(phase,tick);
+      int guide=OriginalOpeningOverlay.hintShade(phase,tick);
+      int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
+      RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(W/H);
+      float sx=fit.sx*W/240, sy=fit.sy*H/320;
+      c.save();
+      c.translate((1-fit.sx)*W*.5f,(1-fit.sy-fit.shiftY)*H*.5f);
+      c.scale(sx,sy);
+      c.clipRect(0,0,240,320);
+      try {
+        if(title>=0){
+          String name=t(game.nameId);
+          openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
+              OriginalOpeningOverlay.Y_TITLE,title);
+          if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OriginalOpeningOverlay.Y_NAME,title);
+        }
+        if(guide>=0){
+          openingLabel(c,t(OriginalOpeningOverlay.HINT1),OriginalOpeningOverlay.Y_HINT1,guide);
+          openingLabel(c,t(OriginalOpeningOverlay.HINT2),OriginalOpeningOverlay.Y_HINT2,guide);
+        }
+        if(OriginalOpeningOverlay.evolverVisible(phase,tick)){
+          int x=OriginalOpeningOverlay.barX(),y=OriginalOpeningOverlay.barY(phase,tick);
+          openingSprite(c,"evolver_bar-empty",0,1,x,y,93,4,15);
+          if(OriginalOpeningOverlay.evolverFull(phase,tick))
+            openingSprite(c,"evolver_bar-full",0,1,x,y,93,4,15);
+        }
+        if(OriginalOpeningOverlay.clockVisible(phase,tick)){
+          int x=OriginalOpeningOverlay.clockX(phase,tick),y=OriginalOpeningOverlay.clockY(phase,tick);
+          int imageShade=phase==1?seconds:15;
+          openingSprite(c,"clock",OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),9,x,y,22,22,imageShade);
+          if(seconds>=0){
+            int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
+            for(int n=2;n>=0;n--){
+              openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,170,15,14,seconds);
+              value/=10;
+            }
+            openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OriginalOpeningOverlay.Y_SECONDS,seconds);
+          }
+        }
+      }finally{c.restore();}
+    }
+
+    private void openingLabel(Canvas c,String value,int baseline,int shade) {
+      paint.setStyle(Paint.Style.FILL);
+      paint.setColor(0xff000000|shade*0x111111);
+      paint.setTextAlign(Paint.Align.CENTER);
+      paint.setTypeface(bold);
+      paint.setTextSize(13);
+      float width=paint.measureText(value);
+      if(width>220)paint.setTextSize(13*220/width);
+      c.drawText(value,OriginalOpeningOverlay.X_TITLE,baseline,paint);
+    }
+
     void play(Canvas c) {
       if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
       float top=H-108;
@@ -1182,7 +1253,8 @@ public class Main extends Activity {
           }
         }
         if (screen == PLAY) {
-          if(game.runtimeCamera==null || !game.runtimeCamera.opening()){
+          if(game.runtimeCamera!=null && game.runtimeCamera.opening())drawOpeningOverlay(c);
+          else{
             play(c);
             probePoints();
             if(multiTouchProbe!=0&&game.wait&&!renderProbe){
