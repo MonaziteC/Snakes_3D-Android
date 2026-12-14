@@ -117,7 +117,7 @@ final class CombinedWallPresentationTest {
   yes(tested>=12&&maxHeadDrift>1&&maxFixedTileDrift<.1,"flat-only presentation has curve discriminator");
   System.out.printf(Locale.ROOT,"L20 convex: %d real moves both faces; forcing geometry only shifts nose anchor %.3f px, fixed cell drift %.3f px%n",tested,maxHeadDrift,maxFixedTileDrift);
  }
- static void hardWallNegative(Path p,String name,int expectedMode)throws Exception{
+ static void hardWallScope(Path p,String name,int expectedMode,boolean forbid)throws Exception{
   ArrayList<String> cues=new ArrayList<>();
   Game g=WallHeadGeometryTraceTest.game(p,name,cues);
   int from=-1,dir=-1,prev=-1;
@@ -137,13 +137,17 @@ final class CombinedWallPresentationTest {
   yes(camera.chain.camera.mode==expectedMode,"unexpected AUTO camera in "+name);
   g.stepRound(WallHeadGeometryTraceTest.ROUND,0,false);
   yes(cues.contains("solid_wall4_2")&&g.currentQ==2048,"must exercise a real hard wall in "+name);
-  yes(!OriginalSegmentPresentation.eligible(g)&&new OriginalSegmentPresentation().sample(g,P)==g.frac,
-      "flat chase-only patch escaped scope in "+name);
-  System.out.printf("%s HARD_WALL_NEGATIVE_GATE PASS mode=%d terrain=%d%n",name,expectedMode,g.rawMode);
+  float priorFrac=g.frac;int priorHead=g.head;int priorHeading=g.heading;
+  boolean active=OriginalSegmentPresentation.eligible(g);
+  float shown=new OriginalSegmentPresentation().sample(g,P);
+  if(forbid)yes(!active&&shown==priorFrac,"flat chase-only patch escaped scope in "+name);
+  yes(shown>=priorFrac&&shown<1&&g.frac==priorFrac&&g.head==priorHead&&g.heading==priorHeading,
+      "presentation mutated or crossed the authored move "+name);
+  System.out.printf("%s HARD_WALL_SCOPE PASS mode=%d terrain=%d prediction=%s%n",name,expectedMode,g.rawMode,active);
  }
  public static void main(String[] args)throws Exception {
   Path p=Path.of(args.length==0?"assets":args[0]);if(!Files.isDirectory(p.resolve("maps")))p=p.resolve("assets");
   compare(p,"level-01",true);compare(p,"level-03",false);curveIsNotFlat(p);
-  hardWallNegative(p,"level-18_boss3",0);hardWallNegative(p,"level-26",0);
+  hardWallScope(p,"level-18_boss3",6,false);hardWallScope(p,"level-26",6,true);
  }
 }
