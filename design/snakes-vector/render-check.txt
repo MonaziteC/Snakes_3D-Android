@@ -1,0 +1,21 @@
+mainlogo 1 668 260 alpha delta 0.0000
+mastlogo 1 668 260 alpha delta 0.0000
+splashn 1 420 72 alpha delta 0.0000
+life 1 224 68 alpha delta 0.0000
+health_normal nonmonotonic transitions []
+health_normal 65 172 2340 alpha delta 0.0000
+health_bold 1 180 44 alpha delta 0.0000
+boost nonmonotonic transitions []
+boost 52 184 2912 alpha delta 0.0000
+clock nonmonotonic transitions []
+clock 9 88 792 alpha delta 0.0000
+evolver_bar-empty 1 372 16 alpha delta 0.0000
+evolver_bar-full 1 372 16 alpha delta 0.0000
+bigfatnumbers 10 60 560 alpha delta 0.0000
+fatnumbers 10 40 360 alpha delta 0.0000
+numbers 10 24 200 alpha delta 0.0000
+window 13 88 1144 alpha delta 0.0000
+shield 12 72 864 alpha delta 0.0257
+tunnel 12 72 864 alpha delta 0.0093
+tele 12 72 864 alpha delta 0.0000
+Rendered 212 frames.
