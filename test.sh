@@ -6,6 +6,7 @@ java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests src/io/monazite/sna
 java -ea -cp build/tests io.monazite.snakes.TouchControlsTest
 java -ea -cp build/tests io.monazite.snakes.SideTapPolicyTest
 java -ea -cp build/tests io.monazite.snakes.FinishedTouchCancelTest
+java -ea -cp build/tests io.monazite.snakes.RapidSecondTurnTest
 java -ea -cp build/tests io.monazite.snakes.GameViewportTest
 java -ea -cp build/tests io.monazite.snakes.OpeningHudPlacementTest
 java -ea -cp build/tests io.monazite.snakes.PlayScorePlacementTest
