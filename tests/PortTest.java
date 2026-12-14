@@ -60,6 +60,8 @@ public class PortTest {
     assert g.units == 4 && g.lives == 3;
     g.invulnerable = 0;
     g.hit(2);
+    assert g.dying() && g.lives == 3;
+    for(int step=0;g.dying()&&step<160;step++)g.advance(1.001f/Game.HZ);
     assert g.lives == 2 && g.wait;
     g.pickup(1, 200);
     for (int i = 0; i < 70; i++) g.segment();

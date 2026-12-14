@@ -441,6 +441,7 @@ public class Main extends Activity {
 
   private void playPress(int owner, TouchControls.Action action) {
     if (screen != PLAY || game == null || renderProbe
+        || (game.dying() && action!=TouchControls.Action.PAUSE)
         || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
     switch (action) {
@@ -1051,7 +1052,9 @@ public class Main extends Activity {
             game.visualClock+=dt;
             game.runtimeCamera.update(game,dt,camera);
           } else {
+            boolean alreadyDying=game.dying();
             game.advance(dt);
+            if(!alreadyDying&&game.dying())clearInput();
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
           }
           if (game.over) {

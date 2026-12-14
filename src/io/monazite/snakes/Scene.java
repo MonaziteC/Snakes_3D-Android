@@ -718,7 +718,14 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     }
     drawFace = activeFace;
-    if (!preview) snake(g, ox, oz);
+    if(!preview){
+      if(!g.death.bareExplosion())snake(g,ox,oz);
+      else if(g.death.flashStrength()>0)
+        // The old BIX remains a presentation adapter for the native-style
+        // death clock; native CExplosion trajectories are not replaced by it.
+        mesh("snake_explosion",0,.5f,0,g.angle-(float)(PI/2),1,FX_COLORS[2],
+            g.death.meshPhase(),false,g.death.flashStrength());
+    }
     if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
     buf.clear();
     buf.put(data, 0, count);

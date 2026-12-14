@@ -61,6 +61,9 @@ final class Game {
   int queue, second, flash, notice, fxIdx;
   int turnEvents, lastRelativeTurn, lastTurnHeading;
   int queueOwner=-1, secondOwner=-1;
+  final OriginalDeathFlow death=new OriginalDeathFlow();
+  float deathFrac;
+  boolean dying(){return death.active();}
   boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
   float energy = 100,
       fuel = 100,
@@ -322,6 +325,7 @@ final class Game {
   void turn(int d){turn(d,-1);}
 
   void turn(int d,int owner) {
+    if(dying())return;
     if(queue==0){queue=d;queueOwner=owner;}
     else{second=d;secondOwner=owner;}
     wait=false;
@@ -363,7 +367,7 @@ final class Game {
   boolean launchingGrowth;
 
   void hit(int amt) {
-    if (shield > 0 || invulnerable > 0) return;
+    if (dying() || shield > 0 || invulnerable > 0) return;
     flash = 8;
     hitTint=8f/60;
     invulnerable = .22f;
@@ -384,22 +388,40 @@ final class Game {
   }
 
   void die() {
-    sound.play("die2_1");
-    effect(head, 2);
-    multi = 1;
-    power = 0;
-    if (--lives <= 0) {
-      over = true;
-      return;
-    }
-    reset();
-    if (timedOut) {
-      time = limit;
-      timedOut = false;
+    if(done||over||!death.begin())return;
+    deathFrac=0;
+    clearTurns();
+    boost=brake=false;
+    peek=0;
+  }
+
+  private void advanceDeath(float dt) {
+    deathFrac+=dt*HZ;
+    while(deathFrac>=1&&dying()){
+      deathFrac-=1;
+      if(death.state==OriginalDeathFlow.SHRINK){
+        units=OriginalDeathFlow.shrinkLength(units);
+        energy=units;
+        goal=max(1,(units+3)/4);
+        length=min(length,goal);
+        if(units>1)continue;
+        death.startExplosion();
+        sound.play("die2_1");
+      }
+      if(death.advanceExplosion()) {
+        multi=1;
+        power=0;
+        --lives;
+        death.reset();
+        if(lives<=0){over=true;return;}
+        reset();
+        if(timedOut){time=limit;timedOut=false;}
+      }
     }
   }
 
   void use() {
+    if(dying())return;
     if (power == 0) return;
     if (power == 1) {
       effect(head,4);
@@ -555,7 +577,7 @@ final class Game {
   }
 
   void checkCompletion() {
-    if (done || over || training || ending) return;
+    if (done || over || dying() || training || ending) return;
     if (bonus ? time <= 0 : progress >= target) {
       done = true;
       score += (int) ceil(time) * 10;
@@ -577,6 +599,7 @@ final class Game {
   }
 
   void move() {
+    if(dying())return;
     if (queue != 0) {
       heading = TouchControls.worldHeading(heading, queue, head / area, dirs);
       turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
@@ -588,7 +611,7 @@ final class Game {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
       hit(solid ? 16 : 2);
-      if (wait || over) return;
+      if (wait || over || dying()) return;
       if (!solid) {
         effect(p, 1);
         map[p] = 0;
@@ -758,6 +781,7 @@ final class Game {
     for (int i = 0; i < fx.length; i++) fxTime[i] -= dt;
     hitTint=max(0,hitTint-dt);
     flash=(int)ceil(hitTint*60);
+    if(dying()){advanceDeath(dt);return;}
     if (done || over || wait) return;
     clock += dt;
     if (launching) {
@@ -782,7 +806,7 @@ final class Game {
       enemyClock = 0;
       seekers();
     }
-    if (wait || over) return;
+    if (wait || over || dying()) return;
     tickFrac += dt * HZ;
     while (tickFrac >= 1) {
       tickFrac--;
@@ -793,7 +817,7 @@ final class Game {
     int prev = (int) (frac * 4);
     frac += dt * speed;
     for (int a1 = prev; a1 < (int) (frac * 4); a1++) segment();
-    while (frac >= 1 && !wait && !over && !done) {
+    while (frac >= 1 && !wait && !over && !done && !dying()) {
       frac -= 1;
       move();
     }
