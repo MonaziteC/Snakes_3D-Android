@@ -7,6 +7,13 @@ import java.util.*;
 
 /** Pure Java simulation. Locations are packed as (side * size + row) * size + column. */
 final class Game {
+  interface RingAudit {
+    void reset();
+    void commit(int from,int to,int oldHeading,int heading);
+    void quarter(int j);
+  }
+  RingAudit ringAudit; // test hook only in this independent branch
+
   interface Audio {
     void play(String id);
   }
@@ -267,6 +274,7 @@ final class Game {
   private int previousCommittedHead = -1;
 
   void reset() {
+    if(ringAudit!=null)ringAudit.reset();
     previousCommittedHead = -1;
     head = spawn;
     length = 1;
@@ -768,6 +776,7 @@ final class Game {
       flip = .45f; // existing visual transition; not an activated Tunnel item
     }
     body[0] = head = p;
+    if(ringAudit!=null)ringAudit.commit(previousCommittedHead,head,sourceHeading,heading);
     if(white!=null)white.touch(previousCommittedHead,head);
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
@@ -1014,6 +1023,7 @@ final class Game {
       frac += (currentQ >> 2) / 16384f;
       int lastSegment = (int)(frac * 4);
       for(int j=oldSegment; j<lastSegment && !wait && !over && !done && !dying(); ++j) {
+        if(ringAudit!=null)ringAudit.quarter(j);
         segment(); // 43a48 returns to 427cc for each threshold crossed.
         if (j==3) {
           frac -= 1;
