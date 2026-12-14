@@ -96,7 +96,8 @@ public class Main extends Activity {
     }
     game.stepRound(dt,camera,multiTouchProbe==0);
     if(timing!=null){
-      if(game.turnEvents>beforeApplied)timing.mark(OriginalInputTrace.WORLD_APPLIED,owner,turn,game.heading,game.ticks);
+      if(game.turnEvents>beforeApplied)timing.mark(OriginalInputTrace.WORLD_APPLIED,owner,turn,game.heading,
+          ((long)game.ticks<<32)|Integer.toUnsignedLong(game.lastTurnHeading));
       else if(game.forcedTurnEvents>beforeForced)timing.mark(OriginalInputTrace.WORLD_FORCED,owner,turn,game.lastTurnSuppression,game.ticks);
       else if(turn!=0&&(game.queue==0||game.queueOwner!=owner))timing.mark(OriginalInputTrace.WORLD_DROPPED,owner,turn,game.queueOwner,game.ticks);
       timing.mark(OriginalInputTrace.WORLD_END,game.queueOwner,game.currentQ,Float.floatToRawIntBits(game.frac),game.ticks);
@@ -506,8 +507,19 @@ public class Main extends Activity {
     int kind=event.getActionMasked();
     if(inputTiming!=null&&(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN)){
       int at=event.getActionIndex();
-      inputTiming.mark(OriginalInputTrace.ANDROID_DOWN,event.getPointerId(at),screen,kind,
+      int p=event.getPointerId(at);
+      inputTiming.mark(OriginalInputTrace.ANDROID_DOWN,p,
+          Float.floatToRawIntBits(event.getX(at)+event.getRawX()-event.getX()),
+          Float.floatToRawIntBits(event.getY(at)+event.getRawY()-event.getY()),
           android.os.SystemClock.uptimeMillis()-event.getEventTime());
+      if(hud!=null&&android.os.Build.VERSION.SDK_INT>=30){
+        android.view.WindowInsets wi=hud.getRootWindowInsets();
+        if(wi!=null){
+          android.graphics.Insets gestures=wi.getInsets(android.view.WindowInsets.Type.systemGestures());
+          inputTiming.mark(OriginalInputTrace.SIDE_INSETS,p,hud.safeLeft,hud.safeRight,
+              ((long)gestures.left<<32)|Integer.toUnsignedLong(gestures.right));
+        }
+      }
     }
     if(kind==MotionEvent.ACTION_DOWN)
       playTouchStream=screen==PLAY&&hud!=null&&hud.isShown()&&hud.getWidth()>0;
@@ -712,7 +724,8 @@ public class Main extends Activity {
     private void probeRoute(String phase,int pointer,TouchControls.Action action,float x,float y){
       if(inputTiming!=null&&(phase.equals("down-control")||phase.equals("down-playfield")))
         inputTiming.mark(OriginalInputTrace.RESOLVE,pointer,action==null?-1:action.ordinal(),
-            (phase.equals("down-control")?1:0),game==null?-1:game.ticks);
+            (phase.equals("down-control")?1:0)|((game==null?0:game.face(game.head))<<1),
+            ((long)Float.floatToRawIntBits(x)<<32)|Integer.toUnsignedLong(Float.floatToRawIntBits(y)));
       if(frameProbeGame!=game)return;
       android.util.Log.i("SnakesProbeInput","ROUTE case="+frameProbeCase+" "+phase
           +" id="+pointer+" action="+action+" x="+x+" y="+y
