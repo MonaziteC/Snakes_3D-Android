@@ -35,6 +35,7 @@ final class Game {
   int[] override;
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
+  int presentationHardWallTick = -100; // read only by Android display
   // Native state 5 advances CLevel pickups even while the stage HUD/controls
   // are held. It is a fixed callback clock, not a render or per-snake clock.
   private int pickupWorldUpdates;
@@ -278,6 +279,7 @@ final class Game {
     currentQ = 4096;
     targetQ = neutral;
     ticks = 0;
+    presentationHardWallTick = -100;
     body[0] = head;
     energy = units;
     fuel = 100;
@@ -726,6 +728,7 @@ final class Game {
     if (wall(p)) {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
+      if(solid)presentationHardWallTick=ticks;
       hit(solid ? 16 : 2);
       if (wait || over || dying()) return;
       if (!solid) {

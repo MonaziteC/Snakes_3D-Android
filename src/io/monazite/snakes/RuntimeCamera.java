@@ -11,6 +11,8 @@ final class RuntimeCamera {
   int selection;
   private float visualRawYaw;
   float accumulator;
+  private boolean renderYawActive;
+  private int renderYaw, renderHeading;
   float geometryX,geometryZ;
   float cellX,cellZ;
   int cellZTranslation;
@@ -36,8 +38,10 @@ final class RuntimeCamera {
     beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
-  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
-  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
+  static float headX(Game g){return headX(g,g.frac);}
+  static float headX(Game g,float frac){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-frac);}
+  static float headZ(Game g){return headZ(g,g.frac);}
+  static float headZ(Game g,float frac){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-frac);}
   static int face(Game g){return g.face(g.head);}
   static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.face(g.body[1]);}
   static int faceNormal(int face){return face==0?-1:1;}
@@ -82,14 +86,34 @@ final class RuntimeCamera {
   int introTick(){return chain.intro.totalUpdates();}
   int introFramebufferMode(){return chain.framebufferMode;}
   boolean introTerrainFlag(){return chain.intro.levelFlag();}
-  void update(Game g,float dt,int selected){
+  void update(Game g,float dt,int selected){update(g,dt,selected,false);}
+  void update(Game g,float dt,int selected,boolean present){
+    renderYawActive=false;
     accumulator+=Math.max(0,dt)*Game.HZ;
     while(accumulator>=1){
       accumulator-=1;
       advanceWorldCamera(g,selected);
     }
+    int m=mode(selected);
+    if(present&&canPresentYaw(g,m)){
+      // Do not call the native 1433/4096 tracking filter an extra time.
+      // Predict its next sample without committing; all physics and persisted
+      // camera fields stay on their fixed update schedule.
+      float nextRaw=VisualMotion.angle(visualRawYaw,rawYawRadians(g),1f/Game.HZ,15);
+      int yaw=chain.camera.view.f180;
+      int next=OriginalCamera.stepAngle(yaw,Math.round(nextRaw*2048f/(float)Math.PI));
+      renderYaw=yaw+Math.round(OriginalView.angleDelta(yaw,next)*accumulator);
+      renderYawActive=renderYaw!=yaw;
+      renderHeading=g.heading;
+    }
+  }
+  private boolean canPresentYaw(Game g,int m){
+    return (m==6||m==7)&&chain.camera.mode==m&&terrain.mode==2&&!opening()&&!g.wait
+        &&!g.dying()&&!g.done&&!g.over&&g.respawn==null&&g.flip<=0
+        &&precedingFace(g)==face(g)&&chain.camera.view.f1b4==0&&g.peek==0&&OriginalSegmentPresentation.eligible(g);
   }
   void advanceWorldCamera(Game g,int selected){
+    renderYawActive=false;
     // Smooth actual raw-direction changes at the existing visual rate. An
     // aperture/edge changes pitch only, because rawYawQ12 is unchanged.
     visualRawYaw=VisualMotion.angle(visualRawYaw,rawYawRadians(g),1f/Game.HZ,15);
@@ -106,7 +130,13 @@ final class RuntimeCamera {
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.
-  void beginGeometry(Game g){beginGeometryAt(headX(g),headZ(g));}
+  void beginGeometry(Game g){beginGeometry(g,g.frac);}
+  void beginGeometry(Game g,float fraction){beginGeometry(g,fraction,true);}
+  void beginGeometry(Game g,float fraction,boolean present){
+    if(renderYawActive&&(!present||g.heading!=renderHeading||!canPresentYaw(g,chain.camera.mode)))renderYawActive=false;
+    beginGeometryAt(headX(g,fraction),headZ(g,fraction));
+  }
+
   void beginGeometryAt(float x,float z){geometryX=x;geometryZ=z;endCell();}
   // CLevel samples its column transform once at the cell center, then submits
   // all local offsets through that same frame (0x36164/0x36f6c, 0x36224).
@@ -174,7 +204,9 @@ final class RuntimeCamera {
    * GLES clips polygons in homogeneous coordinates. Fit the original 240x320 canvas, no stretch. */
   void matrices(float aspect,float[] vp,float[] view){matrices(canvasFit(aspect),vp,view);}
   void matrices(CanvasFit fit,float[] vp,float[] view){
-    int[] a=chain.final48,p=chain.camera.projection88,v=OriginalView.view108(chain.camera.view);
+    int[] p=chain.camera.projection88;
+    int[] v=renderYawActive?OriginalView.view108(chain.camera.view,renderYaw):OriginalView.view108(chain.camera.view);
+    int[] a=renderYawActive?OriginalView.compose(v,chain.matrixC8):chain.final48;
     float sx=fit.sx,sy=fit.sy,shiftY=fit.shiftY;
     float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
     for(int i=0;i<4;i++){
