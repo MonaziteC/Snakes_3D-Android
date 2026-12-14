@@ -63,7 +63,9 @@ final class Game {
       nokia,
       power;
   int queue, second, flash, notice, fxIdx;
-  int turnEvents, lastRelativeTurn, lastTurnHeading;
+  int turnEvents, forcedTurnEvents, lastRelativeTurn, lastTurnHeading;
+  static final int TURN_NONE=0, TURN_HOLE=1, TURN_OUTSIDE=2;
+  int lastTurnSuppression;
   int queueOwner=-1, secondOwner=-1;
   final OriginalDeathFlow death=new OriginalDeathFlow();
   OriginalRespawnTimeline respawn;
@@ -263,7 +265,8 @@ final class Game {
     energy = units;
     fuel = 100;
     clearTurns();
-    turnEvents=lastRelativeTurn=lastTurnHeading=0;
+    turnEvents=forcedTurnEvents=lastRelativeTurn=lastTurnHeading=0;
+    lastTurnSuppression=TURN_NONE;
     shield = 0;
     invulnerable = .3f;
     heading = startDir;
@@ -663,21 +666,31 @@ final class Game {
     }
   }
 
+  // SIS 42c58..42cc0 overwrites pending heading on the forced vertical step.
+  int forcedTurnReason(){
+    if(!training&&doubleSided&&gap(head))return TURN_HOLE;
+    return edgeMode()&&!onMap(head)?TURN_OUTSIDE:TURN_NONE;
+  }
+
   void move() { move(true); }
 
   private void move(boolean consumeTurn) {
     if(dying())return;
     int sourceHeading = heading;
+    int forcedTurn=forcedTurnReason();
     if (consumeTurn && queue != 0) {
-      heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
-      turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
+      lastTurnSuppression=forcedTurn;
+      if(forcedTurn==TURN_NONE){
+        heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
+        turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
+      }else forcedTurnEvents++;
       queue=second;queueOwner=secondOwner;
       second=0;secondOwner=-1;
     }
     // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
     boolean useOriginalAperture = !training && doubleSided;
-    boolean currentAperture = useOriginalAperture && gap(head);
-    if (currentAperture || (edgeMode() && !onMap(head))) heading = sourceHeading; // body +16 = committed +8
+    boolean currentAperture = forcedTurn==TURN_HOLE;
+    // The forced-step heading was kept at sourceHeading above (body +16 = committed +8).
     int p = edgeMode() ? edgeProjectedNext(head, heading, sourceHeading) : next(head,heading);
     // Aperture intent has priority over geometric boundary intent, like opcode 8192 at 42d20.
     if (currentAperture && previousCommittedHead >= 0 && face(previousCommittedHead)==face(head))
