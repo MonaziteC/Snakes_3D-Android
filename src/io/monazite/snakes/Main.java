@@ -796,9 +796,11 @@ public class Main extends Activity {
       for (int i = start; i <= end; i++) label(c, t(i), y + (i - start) * line, size, white);
     }
 
+    private final OriginalHudVectors hudVectors=new OriginalHudVectors();
+
     void numbers(Canvas c, int n, float left, float top, int digits, float w) {
       for (int i = digits - 1; i >= 0; i--) {
-        sprite(c, "bigfatnumbers", n % 10, 10, left + i * w, top, w, w * .94f);
+        hudVectors.digit(c,n%10,left+i*w,top,w,w*.94f,0,15);
         n /= 10;
       }
     }
@@ -887,8 +889,8 @@ public class Main extends Activity {
       }
       if(OriginalOpeningOverlay.clockVisible(phase,tick)){
         int shade=phase==1?seconds:15;
-        openingSprite(c,"clock",OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),9,
-            p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),p.clockSize(),shade);
+        hudVectors.clock(c,OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),
+            p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),shade);
       }
       c.save();
       c.translate(p.originalLeft,p.originalTop);
@@ -908,7 +910,7 @@ public class Main extends Activity {
         if(seconds>=0){
           int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
           for(int n=2;n>=0;n--){
-            openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,seconds);
+            hudVectors.digit(c,value%10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
             value/=10;
           }
           openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
@@ -984,16 +986,10 @@ public class Main extends Activity {
               11,
               (game.letters & (1 << j)) != 0 ? cyan : 0xff58617c,
               10);
-      text(
-          c,
-          ((int) ceil(game.time) / 60) + ":" + pad((int) ceil(game.time) % 60),
-          p.playClockX + p.clockSize()+25,
-          p.playClockY+p.clockSize()*.5f,
-          14,
-          game.time < 10 ? 0xffff7451 : white,
-          46);
-      sprite(c, "clock", min(8, (int) (9 * (1 - game.time / game.limit))), 9,
-          p.playClockX,p.playClockY,p.clockSize(),p.clockSize());
+      hudVectors.remainingLabel(c,(int)ceil(game.time),p.playClockX+p.clockSize()+2,
+          p.playClockY+p.clockSize()*.5f,46,game.time<10?0xffff7451:white);
+      hudVectors.clock(c,min(8,(int)(9*(1-game.time/game.limit))),
+          p.playClockX,p.playClockY,p.clockSize(),15);
       if(game.wait){
         float y=H*.48f;
         rect(c,C-146,y-28,292,58,12,0xb0091625);
