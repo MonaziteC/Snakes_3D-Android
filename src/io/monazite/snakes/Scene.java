@@ -439,9 +439,17 @@ final class Scene implements GLSurfaceView.Renderer {
     if (style == 5) mesh("sheild", x, y + .58f, z, time * 2, .86f, 0x31edff, 0);
     else if (style == 6) mesh("tunnel", x, y + .57f, z, time * 2, .56f, 0xffb833, 0);
     else if (style == 7) mesh("teleport", x, y + .62f, z, time * 2, .62f, 0xf382ff, 0);
-    else {
+    else if(style==0) {
+      // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
+      // BIX vertices are retained; per-frame translation/spin and tint are port adapters.
+      if(original!=null)original.beginCell(x,z);
+      mesh("pickup",x,y+.50f,z,time*2,.5f,0x35ff0b,0);
+      if(original!=null)original.endCell();
+    } else {
       int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
-      // Actual CPickup topology; placement, scale, spin and tint remain port estimates.
+      // Energy Max 0x12000 emits this 14-vertex procedural static shape.
+      // Its animated three-mesh decomposition is not yet ported.
+      if(original!=null)original.beginCell(x,z);
       float size = style == 1 || style == 3 ? .42f : .32f;
       float cs=(float)cos(time*2), sn=(float)sin(time*2);
       int[] vv=PickupMesh.VERTICES, ff=PickupMesh.FACES;
@@ -452,6 +460,7 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         litTriangle(tri,color,1);
       }
+      if(original!=null)original.endCell();
     }
   }
 

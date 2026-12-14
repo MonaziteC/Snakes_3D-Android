@@ -13,6 +13,10 @@ class RuntimeCameraTest {
   assert java.util.Arrays.equals(BoardGeometry.terrainRim(true),new int[]{-4096,-2364,-4096,2364,0,4729,4096,2364,4096,-2364,0,-4729});
   assert BoardGeometry.WALL_TOP_Q12==8192;
   assert BoardGeometry.wallHeight()==.5f;
+  // Ordinary energy is archive resource index 0, not a shrunken huge variant.
+  java.nio.ByteBuffer ordinary=java.nio.ByteBuffer.wrap(Files.readAllBytes(Paths.get("assets/original/pickup.bix"))).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+  assert ordinary.getInt(4)==1 && ordinary.getInt(8)==12 && ordinary.getInt(156)==20;
+  assert PickupMesh.VERTICES.length/3==14 && PickupMesh.FACES.length/3==24;
   int tested=0;
   for(String name:Files.readAllLines(Paths.get("assets/order"))){
    name=name.trim();if(name.isEmpty())continue;
