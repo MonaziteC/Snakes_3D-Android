@@ -18,7 +18,6 @@ public final class DeathInstrumentation extends Instrumentation {
   private static final String TAG="SnakesDeathTest";
   private static final String APP="io.monazite.snakes";
   private boolean capture, overlayOnly;
-  private int overlayPhase=3;
   private int waitMs=180000;
 
   @Override public void onCreate(Bundle args) {
@@ -26,9 +25,6 @@ public final class DeathInstrumentation extends Instrumentation {
     if(args!=null){
       capture="true".equals(args.getString("screens"));
       overlayOnly="true".equals(args.getString("overlay"));
-      String phase=args.getString("overlay_phase");
-      if("4".equals(phase)){overlayOnly=true;overlayPhase=4;}
-      else if("3".equals(phase)){overlayOnly=true;overlayPhase=3;}
       capture|=overlayOnly;
       String s=args.getString("wait_ms");
       if(s!=null)waitMs=Math.max(15000,Integer.parseInt(s));
@@ -58,11 +54,11 @@ public final class DeathInstrumentation extends Instrumentation {
   private static void need(boolean ok,String why){if(!ok)throw new AssertionError(why);}
 
   private static final class State {
-    int screen,units,lives,death,respawn=-1,phase=-1,frame,ticks,head,spawn,limit;
+    int screen,units,lives,death,respawn=-1,phase=-1,phaseTick=-1,frame,ticks,head,spawn,limit;
     boolean wait,opening;
     float time;
     @Override public String toString(){return "screen="+screen+" head="+head+" spawn="+spawn
-        +" units="+units+" lives="+lives+" dying="+death+" respawn="+respawn+" phase="+phase
+        +" units="+units+" lives="+lives+" dying="+death+" respawn="+respawn+" phase="+phase+" phaseTick="+phaseTick
         +" intro="+frame+" opening="+opening+" wait="+wait+" ticks="+ticks+" clock="+time+"/"+limit;}
   }
   private State state(Activity act)throws Exception{
@@ -73,7 +69,7 @@ public final class DeathInstrumentation extends Instrumentation {
       s.head=integer(g,"head");s.spawn=integer(g,"spawn");s.ticks=integer(g,"ticks");
       s.time=real(g,"time");s.limit=integer(g,"limit");s.wait=flag(g,"wait");
       s.death=integer(d,"state");
-      if(r!=null){s.respawn=integer(r,"state");s.phase=integer(r,"phase");}
+      if(r!=null){s.respawn=integer(r,"state");s.phase=integer(r,"phase");s.phaseTick=integer(r,"tickInPhase");}
       if(c!=null){
         s.opening=(Boolean)call(c,"opening",new Class<?>[0]);
         s.frame=(Integer)call(c,"introTick",new Class<?>[0]);
@@ -92,7 +88,7 @@ public final class DeathInstrumentation extends Instrumentation {
     throw new AssertionError("timeout "+phase+" last="+s);
   }
   private void shot(Activity a,String name)throws Exception{
-    if(!capture||(overlayOnly&&!name.equals("03a-state10-life-phase"+overlayPhase)))return;
+    if(!capture||(overlayOnly&&!name.equals("03a-state10-life-phase3")))return;
     State before=state(a);
     Bitmap im=getUiAutomation().takeScreenshot();
     need(im!=null,"Android did not return screenshot");
@@ -103,8 +99,8 @@ public final class DeathInstrumentation extends Instrumentation {
     }finally{im.recycle();}
     State after=state(a);
     Log.i(TAG,"image "+name+" before="+before+" after="+after);
-    if(overlayOnly)need(before.respawn==10&&before.phase==overlayPhase&&after.respawn==10&&after.phase==overlayPhase,
-        "phase"+overlayPhase+" image inconclusive: emulator left native phase during capture");
+    if(overlayOnly)need(before.respawn==10&&before.phase==3&&after.respawn==10&&after.phase==3,
+        "phase3 image inconclusive: emulator left native phase during capture");
   }
 
   private int primeWall(Activity a,int units,int lives)throws Exception{
@@ -150,8 +146,8 @@ public final class DeathInstrumentation extends Instrumentation {
       await(a,"death state10",s->s.respawn==10&&s.lives==2&&s.head==lethal);
       shot(a,"03-state10");
       if(overlayOnly){
-        await(a,"state10 life overlay phase"+overlayPhase,s->s.respawn==10&&s.phase==overlayPhase&&s.lives==2);
-        shot(a,"03a-state10-life-phase"+overlayPhase);
+        await(a,"state10 life overlay phase3",s->s.respawn==10&&s.phase==3&&s.lives==2);
+        shot(a,"03a-state10-life-phase3");
       }
       await(a,"new respawn opening",s->s.respawn==5&&s.opening&&s.frame>0&&s.frame<115&&s.head==s.spawn
           &&s.lives==2&&s.ticks==0&&s.time==s.limit);
