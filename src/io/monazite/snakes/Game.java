@@ -254,10 +254,11 @@ final class Game {
   }
 
   static final class WhiteDraw {
-    final int cell,type,scaleQ12,rgb444;
+    final int cell,type,scaleQ12,rgb444,angleQ12;
     final long generation;
-    WhiteDraw(int cell,int type,int scaleQ12,int rgb444,long generation){
-      this.cell=cell;this.type=type;this.scaleQ12=scaleQ12;this.rgb444=rgb444;this.generation=generation;
+    WhiteDraw(int cell,int type,int scaleQ12,int rgb444,long generation,int angleQ12){
+      this.cell=cell;this.type=type;this.scaleQ12=scaleQ12;this.rgb444=rgb444;
+      this.generation=generation;this.angleQ12=angleQ12;
     }
   }
   private OriginalWhiteOccupancy white;

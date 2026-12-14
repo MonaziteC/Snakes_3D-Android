@@ -12,10 +12,16 @@ final class OriginalWhiteOccupancy {
     final Object owner;
     final int type, cell;
     final long generation;
-    int q12, timer=-1, rgb444;
+    int q12, timer=-1, rgb444, angleQ12;
     Item(Object owner,int type,int cell,int q12,long generation) {
-      this.owner=owner;this.type=type;this.cell=cell;this.q12=q12;this.generation=generation;this.rgb444=type==SWITCH?0x0f0:0x00f;
+      this.owner=owner;this.type=type;this.cell=cell;this.q12=q12;this.generation=generation;
+      this.rgb444=type==SWITCH?0x0f0:0x00f;
+      // Native spawn performs one immediate +128 tick. On recycled native
+      // pool slots the prior phase is unresolved; the port starts its new
+      // generation in the fresh-slot phase.
+      this.angleQ12=plate()?128:0;
     }
+    boolean plate(){return type==PATH||type==SWITCH;}
   }
   static final class Route {
     final int[] authored;
@@ -50,9 +56,10 @@ final class OriginalWhiteOccupancy {
   }
   void ageExisting() {
     for(Item item:new ArrayList<>(slots.values())) {
-      if(item.timer==0)release(item);
-      else if(item.timer>0){item.q12=--item.timer*512;}
-      else if(item.type==PATH||item.type==SWITCH)item.q12=Math.min(4096,item.q12+512);
+      if(item.timer==0){release(item);continue;}
+      if(item.plate())item.angleQ12=(item.angleQ12+128)&4095;
+      if(item.timer>0){item.q12=--item.timer*512;}
+      else if(item.plate())item.q12=Math.min(4096,item.q12+512);
     }
   }
   private void retirePlateAt(int cell) {
@@ -131,7 +138,7 @@ final class OriginalWhiteOccupancy {
   Game.WhiteDraw[] drawSnapshot(){
     ArrayList<Game.WhiteDraw> out=new ArrayList<>();
     for(Item it:slots.values())if((it.type==PATH||it.type==SWITCH)&&it.q12>0)
-      out.add(new Game.WhiteDraw(it.cell,it.type,it.q12,it.rgb444,it.generation));
+      out.add(new Game.WhiteDraw(it.cell,it.type,it.q12,it.rgb444,it.generation,it.angleQ12));
     return out.toArray(new Game.WhiteDraw[0]);
   }
   void beginWorld(){ageExisting();}

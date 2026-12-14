@@ -370,16 +370,18 @@ final class Scene implements GLSurfaceView.Renderer {
     if(m==null)return;
     int color=OriginalWhitePlatePose.rgb24(state.rgb444);
     float scale=OriginalWhitePlatePose.modelScale(state.scaleQ12);
-    float zAxis=OriginalWhitePlatePose.chartZAxis(face);
+    float co=OriginalIntro.trig(state.angleQ12,true)/4096f;
+    float si=OriginalIntro.trig(state.angleQ12,false)/4096f;
     boolean oldTerrain=nativeTerrainPass;
     nativeTerrainPass=original!=null;
     if(original!=null)original.beginCell(x,z);
     for(int j=0;j<m.face.length;j+=3) {
       for(int k=0;k<3;k++) {
         int p=m.face[j+k];
-        tri[k*3]=x+m.v[p]*scale;
-        tri[k*3+1]=OriginalWhitePlatePose.HEIGHT+m.v[p+1]*scale;
-        tri[k*3+2]=z+m.v[p+2]*scale*zAxis;
+        OriginalEnergyPose.rotate(m.v[p],m.v[p+1],m.v[p+2],scale,co,si,energyPoint);
+        tri[k*3]=x+energyPoint[0];
+        tri[k*3+1]=OriginalWhitePlatePose.localY(energyPoint[1],face);
+        tri[k*3+2]=z+energyPoint[2];
       }
       for(int k=0;k<9;k+=3)v(tri[k],tri[k+1],tri[k+2],color,1);
     }

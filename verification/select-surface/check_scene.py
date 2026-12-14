@@ -55,7 +55,7 @@ public class Matrix {
 }''')
 java('io.monazite.snakes.Main','''package io.monazite.snakes;
 public class Main {
- static final int MENU=0,PLAY=1,INTRO=2,SELECT=4;
+ static final int MENU=0,PLAY=1,INTRO=2,SELECT=4,PAUSE=5;
  int screen=SELECT,camera,frameProbeCase;Game frameProbeGame,game;boolean forceEntry;
  long presentationElapsed(Game g){return 0;}
  final java.util.Set<Integer> attempted=new java.util.HashSet<>(),emitted=new java.util.HashSet<>();
