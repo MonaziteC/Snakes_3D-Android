@@ -266,6 +266,7 @@ final class Game {
     if(white==null){white=new OriginalWhiteOccupancy(this,level);white.reset();}
   }
   WhiteDraw[] whiteDrawSnapshot(){return white==null?null:white.drawSnapshot();}
+  int nativeRouteFloorColor(int cell){return white==null?-1:white.floorColor(cell);}
   boolean nativeWhiteSwitch(Rule r){return white!=null&&white.isSwitch(r);}
 
   private int previousCommittedHead = -1;

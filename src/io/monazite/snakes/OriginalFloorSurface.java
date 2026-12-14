@@ -28,6 +28,7 @@ final class OriginalFloorSurface {
   private static final Mesh SQUARE=new Mesh(false),HEX=new Mesh(true);
   static Mesh ordinary(boolean hex){return hex?HEX:SQUARE;}
   static boolean paintsTerrain(Game game,int cell){return !game.gap(cell);}
+  static boolean authoredRouteTile(int type){return type>=4&&type<=6;}
   static boolean ordinaryTile(int type){
     // Walls, speed panels, and route types are separate native dispatches.
     return type<0 || type>=7;

@@ -44,7 +44,7 @@ final class Scene implements GLSurfaceView.Renderer {
   float lastClock, cameraDistance, cameraBack, cameraAhead, cameraOrtho, cameraPeek;
   int previousScreen=-1;
   final float[] orthoProj=new float[16];
-  int[] pathColors=new int[0];
+  int[] previewPathColors=new int[0];
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
   static boolean edgeMapCellExists(Game g,int x,int z){return x>=0&&x<g.n&&z>=0&&z<g.n;}
@@ -769,17 +769,22 @@ final class Scene implements GLSurfaceView.Renderer {
     int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);
     float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
-    if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
-    System.arraycopy(g.colors,0,pathColors,0,pathColors.length);
-    int pulse = (int)(time*8); // provisional cadence; original rate not yet recovered
-    for(Game.Rule rule:g.rules) if(rule.on && rule.point>=0) {
-      int[] path=g.routes[rule.point]; int remaining=path.length-rule.progress;
-      if(path.length>1) for(int k=rule.progress;k<path.length;k++) {
-        int p=path[k]; if(p>=0&&p<pathColors.length)
-          pathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
+    final Game.WhiteDraw[] white=g.whiteDrawSnapshot();
+    if(white==null) {
+      // No live world ticks are run for menu/selection cards; retain their
+      // existing route illustration, keeping it out of live ground state.
+      if(previewPathColors.length!=g.colors.length)previewPathColors=new int[g.colors.length];
+      Arrays.fill(previewPathColors,-1);
+      int pulse=(int)(time*8);
+      for(Game.Rule rule:g.rules)if(rule.on&&rule.point>=0){
+        int[] path=g.routes[rule.point];int remaining=path.length-rule.progress;
+        if(path.length>1)for(int k=rule.progress;k<path.length;k++){
+          int p=path[k];
+          if(p>=0&&p<previewPathColors.length)
+            previewPathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
+        }
       }
     }
-    final Game.WhiteDraw[] white=g.whiteDrawSnapshot();
     int terrainFace=original!=null&&!selectionPreview?TerrainChart.visibleFace(g):activeFace;
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? terrainFace : 1-terrainFace;
@@ -797,7 +802,9 @@ final class Scene implements GLSurfaceView.Renderer {
         int p = g.idx(hx + dx, hz + dz, side);
         float x = original==null ? dx-ox+g.gridRowOffset(hz+dz)-g.gridRowOffset(hz) : renderDx(g,p,boardOrigin)-ox;
         float z = original==null ? dz*row-oz : renderDz(g,p,boardOrigin)-oz;
-        int t = g.tile(p), c = pathColors[p];
+        int t=g.tile(p);
+        int routeColor=white==null?previewPathColors[p]:g.nativeRouteFloorColor(p);
+        int c=routeColor<0?g.colors[p]:routeColor;
         // SIS 0x360a4/0x36ebc: hole bit rejects terrain on both faces.
         // This guard is before both the floor and the vertical wall mesh.
         if (!OriginalFloorSurface.paintsTerrain(g,p)) {
@@ -810,7 +817,8 @@ final class Scene implements GLSurfaceView.Renderer {
         if(t==2||t==3) {
           int pulseQ12=OriginalSpeedTile.pulse(g.ticks);
           terrainRing(x,z,0,OriginalSpeedTile.color(t,pulseQ12),hex,OriginalSpeedTile.scale(pulseQ12));
-        } else if(OriginalFloorSurface.ordinaryTile(t))ordinaryTerrainFloor(x,z,c,hex);
+        } else if((OriginalFloorSurface.ordinaryTile(t)&&(white==null||routeColor<0))||
+            (OriginalFloorSurface.authoredRouteTile(t)&&routeColor<0))ordinaryTerrainFloor(x,z,c,hex);
         else terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;

@@ -25,7 +25,7 @@ final class OriginalWhiteOccupancy {
   }
   static final class Route {
     final int[] authored;
-    boolean active;
+    boolean active,clearGroundOnInactiveTick;
     int next,dir=1,historyAt=-1;
     final int[] history=new int[8];
     Route(int[] input){authored=input.clone();clearHistory();}
@@ -34,11 +34,15 @@ final class OriginalWhiteOccupancy {
   final Game game;
   private final String level;
   long generation;
+  // CLevel+48 dynamic floor RGB444, independent of CPickup object life.
+  final int[] floor444;
   final Map<Integer,Item> slots=new HashMap<>();
   final IdentityHashMap<Game.Rule,Route> paths=new IdentityHashMap<>();
 
   OriginalWhiteOccupancy(Game game,String level) {
     this.game=game;this.level=level;
+    floor444=new int[game.colors.length];
+    java.util.Arrays.fill(floor444,-1);
     for(Game.Rule r:game.rules)if(r.point>=0&&game.routes[r.point].length>1)
       paths.put(r,new Route(game.routes[r.point]));
   }
@@ -70,16 +74,33 @@ final class OriginalWhiteOccupancy {
   // edge cannot recover native 31da8 after activating an already-active rule.
   void activateSweep(Game.Rule rule){
     Route path=paths.get(rule);
-    if(path!=null){path.active=true;path.next=0;path.dir=1;}
+    if(path!=null){path.active=true;path.clearGroundOnInactiveTick=true;path.next=0;path.dir=1;}
   }
   void runSweep(Game.Rule rule){
     Route r=paths.get(rule);
-    if(r==null||!rule.on||!r.active)return;
+    if(r==null)return;
+    if(!rule.on||!r.active){
+      if(r.clearGroundOnInactiveTick){
+        // Native 0x3203c–0x32094 restores the entire path from the base
+        // table and clears ground flags; its fading 3D slots are separate.
+        for(int cell:r.authored)floor444[cell]=-1;
+        r.clearGroundOnInactiveTick=false;
+      }
+      return;
+    }
     int p=r.authored[r.next];
+    // 0x320a0–0x320f4 marks only the actual sweep cell, not the full route.
+    floor444[p]=0x008;
     claim(p,rule,PATH,512);
     if(r.historyAt<0){r.historyAt=0;r.history[0]=p;}
     r.historyAt=(r.historyAt+1)&7;
     r.history[r.historyAt]=p;
+    // 0x321c8→0x323ec traverses from age7 down to zero. At a repeated
+    // endpoint or short-loop cell the most recent paint must win.
+    for(int i=7;i>=0;i--){
+      int from=r.history[(r.historyAt-i)&7];
+      if(from>=0&&floor444[from]>=0)floor444[from]=OriginalWhitePlatePose.pathTint(i);
+    }
     for(int i=0;i<8;i++){
       int from=r.history[(r.historyAt-i)&7];
       if(from<0)continue;
@@ -101,7 +122,8 @@ final class OriginalWhiteOccupancy {
   }
   void reset() {
     slots.clear();
-    for(Route r:paths.values()){r.active=false;r.clearHistory();}
+    java.util.Arrays.fill(floor444,-1);
+    for(Route r:paths.values()){r.active=false;r.clearGroundOnInactiveTick=false;r.clearHistory();}
     for(Game.Drop d:game.drops)added(d);
     for(Game.Rule q:game.rules)if(q.on)rule(q,true);
   }
@@ -130,7 +152,8 @@ final class OriginalWhiteOccupancy {
     if(live==null || live.owner!=rule || live.type!=SWITCH)return false;
     return release(live);
   }
-  // Render-side clients only read the immutable snapshot.
+  int floorColor(int cell){return floor444[cell]<0?-1:PathLight.rgb444(floor444[cell]);}
+  // Render-side clients only read the immutable object snapshot.
   boolean isSwitch(Game.Rule r) {
     return level.equals("level-25")&&r.id==304&&r.point==22&&
       game.routes[22].length==1&&game.routes[22][0]==game.idx(31,23,0);
