@@ -214,7 +214,10 @@ public class Main extends Activity {
           multiTouchProbe=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_multitouch",0)));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
           renderProbe=ticks>=0||preview;
-          if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+          if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++){
+            game.advancePickupVisuals(1.001f/Game.HZ);
+            game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+          }
           if(frameProbeCase!=0)frameProbeGame=game;
           break;
         }
@@ -1024,6 +1027,7 @@ public class Main extends Activity {
             // Freeze at the requested deterministic frame for screenshot audit.
           } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
             game.visualClock+=dt;
+            game.advancePickupVisuals(dt);
             game.runtimeCamera.update(game,dt,camera);
           } else {
             game.advance(dt);

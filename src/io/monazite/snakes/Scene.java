@@ -441,7 +441,12 @@ final class Scene implements GLSurfaceView.Renderer {
     ridges(TAIL_EDGE);
   }
 
-  void pickup(int style, float x, float y, float z, float time) {
+  void pickup(int style,float x,float y,float z,float time) {
+    pickup(style,x,y,z,time,OriginalPickupAnimation.ONE);
+  }
+
+  void pickup(int style,float x,float y,float z,float time,int sizeQ12) {
+    float scale=sizeQ12/(float)OriginalPickupAnimation.ONE;
     final int probeBefore=count;
     if (style == 5) mesh("sheild", x, y + .58f, z, time * 2, .86f, 0x31edff, 0);
     else if (style == 6) mesh("tunnel", x, y + .57f, z, time * 2, .56f, 0xffb833, 0);
@@ -450,14 +455,14 @@ final class Scene implements GLSurfaceView.Renderer {
       // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
       // BIX vertices are retained; per-frame translation/spin and tint are port adapters.
       if(original!=null)original.beginCell(x,z);
-      mesh("pickup",x,y+.50f,z,time*2,.5f,0x35ff0b,0);
+      mesh("pickup",x,y+.50f,z,time*2,.5f*scale,0x35ff0b,0);
       if(original!=null)original.endCell();
     } else {
       int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
       // Energy Max 0x12000 emits this 14-vertex procedural static shape.
       // Its animated three-mesh decomposition is not yet ported.
       if(original!=null)original.beginCell(x,z);
-      float size = style == 1 || style == 3 ? .42f : .32f;
+      float size = (style == 1 || style == 3 ? .42f : .32f)*scale;
       float cs=(float)cos(time*2), sn=(float)sin(time*2);
       int[] vv=PickupMesh.VERTICES, ff=PickupMesh.FACES;
       for(int j=0;j<ff.length;j+=3) {
@@ -673,7 +678,8 @@ final class Scene implements GLSurfaceView.Renderer {
                   0xffd432,
                   0);
             } else if (t == 35) mesh("1up", x, .68f + bob, z, time * 2, .45f, 0xffff22, 0);
-            else pickup(s, x, bob, z, time);
+            else pickup(s,x,bob,z,time,preview?OriginalPickupAnimation.ONE:
+                OriginalPickupAnimation.spawnScale(r.pickupSpawnUpdates));
           }
         }
       }

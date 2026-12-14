@@ -17,6 +17,7 @@ final class Game {
     String to;
     boolean on;
     float deadline;
+    int pickupSpawnUpdates=8;
   }
 
   final ArrayList<Rule> rules = new ArrayList<>();
@@ -33,7 +34,7 @@ final class Game {
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
   boolean fill, timedOut;
-  float tickFrac;
+  float tickFrac, pickupVisualFrac;
   static final float HZ = 1000000f / 46874f;
   static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
   final ArrayList<Drop> drops = new ArrayList<>();
@@ -270,12 +271,31 @@ final class Game {
     return to;
   }
 
+  boolean scriptedEnergy(Rule r) {
+    if(r.point<0 || routes[r.point].length!=1 || style[r.point]<0 || style[r.point]>1)return false;
+    int t=tile(routes[r.point][0]);
+    return t!=8 && t!=9 && (t<24 || t>35);
+  }
+
+  // The native CLevel pickup path updates during the opening and while
+  // movement is waiting; this does not advance snake rules, TTL, or controls.
+  void advancePickupVisuals(float dt) {
+    pickupVisualFrac+=Math.max(0,dt)*HZ;
+    int steps=(int)pickupVisualFrac;
+    if(steps==0)return;
+    pickupVisualFrac-=steps;
+    for(Rule r:rules)if(r.on&&r.pickupSpawnUpdates<8)
+      r.pickupSpawnUpdates=Math.min(8,r.pickupSpawnUpdates+steps);
+  }
+
   void activate(Rule r, int depth) {
     if (depth > 30) return;
     if (r.initial == 2) return;
     if (r.mode == 'a' && ++r.hits < r.amount) return;
     r.hits = 0;
     r.progress = 0;
+    // Script factory 31fc0 performs one update before the first display.
+    if(!r.on)r.pickupSpawnUpdates=scriptedEnergy(r)?1:8;
     r.on = true;
     r.deadline = clock + r.amount;
     if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
@@ -752,6 +772,8 @@ final class Game {
   }
 
   void advance(float dt) {
+    // Existing pickups advance before processing any newly activated rules.
+    advancePickupVisuals(dt);
     visualClock += dt;
     toast -= dt;
     flip = max(0, flip-dt);
