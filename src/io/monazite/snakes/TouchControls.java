@@ -69,6 +69,20 @@ final class TouchControls {
     return waiting&&dirs!=6?Action.START:dirs==6?Action.HARD:null;
   }
 
+  // The side gesture keeps its original hold action; its brief stationary
+  // release is a turn. No central system/control or outside region is widened.
+  static final long SIDE_HOLD_MS=160;
+  static Action sideTap(Action a){
+    return switch(a){
+      case LOOK_LEFT,SLOW -> Action.LEFT;
+      case LOOK_RIGHT,BOOST -> Action.RIGHT;
+      default -> null;
+    };
+  }
+  static boolean shortSideRelease(long elapsed,boolean dragged,boolean heldStarted,boolean insideField){
+    return elapsed>=0&&elapsed<SIDE_HOLD_MS&&!dragged&&!heldStarted&&insideField;
+  }
+
   static int moveFocus(float[] x,float[] y,int from,int dx,int dy){
     if(x.length==0)return -1;
     if(from<0||from>=x.length)return 0;
