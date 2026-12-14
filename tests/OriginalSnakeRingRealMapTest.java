@@ -4,11 +4,15 @@ final class OriginalSnakeRingRealMapTest {
   static void check(boolean b){if(!b)throw new AssertionError();}
   static void near(float a,float b){if(Math.abs(a-b)>1e-4f)throw new AssertionError(a+" != "+b);}
   static void checkSegment(float full,float phase) {
-    float span=full*phase;
-    float interval=OriginalSnakeRingStations.interval(span,phase,true,true);
-    float first=OriginalSnakeRingStations.firstDistance(interval,phase,true,true);
-    near(interval,full*.25f);near(span-first,full*.5f);
-    near(OriginalSnakeRingStations.interval(full,phase,false,true),full*.25f);
+    float first=OriginalSnakeRingStations.firstDistance(phase);
+    near(OriginalSnakeRingStations.RECORD_PHASE*full,full*.25f);
+    near(OriginalSnakeRingStations.VISIBLE_INTERVAL*full,full*.5f);
+    near(first*full,.625f*full);
+    near(OriginalSnakeRingStations.skipGap(first,phase)*full,full*.5f);
+    check(!OriginalSnakeRingStations.visibleHistoryRecord(1));
+    check(OriginalSnakeRingStations.visibleHistoryRecord(2));
+    check(!OriginalSnakeRingStations.visibleHistoryRecord(3));
+    check(OriginalSnakeRingStations.visibleHistoryRecord(4));
   }
   static void place(Game g,int x,int z,int h) {
     g.head=g.idx(x,z,1);g.body[0]=g.head;g.length=1;
