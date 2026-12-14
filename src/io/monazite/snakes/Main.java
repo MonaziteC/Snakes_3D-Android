@@ -368,17 +368,36 @@ public class Main extends Activity {
     edit.apply();
   }
 
-  private void confirmHighScoreReset() {
+  private void confirmMenuAction(int fromScreen, int prompt, Runnable confirmed) {
     new android.app.AlertDialog.Builder(this)
-        .setMessage(t(101))
-        .setNegativeButton(android.R.string.cancel, (dialog, which) -> {})
+        .setMessage(t(prompt))
+        .setNegativeButton(android.R.string.cancel, null)
         .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-          SharedPreferences.Editor edit = prefs.edit();
-          SaveSlots.resetHighScores(edit::remove);
-          edit.apply();
+          // Don't act on a different game/screen if an Android lifecycle event changed it.
+          if (screen != fromScreen || isFinishing()) return;
+          confirmed.run();
           hud.invalidate();
         })
         .show();
+  }
+
+  private void confirmHighScoreReset() {
+    confirmMenuAction(HIGH, 101, () -> {
+      SharedPreferences.Editor edit = prefs.edit();
+      SaveSlots.resetHighScores(edit::remove);
+      edit.apply();
+    });
+  }
+
+  private void confirmQuit() {
+    confirmMenuAction(MENU, 98, this::finish);
+  }
+
+  private void confirmEndGame() {
+    confirmMenuAction(PAUSE, 69, () -> {
+      clearInput();
+      menu();
+    });
   }
 
   void pauseGame() {
@@ -404,7 +423,7 @@ public class Main extends Activity {
   public synchronized void onBackPressed() {
     hud.invalidate();
     if (screen == PLAY) pauseGame();
-    else if (screen == MENU) finish();
+    else if (screen == MENU) confirmQuit();
     else if (screen == PAUSE) screen = PLAY;
     else if (screen == LANG || screen == SOUND || screen == CONTROLS) screen = PREFERENCES;
     else if (screen == PREFERENCES) screen = OPTIONS;
@@ -797,7 +816,7 @@ public class Main extends Activity {
             creditsReturn = MENU;
             screen = CREDITS;
           });
-      button(c, t(64), C + 4, y + 245, 118, 39, false, Main.this::finish);
+      button(c, t(64), C + 4, y + 245, 118, 39, false, Main.this::confirmQuit);
       label(c, "© 2006 Nokia   ·   IOMO Studio", H - 25, 11, muted);
     }
 
@@ -874,7 +893,7 @@ public class Main extends Activity {
                 screen = OPTIONS;
                 returnTo = PAUSE;
               });
-          row(c, t(114), y + 150, false, Main.this::menu);
+          row(c, t(114), y + 150, false, Main.this::confirmEndGame);
           break;
         case COMPLETE:
         case OVER:
