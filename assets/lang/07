@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sek.
+Start spil
+Start nyt spil
+Start spil
+Valg
+Højeste scorer
+Afslut
+qtn_sn60_new_game
+qtn_sn60_game_title
+Dataene er beskadigede
+Fortsæt
+Afslut spil?
+Gemmer data
+Valg
+Taster
+Lyd
+Sprog
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Venstre:
+Højre:
+Ekstra kraft:
+Aktivér:
+Drej skarpt:
+Langsom:
+Se til venstre:
+Se til højre:
+Kamera:
+Standard
+Udført
+Sprog
+qtn_sn60_select_lang
+Lyd
+qtn_sn60_sound_setup
+Lyde
+Musik
+Lydstyrke
+Udført
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Vil du afslutte spillet?
+qtn_sn60_title_score
+Slet højeste scorer
+Slet de højeste scorer?
+qtn_sn60_hiscorereset_confirm
+Spildata
+Fjern alle data
+Slet alle spildata?
+Spildata
+
+
+Den delte hukommelse er fuld
+Slet nogle data, og prøv igen
+Midlertidigt stoppet
+Fortsæt
+Valg
+Afslut spil
+Spillet er slut
+qtn_sn60_game_over
+qtn_sn60_score
+Hovedmenu
+Instruktioner
+Instruktioner
+Styr slangen rundt på hvert
+niveau, og saml opladningsmad,
+bonusser og andre piller,
+og undgå fjenderne og
+farerne.
+
+Det er ikke muligt at stoppe
+slangen eller få den til at bevæge
+sig baglæns.
+Instruktioner
+Styr slangen ved at få den til
+at dreje til venstre og højre.
+
+Ved sammenstød mister du energi.
+Slangen dør, hvis du løber
+tør for energi eller
+rammer halen.
+Få ny energi ved at samle
+de grønne energipiller op.
+Instruktioner
+Ekstra kraft kan bruges til
+at gøre slangen hurtigere
+eller langsommere.
+Du har begrænset
+ekstra kraft.
+
+Den kan fornys ved at samle
+de røde piller for
+ekstra kraft op.
+Instruktioner
+Saml kraftpillerne for skjoldet
+op for at beskytte slangen mod
+sammenstød med væggene og
+fjenderne.
+
+Slangen dør dog stadig, hvis
+du rammer halen.
+
+
+Instruktioner
+Tøm den blå statusindikator for
+at gå videre til næste niveau.
+Følg energistierne for at få
+det højst mulige antal point.
+
+Tøm statusindikatoren,
+inden tiden er udløbet,
+for at få en bonus.
+
+Hovedmenu
+Ingen
+Skyd
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Vælg niveau
+Vælg
+Højeste scorer
+qtn_sn60_local_high_scores
+Ugyldige niv.data
+Næste
+Forrige
+Tilbage
+Ja
+Nej
+Niveau %U
+BONUS
+NIVEAU
+Tøm statusindikatoren
+for at gå videre
+sekunder
+Niveauet er fuldført
+Bonusniveauet er fuldført
+Tidsbonus
+Samlet score
+qtn_sn60_score_multiplier
+Niveau
+Tid
+Slutscore
+Tak til
+Tak til
+Produceret af
+Udviklet af
+Snakes-gruppen
+Snakes-marketinggruppen:
+
+Testansvarlig
+Testleder
+Testere
+En særlig tak til:
+
+Din rejse er slut –
+indtil videre
+Kun meget få er kommet
+så langt ud i rummet
+som dig
+Du er en mester til
+SNAKES
+Fortsæt nu din rejse
+
+Udgivet af
+Udviklet af
+Saml så mange piller som
+muligt for at opnå en højere
+score
+
+
+
+
+Nogle piller aktiverer
+energistier.
+
+Disse energistier er nøglen
+til at opnå en høj score.
+
+
+Følg energistierne fra den ene
+ende til den anden.
+Hvis du ikke fuldfører en
+en sti, mister du
+pointmultiplikatoren.
+
+
+De grønne områder giver dig mere
+fart. De røde områder sænker
+din fart.
+Farten kan også styres vha.
+bremsetasten og tasten for
+ekstra kraft.
+
+Undgå at komme i kontakt
+med væggene.
+Massive vægge gør mere skade
+på slangen, end vægge der
+kan brydes ned.
+
+
+Huller i gulvet giver mulighed
+for at få adgang til
+underverdenen.
+Nogle områder er kun
+tilgængelige på denne måde.
+
+
+Du kan bruge ethvert af de
+entydige mærker på gulvet
+til at navigere efter.
+
+
+
+
+Pas på slangejægere.
+
+Disse fjender stjæler
+slangens energi.
+
+
+
+Der er også jægere, der går efter
+de kraftpiller og den
+opladningsmad, du kan samle op.
+Få fat i opladningsmaden, inden
+denne fjende gør det.
+
+
+Der kan komme flere energistier
+til syne, mens du samler
+piller og ting op
+
+
+
+
+Hvis du får fat i en af de
+minislanger, der kommer til syne,
+får du et ekstra liv
+
+
+
+
+Hvis du samler 6 bogstaver
+og kan danne ordet SNAKES,
+får du adgang til bonusniveauet
+
+
+
+
+Hvis du kan danne ordet NOKIA
+ved at samle 5 bogstaver på en
+række niveauer i træk,
+får du en bonus
+
+
+
+Hex-niveauer fungerer næsten
+på samme måde som almindelige
+niveauer. Du skal dog bruge flere
+tastetryk til at styre slangen
+rundt på banen.
+
+
+Tasten for Drej skarpt kan
+bruges til at få slangen
+til at dreje skarpere
+
+
+
+
+Indledende
+Første trin
+Tredobbelt sti
+Grene
+Forbundet
+Slangebugtet
+Bonusniveau
+Opsamlingssti
+Lige linjer
+Sekskantet løb
+Indrammet
+Papirclips
+Dobbelt diamant
+Kø
+Kammer
+Spejlside
+Sti
+Dobbelt kryds
+Aftrækskanaler
+Snoet
+Bølge
+Vaflet
+Kredsløb
+Hullet
+Rum
+Krydset
+Speeder
+Dobbelt
+Skelet
+Tre veje
+Farvekontrol
+Slangevejen
+Afskærmet
+Vissen
+Spiral
+Siksak
+Absolut
+Slut
+SKJOLD
+DRONE
+TUNNEL
+HYPERRUMMET
+ENERGI OP
+MAKS. ENERGI
+EKSTRA KRAFT OP
+MAKS. EKS. KRAFT
+INGEN ENERGI
+TIDEN ER UDLØBET
+ÅBNER NYT NIVEAU
+Copyright
+Nokia og Snakes er varemærker
+eller registrerede varemærker
+tilhørende Nokia Corporation.
+Copyright © 2006 Nokia.
+Alle rettigheder forbeholdes.
+
+Vis copyright
+
+Nokia er et registreret varemærke
+tilhørende Nokia Corporation.
+Udviklet af IOMO Studio.
+© 2005 InfoSpace, Inc.
+Alle rettigheder forbeholdes.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

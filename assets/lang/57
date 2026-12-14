@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U שניות
+התחלת משחק
+התחלת משחק חדש
+התחלת משחק
+אפשרויות
+תוצאות שיא
+סיום
+qtn_sn60_new_game
+qtn_sn60_game_title
+הנתונים נפגמו
+המשך
+לסיים את המשחק?
+שומר נתונים
+אפשרויות
+לחצנים
+צליל
+שפה
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+שמאלה:
+ימינה:
+האצה:
+הפעלה:
+פנייה חדה:
+האטה:
+מבט שמאלה:
+מבט ימינה:
+מצלמה:
+ברירת מחדל
+בוצע
+שפה
+qtn_sn60_select_lang
+צליל
+qtn_sn60_sound_setup
+צלילים
+מוסיקה
+עוצמת קול
+בוצע
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+לצאת באמת?
+qtn_sn60_title_score
+איפוס תוצאות שיא
+לאפס טבלאות תוצאות שיא?
+qtn_sn60_hiscorereset_confirm
+נתוני משחק
+הסרת כל הנתונים
+למחוק את כל נתוני המשחק?
+נתוני משחק
+
+
+הזיכרון המשותף מלא
+מחק חלק מהנתונים ונסה שוב
+מופסק
+המשך
+אפשרויות
+סיום משחק
+המשחק נגמר
+qtn_sn60_game_over
+qtn_sn60_score
+תפריט ראשי
+הוראות
+הוראות
+כוון את הנחש בכל
+שלב, אסוף מגבירי כוח,
+בונסים ועצמים אחרים,
+בעוד אתה מתחמק מאויבים
+ומסכנות.
+
+לא ניתן לעצור את הנחש
+או לגרום לו לנוע אחורה.
+
+הוראות
+כוונו את הנחש על ידי
+הפנייתו שמאלה וימינה.
+
+התנגשויות מפחיתות מהאנרגיה שלך.
+אם האנרגיה נגמרת
+או שהנחש מתנגש בזנב שלו,
+הנחש יושמד.
+תגבר את האנרגיה על-ידי איסוף
+עצמי אנרגיה ירוקים.
+הוראות
+ניתן להשתמש בהאצה כדי להאיץ
+או להאט את הנחש.
+
+יכולת ההאצה שלך
+מוגבלת.
+
+ניתן לתגבר אותה על-ידי
+איסוף עצמי האצה אדומים.
+
+הוראות
+אסוף את מגביר הכוח מגן
+כדי להגן על הנחש מפני
+התנגשויות בקירות
+ובאויבים.
+
+הנחש עדיין
+יושמד אם הוא יתנגש
+בזנבו.
+
+הוראות
+רוקן את מד ההתקדמות הכחול
+כדי להתקדם לשלב הבא.
+עקוב אחר נתיבי הכוח
+כדי לקבל את מירב הנקודות.
+
+רוקן את המד
+לפני תום הזמן
+כדי לקבל בונוס.
+
+תפריט ראשי
+לא מוגדר
+אש
+1
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+בחירת שלב
+בחירה
+תוצאות שיא
+qtn_sn60_local_high_scores
+נתוני שלב לא חוקיים
+הבא
+הקודם
+חזרה
+כן
+לא
+שלב %U
+בונוס
+שלב
+רוקן את המד
+כדי להתקדם
+שניות
+השלב הושלם
+שלב הבונוס הושלם
+בונוס זמן
+ניקוד כולל
+qtn_sn60_score_multiplier
+שלב
+זמן
+ניקוד סופי
+יוצרי המשחק
+יוצרי המשחק
+הופק על-ידי
+פותח על-ידי
+צוות Snakes
+צוות השיווק של Snakes:
+
+מנהל בדיקות
+ראש צוות בדיקות
+בודקים
+תודות מיוחדות:
+
+המסע שלך הסתיים
+נכון לעכשיו
+מעטים הגיעו כה רחוק
+כפי שאתה הגעת
+אחרי הכל
+אתה אלוף
+SNAKES
+כעת המשך בדרכך
+
+פורסם על-ידי
+פותח על-ידי
+אסוף עצמים רבים
+ככל האפשר כדי לקבל
+ניקוד גבוה יותר
+
+
+
+
+עצמים מסוימים עשויים להפעיל
+נתיבי כוח.
+
+נתיבי כוח אלה הם
+המפתח לניקוד גבוה.
+
+
+עקוב אחר נתיבי הכוח
+מקצה אחד לשני.
+אם לא תצליח להשלים נתיב,
+תפסיד את מכפיל
+הניקוד.
+
+
+אזורים ירוקים יאיצו את הנחש.
+אזורים אדומים יאיטו את הנחש.
+
+ניתן לשלוט במהירות גם
+באמצעות לחצני ההאצה והבלימה.
+
+
+נסה להימנע ממגע
+עם הקירות.
+קירות מוצקים פוגעים בנחש
+הרבה יותר
+מקירות שבירים.
+
+
+ניתן להשתמש בפערים ברצפה
+כדי להגיע לצד התחתון
+של העולם.
+אזורים מסוימים
+נגישים רק באופן זה.
+
+
+השתמש בסמנים המיוחדים
+שעל הרצפה כדי לסייע בניווט.
+
+
+
+
+
+היזהר מציידי נחשים.
+
+אויבים אלה יגנבו
+את האנרגיה מהנחש שלך.
+
+
+
+ציידי עצמים גונבים
+עצמים ומגבירי כוח.
+
+תפוס את מגביר הכוח
+לפני הצייד.
+
+
+ייתכן שיופיעו
+נתיבי כוח מרובים
+בעת איסוף עצמים
+
+
+
+
+אסוף מיני נחשים
+המופיעים במסך וקבל
+חיים נוספים
+
+
+
+
+אסוף 6 אותיות היוצרות
+את המילה 'SNAKES'
+וקבל גישה לשלב הבונוס
+
+
+
+
+צור את המילה 'NOKIA'
+על-ידי איסוף 5 אותיות
+בכמב מסכים ברצף
+כדי לקבל בונוס
+
+
+
+שלבי כישוף פועלים
+באותו אופן כמו שלבים רגילים.
+עם זאת, נדרשות יותר
+לחיצות כדי להזיז
+את הנחש.
+
+
+ניתן להשתמש בלחצן 'פנייה חדה'
+כדי להגביר את הפנייה
+של הנחש
+
+
+
+
+ראשוני
+צעדים ראשונים
+מסלול משולש
+ענפים
+זוגי
+מתפתל
+שלב בונוס
+נתיב עצמים
+קווים ישרים
+מסלול כישוף
+ממוסגר
+אטב נייר
+יהלום כפול
+תור
+חדר
+צד הפוך
+עקבות
+צלב כפול
+פתחי אוורור
+מעוקל
+גל
+חלת דבש
+מעגל
+חידה
+חדרים
+מוצלב
+מאיץ
+דו קרב
+שלד
+שלוש דרכים
+בדיקת צבע
+דרך הנחש
+מוגן
+מצומק
+ספירלה
+זיג זג
+מוחלט
+סיום
+מגן
+מסייע
+חפירה
+היפר-חלל
+נאספה אנרגיה
+אנרגיה מרבית
+נאספה האצה
+האצה מרבית
+אפס אנרגיה
+אזל הזמן
+התקדמות שלב
+זכויות יוצרים
+Nokia ו-Snakes הם
+סימנים מסחריים או סימנים מסחריים
+רשומים של Nokia Corporation.
+Copyright © 2006 Nokia.
+כל הזכויות שמורות.
+
+הצגת זכויות יוצרים
+
+Nokia הוא סימן
+מסחרי רשום של Nokia Corporation.
+פותח על-ידי IOMO Studio.
+© 2005 InfoSpace, Inc.
+כל הזכויות שמורות.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

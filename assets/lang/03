@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U Sekunden
+Spiel starten
+Neues Spiel starten
+Spiel starten
+Optionen
+Highscores
+Beenden
+qtn_sn60_new_game
+qtn_sn60_game_title
+Daten beschädigt
+Fortsetzen
+Spiel beenden?
+Fortschritt wird gespeichert
+Optionen
+Tasten
+Sound
+Sprache
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Links:
+Rechts:
+Boost:
+Aktivieren:
+Scharfe Kurve:
+Bremsen:
+Nach links sehen:
+Nach rechts sehen:
+Kamera:
+Standard
+Fertig
+Sprache
+qtn_sn60_select_lang
+Sound
+qtn_sn60_sound_setup
+Effekte
+Musik
+Lautstärke
+Fertig
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Wirklich beenden?
+qtn_sn60_title_score
+Highscores zurücksetzen
+Highscore-Tabellen zurücksetzen?
+qtn_sn60_hiscorereset_confirm
+Spieldaten
+Alle Daten entfernen
+Alle Spieldaten entfernen?
+Spieldaten
+
+
+Gemeinsamer Speicher voll
+Lösch Daten und versuch es erneut.
+Pause
+Fortsetzen
+Optionen
+Spiel beenden
+ENDE
+qtn_sn60_game_over
+qtn_sn60_score
+Hauptmenü
+Anleitung
+Anleitung
+Steuere deine Schlange durch
+die Levels, sammle Extras,
+Boni und andere Pickups,
+während du Feinde und 
+Gefahren meidest. 
+ 
+Du kannst die Schlange 
+weder anhalten noch 
+rückwärts bewegen.
+Anleitung
+Steuere deine Schlange durch
+Lenken nach links und rechts.
+Kollisionen verringern deine
+Energie. Wenn dir die Energie
+ausgeht oder du mit deinem
+Schwanz kollidierst, wird
+deine Schlange zerstört. Mit
+grünen Energie-Pickups füllst
+du deine Energie wieder auf.
+Anleitung
+Boost wird verwendet, um deine
+Schlange zu beschleunigen 
+oder zu bremsen.
+Deine Boost-Fähigkeit ist
+begrenzt.
+ 
+Sie kann durch Sammeln roter
+Boost-Pickups wieder gefüllt 
+werden.
+Anleitung
+Sammle das Schutzschild-Extra,
+um deine Schlange vor
+Kollisionen mit Mauern und
+Feinden zu schützen.
+ 
+Deine Schlange wird auch
+zerstört, wenn du mit
+deinem Schwanz kollidierst.
+ 
+Anleitung
+Der blaue Balken muss 
+leer werden zum 
+Aufstieg in das nächste Level.
+Folg den Kraftpfaden, um 
+maximale Punkte zu erhalten.
+ 
+Leer den Balken, bevor die
+Zeit abläuft, um einen Bonus
+zu bekommen.
+Hauptmenü
+Nicht definiert
+Feuer
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Level wählen
+Wählen
+Highscores
+qtn_sn60_local_high_scores
+Falsche Level-Daten
+Weiter
+Zurück
+Zurück
+Ja
+Nein
+Level %U
+BONUS
+LEVEL
+Balken leeren, um
+weiterzukommen.
+Sekunden
+Level abgeschlossen
+Bonus komplett
+Zeitbonus
+Gesamtergebnis
+qtn_sn60_score_multiplier
+Level
+Zeit
+Endergebnis
+Mitwirkende
+Mitwirkende
+Produktion
+Entwicklung
+Das Snakes-Team
+Das Snakes-Marketing-Team:
+
+Test-Management
+Testleitung
+Test
+Besonderer Dank:
+
+Deine Reise ist jetzt
+zu Ende.
+Nur wenige sind jemals so
+weit in den Raum zwischen
+aller Materie vorgedrungen.
+Du hast SNAKES
+gemeistert.
+Jetzt kannst du deine
+Reise fortsetzen.
+Herausgegeben von
+Entwickelt von
+Sammle so viele Pickups
+wie möglich, um mehr Punkte
+zu bekommen.
+ 
+ 
+ 
+ 
+Einige Pickups können 
+Kraftpfade aktivieren.
+ 
+Diese Kraftpfade sind der 
+Schlüssel zu einem Highscore.
+ 
+ 
+Folg den Kraftpfaden von
+einem Ende zum anderen, um
+maximale Punkte zu erhalten.
+Wenn du einen Pfad nicht
+vollständig absolvierst,
+verlierst du deinen
+Punkte-Multiplikator.
+Grüne Bereiche machen dich
+schneller.
+Rote Bereiche bremsen dich ab.
+Das Tempo kann auch mit den
+Boost- und Brems-Tasten
+gesteuert werden.
+ 
+Versuch Kontakt mit Mauern
+zu vermeiden.
+Feste Wände verletzen eine
+Schlange deutlich stärker
+als zerstörbare.
+ 
+ 
+Durch Lücken im Boden steuerst
+du auf die Unterseite der
+Welt.
+Einige Bereiche kannst 
+du nur so erreichen.
+ 
+ 
+Benutz eindeutige Markierungen
+am Boden, um dir die
+Navigation zu erleichtern.
+ 
+ 
+ 
+ 
+Hüte dich vor
+Schlangen-Suchern.
+Diese Feinde stehlen die 
+Energie deiner Schlange.
+ 
+ 
+ 
+Pickup-Sucher stehlen 
+Pickups und Extras.
+ 
+Schnapp dir dieses Extra,
+bevor der Feind es tut.
+ 
+ 
+Während du Pickups
+aufsammelst, können mehrere
+Kraftpfade erscheinen.
+ 
+ 
+ 
+ 
+Hol dir Minischlangen, um ein
+Extraleben zu bekommen.
+ 
+ 
+ 
+ 
+ 
+Sammle sechs Buchstaben, um
+das Wort 'SNAKES' zu bauen.
+Das ist der Zugang zu einem
+Bonus-Level.
+ 
+ 
+ 
+Bau das Wort 'NOKIA', indem
+du die Buchstaben dazu in
+fünf aufeinander folgenden
+Levels sammelst. Dann
+erhältst du einen Bonus.
+ 
+ 
+Hex-Levels funktionieren wie 
+normale Levels. Du musst 
+allerdings mehr Tasten 
+drücken, um die Schlange 
+herumzulenken. 
+ 
+ 
+Mit der Taste für die 
+'Scharfe Kurve' kann sich
+die Schlange schneller
+drehen. 
+ 
+ 
+ 
+Nummer 1
+Erste Schritte
+Dreizack
+Äste
+Paare
+Schlängeln
+Bonus-Level
+Extraweg
+Kerzengerade
+Hexalauf
+Eingerahmt
+Büroklammer
+Doppelraute
+Schwänzeln
+Kammer
+Die andere Seite
+Spur
+Doppelkreuz
+Schächte
+Verdreht
+Welle
+Bienenwabe
+Kreis
+Verwirrt
+Räume
+Überkreuz
+Beschleuniger
+Zwilling
+Skelett
+Drei Straßen
+Farbenfest
+Schlangenstraße
+Geschützt
+Schrumpfen
+Spirale
+Zickzack
+Absolut
+Ende
+SCHUTZSCHILD
+DROHNE
+TUNNEL
+HYPERRAUM
+EXTRA ENERGIE
+MAX. ENERGIE
+EXTRA BOOST
+MAX. BOOST
+KEINE ENERGIE
+ZEIT ABGELAUFEN
+LEVEL-EVOLUTION
+Copyright
+Nokia und Snakes sind
+Marken oder eingetragene
+Marken der Nokia
+Corporation.
+Copyright © 2006 Nokia.
+Alle Rechte vorbehalten.
+Copyright anzeigen
+
+Nokia ist eine eingetragene
+Marke der Nokia Corporation.
+Entwickelt von IOMO Studio.
+© 2005 InfoSpace, Inc.
+Alle Rechte vorbehalten.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

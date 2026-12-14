@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sekund
+Začni igro
+Začni novo igro
+Začni igro
+Možnosti
+Rekordi
+Končaj
+qtn_sn60_new_game
+qtn_sn60_game_title
+Poškodovani podatki
+Nadaljuj
+Končam igro?
+Shranjujem podatke
+Možnosti
+Tipke
+Zvok
+Jezik
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Levo:
+Desno:
+Pospešek:
+Aktiviraj:
+Oster zavoj:
+Počasi:
+Poglej levo:
+Poglej desno:
+Pogled:
+Privzeto
+Končano
+Jezik
+qtn_sn60_select_lang
+Zvok
+qtn_sn60_sound_setup
+Zvoki
+Glasba
+Glasnost
+Končano
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Res želite končati?
+qtn_sn60_title_score
+Ponastavi rekorde
+Ponastav. seznam rekordov?
+qtn_sn60_hiscorereset_confirm
+Podatki o igri
+Zbriši vse podatke
+Zbrišem vse podatke o igri?
+Podatki o igri
+
+
+Pomn. v skupni rabi je poln
+Zbrišite nekaj pod. in posk. znova
+Prekinjeno
+Nadaljuj
+Možnosti
+Končaj igro
+Igre je konec
+qtn_sn60_game_over
+qtn_sn60_score
+Glavni meni
+Navodila
+Navodila
+Usmerjajte kačo po vsaki
+stopnji, zbirajte dodatne moči,
+nagrade in ostale enote,
+ogibajte pa se sovražnikov
+in nevarnosti.
+
+Kače ne morete ustaviti ali
+je prisiliti v vzvratno gibanje.
+
+Navodila
+Kačo usmerjajte tako, da
+zavije levo ali desno.
+
+Trčenja vam odvzamejo energijo.
+Če vam zmanjka energije ali če
+se zaletite v svoj rep,
+bo vaša kača uničena.
+Energijo si lahko obnovite z
+zbiranjem zelenih energijskih enot.
+Navodila
+S pospeškom lahko pospešite
+ali upočasnite svojo kačo.
+
+Sposobnost pospeševanja
+je omejena.
+
+To lahko obnovite, če zbirate
+rdeče enote za pospeševanje.
+
+Navodila
+Zbirajte dodatne enote zaščite,
+za obvarujete vašo kačo
+pri trkih v zidove in pred
+sovražniki.
+
+Če se zaletite v svoj
+rep, bo vaša kača
+uničena.
+
+Navodila
+Izpraznite modro črto napredka,
+če želite v naslednjo stopnjo.
+Sledite poti moči,
+če želite dobiti največ točk.
+
+Izpraznite črto
+še pred iztekom časa,
+da dobite nagrado.
+
+Glavni meni
+Nedoloč.
+Ogenj
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Izbira stopnje
+Izberi
+Rekordi
+qtn_sn60_local_high_scores
+Napačni podat. st.
+Naprej
+Nazaj
+Nazaj
+Da
+Ne
+Stopnja %U
+NAGRADA
+STOPNJA
+Izpraznite črto
+za nadaljevanje
+sekund
+Stopnja končana
+Nagradna stopnja končana
+Nagrada za čas
+Skupni rezultat
+qtn_sn60_score_multiplier
+Stopnja
+Čas
+Končni rezultat
+Ustvarjalci
+Ustvarjalci
+Izdelali
+Razvili
+Skupina Snakes
+Skupina za trženje Snakes:
+
+Upravitelj preizkušanja
+Vodja preizkušanja
+Preizkuševalci
+Posebna zahvala:
+
+Vaše potovanje se je za zdaj
+končalo
+Le redkim je uspelo
+priti tako daleč v vesolje
+med vso materijo
+Obvladali ste igro
+SNAKES
+Sedaj potujte naprej
+
+Objavila
+Razvito v studiih
+Poberite čim več enot,
+da boste dosegli višji
+rezultat
+
+
+
+
+Nekatere enote lahko
+sprožijo poti moči.
+
+Te poti moči so ključ
+do najboljših rezultatov.
+
+
+Sledite poti moči od
+začetka do konca.
+Če vam ne uspe dokončati
+poti, boste izgubili množitelja
+točk.
+
+
+Zelena območja vas pospešijo.
+Rdeča območja vas upočasnijo.
+
+Hitrost lahko tudi nadzirate s tip-
+kama za pospeševanje in zaviranje.
+
+
+Poskusite se izogibati trkom
+v zidove.
+Trdni zidovi vašo kačo
+poškodujejo mnogo bolj kot
+lomljivi zidovi.
+
+
+Luknje v tleh lahko uporabite
+za dostop do spodnje
+strani sveta.
+Nekatera področja lahko
+dosežete le na ta način.
+
+
+Uporabite vse posebne
+oznake na tleh, ki vam pomagajo
+pri orientaciji.
+
+
+
+
+Pazite se iskalcev kače.
+
+Ti sovražniki bodo vaši
+kači odvzeli energijo.
+
+
+
+Iskalci enot vam kradejo
+enote in pakete za moč.
+
+Zgrabite enoto za moč,
+preden to stori sovražnik.
+
+
+Možno je tudi, da se pojavi
+več poti moči, medtem
+ko zbirate enote.
+
+
+
+
+Zgrabite vse male kače,
+ki se pojavijo, da dobite
+dodatno življenje
+
+
+
+
+Zberite 6 črk, s katerimi
+sestavite besedo 'SNAKES',
+da pridete v nagradno stopnjo
+
+
+
+
+Črkujte besedo 'NOKIA'
+s 5 črkami, zbranimi v zaporednih
+stopnjah, da prejmete
+nagrado
+
+
+
+Šestkotne stopnje delujejo
+približno na isti način kot
+običajne stopnje, vendar je
+za pomikanje kače potrebnih
+več pritiskov na tipke.
+
+
+Tipko 'oster zavoj' lahko
+uporabite, da kača zavije
+bolj ostro
+
+
+
+
+Uvod
+Prvi koraki
+Trojna pot
+Veje
+V paru
+Zvijanje
+Nagradna stopnja
+Pot za zbiranje
+Ravne črte
+Šestkotna dirka
+Okvirjeno
+Papirna sponka
+Dvojni diamant
+Vrsta
+Celica
+Skok v stran
+Sled
+Dvojni križ
+Ventilatorji
+Zvito
+Val
+Satovje
+Krog
+Zagonetno
+Sobe
+Prekrižano
+Pospeševalnik
+Dvojno
+Okostje
+Tri ceste
+Barvni preskus
+Kačja cesta
+Zaščiteno
+Skrčeno
+Spirala
+Cik-cak
+Absolutno
+Konec
+ŠČIT
+BRENČAČ
+PREDOR
+PRESKOK
+ENERGIJA
+MAKS. ENERGIJA
+POSPEŠEK
+MAKS. POSPEŠEK
+BREZ ENERGIJE
+ČAS JE POTEKEL
+NASL. STOPNJA
+Avtorske pravice
+Nokia in Snakes sta blagovni
+znamki ali zaščiteni blagovni
+znamki podjetja Nokia Corporation.
+Copyright © 2006 Nokia.
+Vse pravice pridržane.
+
+Avtorske pravice
+Nokia je zaščitena blagovna
+znamka podjetja Nokia
+Corporation.
+Razvil IOMO Studio.
+© 2005 InfoSpace, Inc.
+Vse pravice pridržane.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

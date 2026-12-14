@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sek.
+Start spill
+Start nytt spill
+Start spill
+Valg
+Resultatliste
+Avslutt
+qtn_sn60_new_game
+qtn_sn60_game_title
+Data skadet
+Fortsett
+Avslutt spill?
+Lagrer data
+Valg
+Taster
+Lyd
+Språk
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Venstre:
+Høyre:
+Raskere:
+Aktiver:
+Skarp sving:
+Langsommere:
+Se til venstre:
+Se til høyre:
+Kamera:
+Standard
+Fullfør
+Språk
+qtn_sn60_select_lang
+Lyd
+qtn_sn60_sound_setup
+Lyder
+Musikk
+Volum
+Fullfør
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Vil du virkelig avslutte?
+qtn_sn60_title_score
+Nullstill resultatliste
+Nullstill resultatliste?
+qtn_sn60_hiscorereset_confirm
+Spilldata
+Slett alle data
+Slett alle spilldata?
+Spilldata
+
+
+Delt minne er fullt
+Slett noen data, og prøv igjen
+Pause
+Fortsett
+Valg
+Avslutt spill
+Spillet er slutt
+qtn_sn60_game_over
+qtn_sn60_score
+Hovedmeny
+Instruksjoner
+Instruksjoner
+Styr slangen rundt på nivåene,
+og plukk opp oppgraderinger,
+bonuser og andre objekter.
+Unngå fiendene og
+andre farer.
+
+Du kan ikke stoppe slangen
+eller få den til å gå baklengs.
+
+Instruksjoner
+Styr slangen ved å svinge den
+mot venstre eller høyre.
+
+Kolliderer du, mister du energi.
+Hvis du slipper opp for energi eller
+kolliderer med din egen kropp,
+ødelegges slangen.
+Få ny energi ved å plukke opp
+grønne energiobjekter.
+Instruksjoner
+Fartsobjekter gjør at slangen
+kan gå raskere eller langsommere.
+
+Du har begrenset med
+fart til rådighet.
+
+Farten kan fornyes ved å
+plukke opp røde fartsobjekter.
+
+Instruksjoner
+Plukk opp skjoldobjektet
+for å beskytte slangen mot
+kollisjoner med vegger og
+fiender.
+
+Slangen vil fremdeles
+ødelegges om du kolliderer med
+din egen kropp.
+
+Instruksjoner
+Tøm den blå nivåsøylen for å
+gå videre til neste nivå.
+Følg kraftbanene
+for å få maksimalt med poeng.
+
+Tøm søylen
+før tiden løper ut
+for å få en bonus.
+
+Hovedmeny
+Udefinert
+Skyt
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Velg nivå
+Velg
+Resultatliste
+qtn_sn60_local_high_scores
+Ugyldige nivådata
+Neste
+Forrige
+Tilbake
+Ja
+Nei
+Nivå %U
+BONUS
+NIVÅ
+Tøm søyle
+for å gå videre
+sekunder
+Nivået er fullført
+Bonusnivået er fullført
+Tidsbonus
+Total poengsum
+qtn_sn60_score_multiplier
+Nivå
+Tid
+Endelig poengsum
+Bidragsytere
+Bidragsytere
+Produsert av
+Utviklet av
+Snakes-teamet
+Snakes-PR-teamet:
+
+Testleder
+Ansvarlig tester
+Testere
+En spesiell takk til:
+
+Reisen er over
+for denne gang
+Få andre har kommet
+så langt inn i denne
+mystiske dimensjonen
+Du har fullført
+SNAKES
+Nå kan du reise videre
+
+Utgitt av
+Utviklet av
+Plukk opp så mange objekter som
+mulig for å få høyest mulig
+poengsum
+
+
+
+
+Enkelte objekter kan aktivere
+kraftbaner.
+
+Disse kraftbanene er
+nøkkelen til en plass på pallen.
+
+
+Følg kraftbanene
+fra begynnelse til slutt.
+Hvis du ikke klarer å fullføre en
+bane, mister du
+poengmultiplikatoren.
+
+
+Grønne områder øker farten.
+Røde områder senker farten.
+
+Hastigheten kan også kontrolleres
+ved hjelp av tastene for
+øking og redusering av fart.
+
+Ikke kjør inn i
+vegger.
+Solide vegger skader slangen
+mye mer enn
+ødeleggbare vegger gjør.
+
+
+Hull i gulvet kan brukes til
+å få tilgang til undersiden av
+verdenen.
+Enkelte områder kan bare
+nås på denne måten.
+
+
+Bruk markørene på gulvet som
+hjelp når du navigerer.
+
+
+
+
+
+Se opp for slangejegere.
+
+Disse fiendene stjeler
+energi fra slangen din.
+
+
+
+Objektjegere stjeler
+objekter og oppgraderinger.
+
+Plukk opp oppgraderinger før
+denne fienden gjør det.
+
+
+Flere kraftbaner kan dukke
+opp samtidig når du plukker
+opp objekter
+
+
+
+
+Plukk opp minislanger som
+dukker opp, og få et ekstra
+liv
+
+
+
+
+Plukk opp 6 bokstaver, og stav
+ordet SNAKES for å få tilgang
+til bonusnivået
+
+
+
+
+Stav ordet NOKIA ved å plukke
+opp 5 bokstaver på
+etterfølgende nivåer for å få
+en bonus
+
+
+
+Sekskantnivåer spilles nesten
+på samme måte som vanlige nivåer.
+Men du må trykke flere ganger
+på tastene for å styre
+slangen.
+
+
+Skarp sving-tasten kan
+brukes for å redusere slangens
+svingradius
+
+
+
+
+Nybegynner
+Første trinn
+Trippelbane
+Forgreninger
+Sammenkoblet
+Snik og snok
+Bonusnivå
+Objektplukking
+Rette linjer
+Sekskanter
+Rammer
+Binders
+Dobbel diamant
+Kø
+Kammer
+Baksiden
+Sti
+Dobbelt kryss
+Ventiler
+Skrudd
+Bølge
+Bikake
+Kretsløp
+Gjennomhullet
+Rom
+Kryss og tvers
+Akselerator
+Dobbelt opp
+Omriss
+Tre veier
+Fargesjekk
+Slangeveien
+Skjermet
+Innskrumpet
+Spiral
+Sikksakk
+Absolutt
+Siste nivå
+SKJOLD
+DRONE
+TUNNEL
+HYPERSPACE
+MER ENERGI
+MAKSIMAL ENERGI
+MER FART
+MAKSIMAL FART
+TOM FOR ENERGI
+TIDEN ER UTLØPT
+NIVÅ FULLFØRT
+Copyright
+Nokia og Snakes er
+varemerker eller registrerte
+varemerker for Nokia Corporation.
+Copyright © 2006 Nokia.
+Alle rettigheter forbeholdt.
+
+Vis copyright-info
+
+Nokia er et registrert
+varemerke for Nokia Corporation.
+Utviklet av IOMO Studio.
+© 2005 InfoSpace, Inc.
+Alle rettigheter forbeholdt.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U secunde
+Începeţi jocul
+Joc nou
+Începere joc
+Opţiuni
+Scoruri record
+Ieşire
+qtn_sn60_new_game
+qtn_sn60_game_title
+Date corupte
+Continuare
+Termini jocul?
+Se salvează date
+Opţiuni
+Taste
+Sunet
+Limbă
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Stânga:
+Dreapta:
+Accelerare:
+Activare:
+Curbă:
+Încetinire:
+Priveşte în stânga:
+Priveşte în dreapta:
+Cameră:
+Implicit
+Realizat
+Limbă
+qtn_sn60_select_lang
+Sunet
+qtn_sn60_sound_setup
+Sonor
+Muzică
+Volum
+Realizat
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Sigur ieşiţi?
+qtn_sn60_title_score
+Reset.scoruri record
+Reset. tab. scoruri record?
+qtn_sn60_hiscorereset_confirm
+Date joc
+Ştergere totală date
+Ştergeţi toate datele jocului?
+Date joc
+
+
+Memorie partajată plină
+Ştergeţi date şi încercaţi din nou
+Pauză
+Continuare
+Opţiuni
+Terminare joc
+Joc terminat
+qtn_sn60_game_over
+qtn_sn60_score
+Meniu principal
+Instrucţiuni
+Instrucţiuni
+Ghidează şarpele în jurul fiecărui
+nivel, colectând stimulente,
+bonusuri şi alte obiecte,
+în timp ce eviţi inamicii şi
+pericolele.
+
+Nu poţi opri şarpele
+şi nu îl poţi face sa meargă înapoi.
+
+Instrucţiuni
+Ghidează şarpele îndreptându-l
+spre stânga şi spre dreapta.
+
+Coliziunile reduc energia.
+Dacă pierzi toată energia
+sau atingi coada,
+şarpele se va distruge.
+Reaprovizionează-te cu energie
+colectând obiecte de energie verzi.
+Instrucţiuni
+Acceleraţia se foloseşte pentru
+deplasa şarpele mai repede sau
+mai încet.
+Ai capacităţi limitate
+de accelerare.
+
+Te poţi reaproviziona
+colectând obiecte de roşii.
+
+Instrucţiuni
+Colectează stimulentul Scut
+pentru a-ţi proteja şarpele de
+coliziuni cu pereţii
+şi inamicii.
+
+Şarpele se va distruge
+dacă se atinge de propria
+coadă.
+
+Instrucţiuni
+Goleşte bara albastră de Evoluţie
+pentru a trece la nivelul următor.
+Urmează căile de putere
+pentru a câştiga numărul maxim
+de puncte.
+Goleşte bara
+înainte de expirarea timpului
+pentru a colecta un bonus.
+
+Meniu principal
+Nedefinit
+Foc
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Selectare nivel
+Selectare
+Scoruri record
+qtn_sn60_local_high_scores
+Date nivel incor.
+Următor
+Anterior
+Înapoi
+Da
+Nu
+Nivel %U
+BONUS
+NIVEL
+Golire bară
+în desfăşurare
+secunde
+Nivel terminat
+Bonus finalizat
+Bonus de timp
+Scor total
+qtn_sn60_score_multiplier
+Nivel
+Timp
+Scor final
+Mulţumiri
+Mulţumiri
+Realizat de
+Dezvoltat de
+Echipa Snakes
+Echipa de marketing Snakes:
+
+Director de testare
+Şef testare
+Testori
+Mulţumiri speciale:
+
+Călătoria s-a terminat
+deocamdată
+Puţini au reuşit
+să ajungă aşa departe în
+spaţiu printre toate obiectele
+Eşti maestru
+în SNAKES
+Acum mergi mai departe
+
+Publicat de
+Dezvoltat de
+Colectează cât mai multe obiecte
+pentru a obţine un scor
+mai mare
+
+
+
+
+Este posibil ca unele obiecte
+să activeze căi de putere.
+
+Aceste căi de putere sunt
+cheia unui scor record.
+
+
+Urmează căile de putere
+de la un capăt la altul.
+Dacă nu reuşeşti să termini o
+cale, pierzi multiplicatorul
+de scor.
+
+
+Zonele Verzi îţi măresc viteza.
+Zonele Roşii îţi micşorează viteza.
+
+Viteza poate fi controlată
+şi cu tastele accelerare şi frânare.
+
+
+Încearcă să eviţi contactul cu
+pereţii.
+Pereţii duri dăunează şarpelui
+mult mai mult decât
+cei care se sparg.
+
+
+Găurile din podea pot fi utilizate
+pentru a accesa lumea de
+dedesupt.
+Unele zone nu sunt
+accesibile decât în acest mod.
+
+
+Foloseşte orice marcator unic de
+pe podea ca ajutor în navigare.
+
+
+
+
+
+Fereşte-te de căutătorii de şerpi.
+
+Aceşti inamici vor fura
+energia şarpelui tău.
+
+
+
+Căutătorii de obiecte fură
+obiecte şi stimulente.
+
+Culege stimulentul înaintea
+acestui inamic.
+
+
+Este posibil ca în timp ce colectezi
+obiecte să apară mai multe
+căi de putere
+
+
+
+
+Culege toţi mini-şerpii care
+apar şi primeşti o viaţă
+în plus
+
+
+
+
+Colectează cele 6 litere care
+formează cuvântul „SNAKES” şi ai
+acces la nivelul bonus
+
+
+
+
+Scrie cuvântul „NOKIA”
+colectând 5 litere în timpul
+unor niveluri consecutive pentru a
+primi un bonus
+
+
+
+Nivelurile hexagonale funcţionează
+aproape la fel ca cele normale.
+Cu toate acestea, trebuie să
+apeşi mai multe taste
+pentru a întoarce şarpele.
+
+
+Tasta „curbă” poate fi folosită
+pentru a mări curba
+şarpelui
+
+
+
+
+Iniţial
+Primii paşi
+Cale triplă
+Ramificaţii
+Împerecheat
+Încolăcire
+Nivel bonus
+Cale obiecte
+Linii drepte
+Drum hexagonal
+Cu cadre
+Agrafă de birou
+Diamantul dublu
+Coadă
+Cameră
+Urcuş
+Potecă
+Cruce dublă
+Găuri
+Serpentine
+Val
+Fagure de miere
+Circuit
+Ciuruit
+Încăperi
+Încrucişat
+Accelerator
+Dublu
+Schelet
+Trei drumuri
+Verific. culoare
+Drumul şarpelui
+Apărat
+Uscare
+Spirală
+Zig-zag
+Absolut
+Sfârşit
+SCUT
+ELICE
+TUNEL
+HIPERSPAŢIU
+MAI MULTĂ ENERG.
+MAXIM DE ENERGIE
+ACCEL. MAI MARE
+ACCEL. MAXIMĂ
+ENERGIE ZERO
+A EXPIRAT TIMPUL
+NIVELUL URMĂTOR
+Drepturi autor
+Nokia şi Snakes sunt
+mărci comerciale sau mărci
+înregistrate ale Nokia Corporation.
+Copyright © 2006 Nokia.
+Toate drepturile rezervate.
+
+Viz.drepturi autor
+
+Nokia este marcă
+înregistrată a Nokia Corporation.
+Dezvoltat de IOMO Studio.
+© 2005 InfoSpace, Inc.
+Toate drepturile rezervate.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

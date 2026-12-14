@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U segundo
+Simulan laro
+Simulan bago laro
+Simulan laro
+Opsyon
+Pinakamataas
+Iwan
+qtn_sn60_new_game
+qtn_sn60_game_title
+Data ay nasira
+Ituloy
+Tapusin ang laro?
+Sine-save ang data
+Opsyon
+Mga key
+Tunog
+Wika
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Kaliwa:
+Kanan:
+Boost:
+Iaktibo:
+Biglang pihit:
+Mabagal:
+Tumingin sa kaliwa:
+Tumingin sa kanan:
+Kamera:
+Default
+Tapos na
+Wika
+qtn_sn60_select_lang
+Tunog
+qtn_sn60_sound_setup
+Mga tunog
+Musika
+Volume
+Tapos na
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Talagang iwanan?
+qtn_sn60_title_score
+I-reset
+I-reset talahanayan iskor?
+qtn_sn60_hiscorereset_confirm
+Data ng laro
+Alisin lahat ng data
+Tanggalin lahat data ng laro?
+Data ng laro
+
+
+Naka-share na mem. ay puno
+Tanggalin ilang data at subukan uli
+Nakahinto
+Ituloy
+Opsyon
+Tapusin ang laro
+Tapos na ang laro
+qtn_sn60_game_over
+qtn_sn60_score
+Pngunahin menu
+Mga tagubilin
+Mga tagubilin
+Igiya ang iyong ahas sa bawat
+lebel, kumulekta ng mga power-up,
+mga bonus at iba pang pick-up,
+habang umiiwas sa mga kalaban at
+panganib.
+
+Di mo maititigil ang ahas,
+o mapapaatras ito.
+
+Mga tagubilin
+Igiya ang iyong ahas sa
+pagpapaliko nito sa kaliwa o kanan.
+
+Ang pagbangga ay nakakabawas
+ng iyong lakas. Kung naubusan ka
+ng lakas o bumangga sa iyong
+buntot ang iyong ahas ay masisira.
+Dagdagan ang lakas sa pagkulekta
+ng berdeng pick-up na lakas.
+Mga tagubilin
+Ang boost ay magagamit para
+pabilisin o pabagalin ang iyong
+ahas.
+Mayroon kang limitadong
+boost ng kakayahan.
+
+Ito ay madaragdagan sa pagkuleta
+ng mga pulang pick-up na boost.
+
+Mga tagubilin
+Kulektahin ang power-up na
+Kalasag para protektahan ang
+iyong ahas sa pagbangga sa pader
+at mga kalaban.
+
+Ang iyong ahas ay
+masisira kapag bumangga ka sa
+iyong buntot.
+
+Mga tagubilin
+Bakantehin na asul na Evolver bar
+para umakyat sa susunod na lebel.
+Sundan ang mga daan ng lakas
+para makuha ng maximum
+na puntos.
+Bakantehin ang bar
+bago maubos ang oras
+para makakulekta ng bonus.
+
+Pangunahing menu
+Di ntakda
+Tira
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Piliin ang lebel
+Piliin
+Pinakamataas
+qtn_sn60_local_high_scores
+Mali data ng lebel
+Sunod
+Nakaraan
+Balik
+Oo
+Hindi
+Lebel %U
+BONUS
+LEBEL
+Bakanteng bar
+para umakyat
+segundo
+Lebel ay nakumpleto
+Bonus ay nakumpleto
+Bonus na oras
+Total iskor
+qtn_sn60_score_multiplier
+Lebel
+Oras
+Huling iskor
+Mga kredito
+Mga kredito
+Ginawa ng
+Nilikha ng
+Ang grupo ng Snakes
+Ang grupong pangmerkado
+ng Snakes:
+Manager ng pagsubok
+Lead ng pagsubok
+Mga tagasubok
+Espesyal na pasasalamat kina:
+
+Ang iyong paglalakbay ay
+tapos na sa ngayon
+Iilan lang ang nakarating
+ng ganito kalayo sa puwang
+sa pagitan ng lahat ng bagay
+Ikay ay dalubhasa na sa
+SNAKES
+Ipagpatuloy na
+ang paglalakbay
+Inilathala ng
+Nilikha ng
+Kumulekta ng mga pick-up hanggat
+maaari para magkamit ng
+mas mataas na iskor
+
+
+
+
+Ang ilang pick-up ay maaaring
+mag-aktibo ng mga daan ng lakas.
+
+Ang mga daan ng lakas ng ito ang
+mga susi sa mataas na iskor.
+
+
+Sundan ang mga daan ng lakas
+mula sa isang dulo hanggang
+sa kabila. Kapag nabigo kang
+kumpletuhin ang isang daan
+mawawala mo ang iyong multiplier
+ng iskor.
+
+Mga Berdeng Lugar ay
+magpapabilis sa iyo. Mga Pulang
+Lugar ay magpapabagal sa iyo.
+Ang bilis ay makokontrol rin
+gamit ang boost at brake key.
+
+
+Subukang umiwas na dumikit sa
+sa anumang pader.
+Ang mga solidong pader ay higit na
+nakakapinsala sa ahas kaysa sa
+mga nasisirang pader.
+
+
+Ang mga puwang sa sahig ay
+magagamit para ma-access ang
+ilalim ng mundo.
+Ang ilang lugar ay maa-access
+lang sa ganitong paraan.
+
+
+Gamitin ang anumang natatanging
+marker sa sahig para makatulong
+sa nabigasyon.
+
+
+
+
+Mag-ingat sa mga naghahanap
+sa Snake
+Ang mga kalabang ito ay
+magnanakaw ng lakas mula sa
+iyong ahas.
+
+
+Ang mga naghahanap ng pick-up
+ay nagnanakaw ng mga pick-up at
+mga power-up.
+Sunggaban ang mga power-up
+bago makuha ng kalabang ito.
+
+
+Posibleng lumitaw ang maraming
+daan ng lakas habang
+kumukulekta ng mga pick-up
+
+
+
+
+Sunggaban ang anumang
+mini-snake na lilitaw at tumanggap
+ng ekstrang buhay
+
+
+
+
+Kulektahin ang 6 letra para mabuo
+ang salitang 'SNAKES' at ma-access
+ang bonus na lebel
+
+
+
+
+Buuin ang salitang 'NOKIA' sa
+pagkulekta ng 5 letra sa
+magkakasunod na lebel para
+tumanggap ng bonus
+
+
+
+Ang mga hex na lebel ay halos
+gumagana na gaya ng mga regular
+na lebel. Subalit, mas maraming
+pindot sa key ang kailangan para
+mapaliko pabalik ang ahas.
+
+
+Ang 'biglang pihit' key ay
+dagdagan ang pagliko
+ng ahas
+
+
+
+
+Initial
+First steps
+Triple path
+Branches
+Paired
+Snaking
+Bonus level
+Pickup path
+Straight lines
+Hex run
+Framed
+Paperclip
+Double diamond
+Queue
+Chamber
+Flip side
+Trail
+Double cross
+Vents
+Twisted
+Wave
+Honeycomb
+Circuit
+Riddled
+Rooms
+Crossed
+Accelerator
+Dual
+Skeletal
+Three roads
+Colour check
+Snake road
+Shielded
+Shrivel
+Spiral
+Zig-zag
+Absolute
+Katapusan
+KALASAG
+DRONE
+LAGUSAN
+HYPERSPACE
+DAGDAG NA LAKAS
+ENERGY MAX
+DAGDAG NA BOOST
+MAX NA BOOST
+UBOS NA LAKAS
+UBOS NA ORAS
+LEBEL UMAKYAT
+Karapatang-ari
+Nokia at Snakes ay mga tatak-
+pangkalakal o rehistradong tatak-
+pangkalakal ng Nokia Corporation.
+Karapatang-ari © 2006 Nokia.
+Nakalaan lahat ng karapatan.
+
+Tingnan krpatan-ari
+
+Nokia ay rehistradong
+tatak-pangkalakal ng Nokia Corp.
+Nilikha ng IOMO Studio.
+© 2005 InfoSpace, Inc.
+Nakalaan lahat ng karapatan.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

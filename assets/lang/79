@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sekundi
+Započni igru
+Započni novu igru
+Započni igru
+Opcije
+Rekordi
+Prekini
+qtn_sn60_new_game
+qtn_sn60_game_title
+Podaci oštećeni
+Nastavi
+Kraj igre?
+Čuvanje podataka
+Opcije
+Tasteri
+Zvuk
+Jezik
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Levo:
+Desno:
+Brže:
+Aktiviraj:
+Oštar zaokret:
+Sporije:
+Gledaj levo:
+Gledaj desno:
+Kamera:
+Standardno
+Urađeno
+Jezik
+qtn_sn60_select_lang
+Zvuk
+qtn_sn60_sound_setup
+Zvuci
+Muzika
+Jačina
+Urađeno
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Zaista prekid?
+qtn_sn60_title_score
+Resetuj rekorde
+Reset tabela s rekordima?
+qtn_sn60_hiscorereset_confirm
+Podaci igre
+Ukloni sve podatke
+Brisanje svih podataka igre?
+Podaci igre
+
+
+Deljena memorija puna
+Izbrišite neke pod. i pokušajte opet
+Pauzirano
+Nastavi
+Opcije
+Kraj igre
+Igra je gotova
+qtn_sn60_game_over
+qtn_sn60_score
+Glavni meni
+Uputstva
+Uputstva
+Vodite zmiju kroz svaki nivo,
+sakupljajući energetske poene,
+bonuse i druge nastavke
+i izbegavajući neprijatelje i
+opasnosti.
+
+Zmija se ne može zaustaviti,
+niti se kretati unazad.
+
+Uputstva
+Usmerite zmiju tako što ćete je
+skrenuti nalevo ili nadesno.
+
+Sudari troše vašu energiju.
+Ako ostanete bez energije
+ili se sudarite sa svojim repom,
+vaša zmija će biti uništena.
+Nadoknadite energiju sakupljanjem
+zelenih energetskih nastavaka.
+Uputstva
+Podizači služe za ubrzavanje ili
+usporavanje zmije.
+
+Mogućnosti podizača su
+ograničene.
+
+To se može nadoknaditi
+skupljanjem crvenih nastavaka
+za promenu brzine.
+Uputstva
+Pokupite oklopni poen
+da biste zmiju zaštitili
+od sudara sa zidovima
+i neprijatelja.
+
+Međutim, to je neće
+sačuvati u slučaju sudara
+sa sopstvenim repom.
+
+Uputstva
+Ispraznite plavi indikator napretka
+da biste prešli na sledeći nivo.
+Idite putanjom snage da biste
+dobili maksimalan broj poena.
+
+Ispraznite indikator
+pre nego što istekne vreme
+da biste dobili bonus.
+
+Glavni meni
+Nedefinis.
+Pali
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Izaberite nivo
+Izaberite
+Rekordi
+qtn_sn60_local_high_scores
+Neispravan nivo
+Naredno
+Prethodno
+Nazad
+Da
+Ne
+Nivo %U
+BONUS
+NIVO
+Isprazni indikator
+za prelazak na sledeći nivo
+sekundi
+Nivo završen
+Bonus postignut
+Vremenski bonus
+Ukupan rezultat
+qtn_sn60_score_multiplier
+Nivo
+Vreme
+Konačni rezultat
+Zasluge
+Zasluge
+Proizvodnja
+Programeri
+Tim igre „Snakes“
+Marketing tim igre „Snakes“:
+
+Menadžer testiranja
+Rukovodilac testiranja
+Testeri
+Specijalna zahvalnica za:
+
+Vaše putovanje je
+za sada završeno
+Malo je onih koji su
+došli dovde
+pored svih prepreka
+Savladali ste igru
+SNAKES
+Nema putovanja na
+
+U izdanju
+Programeri
+Pokupite što više nastavaka
+da biste dobili što veći
+rezultat
+
+
+
+
+Neki nastavci mogu da
+aktiviraju puteve snage.
+
+Putevi snage su
+ključni za dobar rezultat.
+
+
+Idite putevima snage
+od početka do kraja.
+Ako ne uspete da dođete
+do kraja puta, rezultat
+neće biti umnožen.
+
+
+Zelene oblasti će vas ubrzati.
+Crvene oblasti će vas usporiti.
+
+Brzina se može kontrolisati pomoću
+tastera za ubrzavanje i kočenje.
+
+
+Trudite se da ne
+dodirnete nijedan zid.
+Čvrsti zidovi nanose zmiji
+mnogo više štete nego
+salomivi.
+
+
+Kroz otvore u podu možete
+dospeti na donju
+stranu sveta.
+Do nekih oblasti možete
+doći samo na ovaj način.
+
+
+Koristite jedinstvene oznake na
+podu za orijentaciju.
+
+
+
+
+
+Čuvajte zmiju od tragača.
+
+Oni će joj
+ukrasti energiju.
+
+
+
+Tragači kradu
+nastavke i energetske poene.
+
+Ugrabite energetski poen
+pre neprijatelja.
+
+
+Moguće je da se
+pojavi više puteva
+prilikom prikupljanja nastavaka
+
+
+
+
+Zgrabite svaku mini zmiju
+koja se pojavi i zaradite dodatni
+život
+
+
+
+
+Sakupite 6 slova
+reči „SNAKES“ i doći ćete
+na bonus nivo
+
+
+
+
+Napišite reč „NOKIA“
+sakupivši 5 slova,
+jedno za drugim, da biste dobili
+bonus
+
+
+
+Heksagonalni nivoi rade
+veoma slično običnim nivoima.
+Međutim, potrebno je više
+puta pritisnuti tastere da bi se
+zmija okrenula.
+
+
+Taster za oštar zaokret može
+da se koristi za povećanje
+zaokreta zmije
+
+
+
+
+Početni
+Prvi koraci
+Trostruki put
+Grane
+U paru
+Zmijarenje
+Bonus nivo
+Putanja nastavaka
+Prave linije
+Heksagonalna trka
+Uokvireno
+Spajalica
+Dupli dijamant
+Red
+Komora
+Druga strana
+Trag
+Duplo ukrštanje
+Ventil
+Upredeno
+Talas
+Saće
+Kolo
+Zagonetka
+Sobe
+Ukršteno
+Akcelerator
+Dualni
+Kostur
+Tri puta
+Provera boje
+Put zmije
+Oklopni
+Zgužvano
+Spiralno
+Cik-cak
+Apsolutno
+Kraj
+OKLOP
+ZUJALICA
+TUNEL
+HIPERPROSTOR
+JOŠ ENERGIJE
+MAKS. ENERGIJE
+JOŠ BRZINE
+MAKSIMUM BRZINE
+ENERGIJA NA NULI
+ISTEKLO VREME
+SLEDEĆI NIVO
+Autorsko pravo
+Nokia i Snakes su
+žigovi ili zaštićeni
+žigovi firme Nokia Corporation.
+Copyright © 2006 Nokia.
+Sva prava zadržana.
+
+Autorska prava
+
+Nokia je registrovani
+žig firme Nokia Corporation.
+Programirao IOMO Studio.
+© 2005 InfoSpace, Inc.
+Sva prava zadržana.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

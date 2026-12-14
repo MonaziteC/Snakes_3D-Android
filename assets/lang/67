@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sek.
+Sākt spēli
+Sākt jaunu spēli
+Sākt spēli
+Iespējas
+Rekordi
+Iziet
+qtn_sn60_new_game
+qtn_sn60_game_title
+Bojāti dati
+Turpināt
+Vai beigt spēli?
+Saglabā datus
+Iespējas
+Taustiņi
+Skaņa
+Valoda
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Pa kreisi:
+Pa labi:
+Paātrinājums:
+Aktivizēt:
+Ass pagrieziens:
+Lēnāk:
+Skats pa kreisi:
+Skats pa labi:
+Kamera:
+Noklusējums
+Gatavs
+Valoda
+qtn_sn60_select_lang
+Skaņa
+qtn_sn60_sound_setup
+Skaņas
+Mūzika
+Skaļums
+Gatavs
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Vai tiešām iziet?
+qtn_sn60_title_score
+Nodzēst rekordus
+Vai nodzēst rekordu tabulas?
+qtn_sn60_hiscorereset_confirm
+Spēles dati
+Nodzēst visus datus
+Nodzēst visus spēles datus?
+Spēles dati
+
+
+Kopīgā atmiņa ir pilna
+Izdzēsiet daļu datu un mēģiniet vēl
+Pauze
+Turpināt
+Iespējas
+Beigt spēli
+Spēle beigusies
+qtn_sn60_game_over
+qtn_sn60_score
+Galvenā izvēlne
+Instrukcijas
+Instrukcijas
+Pārvietojiet čūsku pa spēles
+līmeņiem, pa ceļam vācot bonusus
+un balvas un izvairoties no
+ienaidniekiem un briesmām.
+
+
+Čūsku nevar apturēt un
+likt tai pārvietoties atpakaļgaitā.
+
+Instrukcijas
+Virziet čūsku, liekot tai
+pārvietoties pa kreisi vai pa labi.
+
+Sadursmes mazina čūskas enerģiju.
+Ja čūskai beidzas enerģija
+vai tā saduras ar savu asti,
+čūska tiek iznīcināta.
+Papildiniet čūskas enerģiju,
+savācot zaļos enerģijas bonusus.
+Instrukcijas
+Paātrinājumu var izmantot,
+lai palielinātu vai samazinātu
+čūskas pārvietošanās ātrumu.
+Jums ir ierobežota
+paātrinājuma iespēja.
+
+To var papildināt,
+savācot sarkanos paātrinājuma
+bonusus.
+Instrukcijas
+Savāciet vairoga bonusus,
+lai aizsargātu čūsku no
+sadursmēm ar sienām vai
+ienaidniekiem.
+
+Tomēr čūska tiks iznīcināta,
+ja tā sadursies pati ar
+savu asti.
+
+Instrukcijas
+Iztukšojiet zilo attīstības joslu,
+lai pārietu uz nākamo līmeni.
+Sekojiet enerģijas ceļam,
+lai saņemtu maksimālo
+punktu skaitu.
+Iztukšojiet joslu, pirms
+beidzas noteiktais laiks,
+lai saņemtu bonusu.
+
+Galvenā izvēlne
+Nav defin.
+Šaut
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Līmeņa izvēle
+Paņemt
+Rekordi
+qtn_sn60_local_high_scores
+Neder. līmeņa dati
+Nākamā
+Iepriekš.
+Atpakaļ
+Jā
+Nē
+%U. līmenis
+BONUSS
+LĪMENIS
+Iztukšojiet joslu, lai
+turpinātu
+sekundes
+Līmenis pabeigts
+Bonuss pabeigts
+Laika bonuss
+Kopējais rezultāts
+qtn_sn60_score_multiplier
+Līmenis
+Laiks
+Galarezultāts
+Izstrādātāji
+Izstrādātāji
+Ražots
+Izstrādāts
+Snakes komanda
+Snakes mārketinga komanda:
+
+Izmēģinājumu vadītājs
+Izmēģinājumu vadība
+Izmēģinātāji
+Īpašs paldies:
+
+Ceļojums šobrīd
+ir beidzies
+Tikai dažiem
+ir izdevies
+nokļūt tik tālu
+Esat sasniedzis
+SNAKES
+Turpiniet ceļojumu
+
+Publicēts
+Izstrādāts
+Savāciet pēc iespējas vairāk
+bonusu, lai sasniegtu augstāku
+rezultātu
+
+
+
+
+Daži bonusi var aktivizēt
+enerģijas ceļus.
+
+Šie enerģijas ceļi ir veids,
+kā sasniegt augstākus rezultātus.
+
+
+Sekojiet enerģijas ceļam
+no viena gala līdz otram.
+Ja neizdosies pabeigt ceļu,
+zaudēsit sava rezultāta
+palielināšanas iespēju.
+
+
+Zaļie laukumi palielina ātrumu.
+Sarkanie laukumi samazina ātrumu.
+
+Ātrumu var vadīt arī,
+izmantojot paātrinājuma un
+bremzēšanas taustiņus.
+
+Mēģiniet izvairīties no
+sadursmes ar sienām.
+Cietas sienas čūskai kaitē
+vairāk nekā trauslas
+sienas.
+
+
+Caurumus grīdā var izmantot,
+lai piekļūtu pasaules
+apakšējam slānim.
+Dažām vietām var piekļūt
+tikai šādā veidā.
+
+
+Izmantojiet jebkuru atšķirīgu zīmi
+uz grīdas, kas var jums
+palīdzēt pārvietoties.
+
+
+
+
+Uzmanieties no
+čūsku meklētājiem.
+Šie ienaidnieki zog
+čūskas enerģiju.
+
+
+
+Balvu meklētāji zog
+balvas un bonusus.
+
+Savāciet balvu, pirms to
+ir paspējis izdarīt ienaidnieks.
+
+
+Balvu savākšanas laikā var
+parādīties dažādi enerģijas
+ceļi.
+
+
+
+
+Savāciet mazās čūskas,
+kad tās parādās, un
+iegūstiet papildu dzīvību
+
+
+
+
+Savāciet 6 burtus, lai izveidotu
+vārdu 'SNAKES' un piekļūtu
+bonusa līmenim
+
+
+
+
+Spēles līmeņu laikā
+savāciet 5 burtus,
+lai izveidotu vārdu 'NOKIA'
+un saņemtu bonusu
+
+
+
+Sešstūru līmeņi darbojas
+līdzīgi parastajiem līmeņiem.
+Tomēr, lai pagrieztu čūsku,
+ir nepieciešams veikt vairākus
+taustiņu nospiedienus.
+
+
+Asā pagrieziena taustiņu
+var izmantot, lai straujāt
+pagrieztu čūsku
+
+
+
+
+Sākotnējs
+Pirmie soļi
+Trīskāršs ceļš
+Sazarots
+Pāris
+Līkumots
+Bonusa līmenis
+Balvu ceļš
+Taisnas līnijas
+Sešstūris
+Rāmis
+Saspraude
+Dubultais dimants
+Rinda
+Kambaris
+Otra puse
+Taka
+Dubultais krusts
+Izejas
+Savīts
+Vilnis
+Medus kāre
+Ķēde
+Caurumains
+Istabas
+Krustisks
+Paātrinājums
+Dubults
+Skeletveidīgs
+Trīs ceļi
+Krāsu pārbaude
+Čūskas ceļš
+Vairogs
+Saraukts
+Spirāle
+Zigzags
+Neierobežots
+Beigas
+VAIROGS
+TRANS
+TUNELIS
+HIPERVIDE
+PAAUGST. ENERĢ.
+MAKS. ENERĢIJA
+PAAUGST. PAĀTRIN.
+MAKS. PAĀTRINĀJ.
+NAV ENERĢIJAS
+LAIKS BEIDZAS
+LĪMEŅA MAIŅA
+Autortiesības
+Nokia un Snakes ir
+korporācijas Nokia preču zīmes
+vai reģistrētas preču zīmes.
+Autortiesības © 2006 Nokia.
+Visas tiesības aizsargātas.
+
+Skatīt autortiesības
+Nokia ir reģistrēta
+korporācijas Nokia
+preču zīme.
+Izstrādāts IOMO Studio.
+© 2005 InfoSpace, Inc.
+Visas tiesības aizsargātas.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

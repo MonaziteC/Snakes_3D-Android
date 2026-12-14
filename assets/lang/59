@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U detik
+Mulai permainan
+Mulai main baru
+Mulai permainan
+Pilihan
+Nilai tertinggi
+Keluar
+qtn_sn60_new_game
+qtn_sn60_game_title
+Data tidak lengkap
+Lanjutkan
+Akhiri permainan?
+Menyimpan data
+Pilihan
+Kunci
+Suara
+Bahasa
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Kiri:
+Kanan:
+Genjot:
+Aktifkan:
+Belok tajam:
+Lambat:
+Lihat kiri:
+Lihat kanan:
+Kamera:
+Default
+Selesai
+Bahasa
+qtn_sn60_select_lang
+Suara
+qtn_sn60_sound_setup
+Suara
+Musik
+Volume
+Selesai
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Benar-benar ingin keluar?
+qtn_sn60_title_score
+Reset skor tinggi
+Reset tabel skor tinggi?
+qtn_sn60_hiscorereset_confirm
+Data permainan
+Hapus semua data
+Hapus semua data p'mainan?
+Data permainan
+
+
+Memori bersama telah penuh
+Hapus beberapa data dan coba lagi
+Ditunda
+Lanjutkan
+Pilihan
+Akhiri permainan
+Tamat
+qtn_sn60_game_over
+qtn_sn60_score
+Menu utama
+Petunjuk
+Petunjuk
+Gerakkan ular berkeliling di setiap
+tingkat, dan kumpulkan tenaga,
+bonus dan benda lain, sambil
+menghindari musuh dan bahaya.
+
+
+Anda tidak dapat menghentikan
+gerak ular, atau memundurkan
+ular.
+Petunjuk
+Arahkan gerak ular ke kiri dan
+ke kanan.
+Tabrakan akan mengurangi energi.
+Jika Anda kehabisan energi
+atau bertabrakan dengan ekor
+Anda sendiri, ular akan hancur.
+Pulihkan energi dengan
+mengumpulkan benda energi
+berwarna hijau.
+Petunjuk
+Genjot untuk mempercepat gerak
+atau memperlambat gerak.
+
+Anda memiliki kemampuan genjot
+yang terbatas
+
+Kemampuan ini dapat dipulihkan
+dengan mengumpulan benda genjot
+berwarna merah.
+Petunjuk
+Kumpulkan daya Pelindung untuk
+melindungi ular Anda dari tabrakan
+dengan dinding dan musuh.
+
+
+Ular Anda akan tetap hancur jika
+bertabrakan dengan ekor sendiri.
+
+
+Petunjuk
+Kosongkan baris Pengembang
+berwarna biru untuk maju ke
+tingkat berikutnya. Ikuti lintasan
+daya untuk mendapatkan poin
+maksimum.
+Kosongkan baris sebelum waktu
+habis untuk mengumpulkan bonus.
+
+
+Menu utama
+Blm. didef.
+Tembak
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Pilih tingkat
+Pilih
+Nilai tertinggi
+qtn_sn60_local_high_scores
+Data tgkt. tdk. bnr.
+Lanjut
+Sebelum
+Kembali
+Ya
+Tidak
+Tingkat %U
+BONUS
+TINGKAT
+Baris kosong
+untuk kemajuan
+detik
+Tingkat telah diselesaikan
+Bonus telah diselesaikan
+Bonus waktu
+Skor total
+qtn_sn60_score_multiplier
+Tingkat
+Waktu
+Skor akhir
+Susunan
+Susunan
+Diproduksi oleh
+Dikembangkan oleh
+Tim Snakes
+Tim pemasaran Snakes:
+
+Manajer uji
+Pemimpin uji
+Penguji
+Terima kasih khususnya buat:
+
+Perjalanan Anda telah
+berakhir untuk sekarang
+Beberapa lainnya sejauh ini
+telah tiba di ruang di antara
+semua benda-benda
+Anda telah menguasai
+permainan SNAKES
+Kini lanjutkan petualangan ke
+
+Diterbitkan oleh
+Dikembangkan oleh
+Kumpulkan sebanyak mungkin
+benda untuk mendapatkan skor
+yang lebih tinggi
+
+
+
+
+Beberapa pengambilan benda
+dapat mengaktifkan lintasan daya.
+
+Lintasan daya ini adalah
+kunci menuju ke skor tinggi.
+
+
+Ikuti lintasan daya dari
+satu ujung ke ujung lain.
+Jika Anda gagal menyelesaikan
+lintasan, Anda akan kehilangan
+penggandaan skor.
+
+
+Daerah Hijau akan mempercepat
+Anda. Daerah Merah akan
+memperlambat Anda.
+Kecepatan juga dapat
+dikendalikan dengan tombol genjot
+dan tombol rem.
+
+Cobalah menghindari kontak
+dengan dinding mana pun.
+Dinding keras dapat melukai
+ular lebih parah daripada
+dinding yang dapat hancur.
+
+
+Celah di lantai dapat dipakai
+untuk mengakses dunia
+bawah tanah.
+Beberapa daerah hanya dapat
+diakses dengan cara seperti ini.
+
+
+Gunakan penanda unik apa pun
+di lantai untuk dipakai sebagai
+alat bantu navigasi.
+
+
+
+
+Berhati-hatilah dengan pencari
+Ular.
+Musuh-musuh ini dapat mencuri
+energi dari ular Anda.
+
+
+
+Pencari benda-benda akan mencuri
+benda-benda dan pembangkit
+energi.
+Ambil dahulu benda pembangkit
+energi itu sebelum musuh Anda.
+
+
+Beberapa lintasan daya dapat
+muncul bersamaan ketika Anda
+sedang mengumpulkan benda-
+benda
+
+
+
+Ambil ular kecil yang muncul
+dan Anda akan menerima
+tambahan nyawa
+
+
+
+
+Kumpulkan 6 huruf untuk
+membentuk kata 'SNAKES', dan
+Anda akan dapat mengakses
+tingkat bonus
+
+
+
+Ejalah kata 'NOKIA' dengan
+mengumpulkan 5 huruf dari
+tingkat-tingkat secara berurutan
+untuk menerima bonus
+
+
+
+Tingkat Hex bekerja dengan cara
+yang sangat mirip dengan tingkat
+reguler. Namun diperlukan lebih
+banyak penekanan tombol untuk
+menggerakkan ular.
+
+
+Tombol 'belok tajam' dapat dipakai
+untuk meningkatkan pembelokan
+ular
+
+
+
+
+Awal
+Langkah pertama
+Tiga lintasan
+Percabangan
+Berpasangan
+Snaking
+Tingkat bonus
+Ambil lintasan
+Garis lurus
+Lintasan Hex
+Terbingkai
+Klip kertas
+Dua intan
+Antrian
+Kamar
+Buka samping
+Gandeng
+Silang ganda
+Lubang angin
+Berjalin
+Gelombang
+Sarang lebah
+Sirkuit
+Berbelit
+Ruangan
+Bersilangan
+Akselerator
+Ganda
+Berangka
+Tiga jalan
+Tanda warna
+Jalan ular
+Terlindung
+Berkerut
+Spiral
+Zig-zag
+Mutlak
+Selesai
+PELINDUNG
+DENGUNGAN
+TEROWONGAN
+GERAK LINCAH
+TAMBAH ENERGI
+ENERGI MAKS
+GENJOT
+GENJOT MAKS
+ENERGI NOL
+WAKTU HABIS
+TINGKAT KEMBANG
+Hak Cipta
+Nokia dan Snakes adalah merek
+dagang atau merek dagang
+terdaftar dari Nokia Corporation.
+Hak Cipta © 2006 Nokia.
+Semua hak terpelihara.
+
+Lihat hak cipta
+
+Nokia merupakan merek
+terdaftar dari Nokia Corporation.
+Dikembangkan oleh IOMO Studio.
+© 2005 InfoSpace, Inc.
+Semua hak terpelihara.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

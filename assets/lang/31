@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+贪食蛇
+%U秒
+开始游戏
+开始新游戏
+开始游戏
+选项
+最高分
+退出
+qtn_sn60_new_game
+qtn_sn60_game_title
+数据已破坏
+继续
+结束游戏？
+正在储存数据
+选项
+控制键
+游戏音
+语言
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+向左：
+向右：
+加速：
+启动：
+急转弯：
+减速：
+观察左侧：
+观察右侧：
+照相机：
+预设
+完成
+语言
+qtn_sn60_select_lang
+游戏音
+qtn_sn60_sound_setup
+游戏音
+音乐
+音量
+完成
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+确实要退出？
+qtn_sn60_title_score
+重新设定最高分
+重新设定最高分表？
+qtn_sn60_hiscorereset_confirm
+游戏数据
+删除全部数据
+删除全部游戏数据？
+游戏数据
+
+
+共享存储已满
+请删除一些数据后再试
+暂停
+继续
+选项
+结束游戏
+游戏结束
+qtn_sn60_game_over
+qtn_sn60_score
+主功能表
+游戏规则说明
+游戏规则说明
+引导贪食蛇顺利通过每一级别，
+在前进过程中吃掉动力块、奖励
+及其他食物，同时要避开敌人和
+危险。
+
+
+贪食蛇不能停止前进，也不能向
+后退。
+
+游戏规则说明
+通过向左或向右转，来控制贪食
+蛇的前进方向。
+
+发生碰撞会消耗能量。如果能量
+耗尽或碰到了蛇尾，贪食蛇就会
+死掉。吃掉绿色的能量块可以补
+充能量。
+
+
+游戏规则说明
+"加速"可用来加快或减慢贪食蛇的
+前进速度。
+
+贪食蛇的加速能力有限。
+
+
+吃掉红色的加速块可增强加速
+能力。
+
+游戏规则说明
+吃掉"盾牌"可在与墙壁和敌人发
+生碰撞时保护贪食蛇。
+
+
+
+如果贪食蛇碰到了自己的尾巴，
+它同样会死掉。
+
+
+游戏规则说明
+蓝色的晋级指示条全部变为空白
+时，即可进入下一级别。沿能量
+通道前进，可以获得最高加分。
+
+
+如果指示条在规定时间内全部变
+为空白，便可获得一个奖励。
+
+
+主功能表
+未定义
+开火
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+选择级别
+选择
+最高分
+qtn_sn60_local_high_scores
+级别数据无效
+下一页
+上一页
+返回
+是
+否
+级别%U
+奖励
+级别
+指示条全部变为空白时即可进入
+下一级别
+秒
+此级别已完成
+奖励级别已完成
+时间奖励
+总分
+qtn_sn60_score_multiplier
+级别
+时间
+最后得分
+制作人员
+制作人员
+制作
+开发
+贪食蛇小组
+贪食蛇营销小组：
+
+测试部经理
+测试组长
+测试者
+特别鸣谢：
+
+您的旅行到此结束
+
+无论情形如何，很少有人能取得
+如此成绩
+
+您已成为了大师级贪食蛇玩家
+
+新的旅程就在前方
+
+发行商
+开发商
+尽可能多吃食物，以获得更高的
+得分
+
+
+
+
+
+有些食物可以启动能量通道。
+
+
+这些能量通道是获得高分的关
+键所在。
+
+
+从能量通道的一端走到另一端。
+如果没有走完通道，您将会丢掉
+得分增效器。
+
+
+
+
+绿色区域可加快速度。红色区域
+可减慢速度。
+
+还可以使用加速键和刹车键来
+控制速度。
+
+
+尽量避免碰触任何一处墙壁。
+坚实的墙壁对蛇的伤害程度比
+容易打破的墙壁大得多。
+
+
+
+
+通过地面上的裂缝可进入地下
+世界。有些区域只有通过这种
+方式才能到达。
+
+
+
+
+充分利用地面上的每个特殊标记
+来协助导航。
+
+
+
+
+
+要留意贪食蛇猎手。
+
+这些敌人会偷走蛇的能量。
+
+
+
+
+食物猎手会偷走食物和动力块。
+
+
+要抢在敌人前面夺取动力块。
+
+
+
+吃食物时，可能会出现多条能量
+通道
+
+
+
+
+
+抓住每条出现的小蛇可以获得
+额外的生命
+
+
+
+
+
+集齐单词"SNAKES"中的6个字母
+即可进入奖励级别
+
+
+
+
+
+在连续的级别中集齐单词"NOKIA"
+中的5个字母可以获得一个奖励
+
+
+
+
+
+六边形级别的玩法与标准级别近
+似。不过，需要按更多的键才能
+使蛇转弯。
+
+
+
+
+"急转弯"键可用来增加蛇的转
+弯的角度
+
+
+
+
+
+起步
+初级
+三岔路口
+交错纵横
+成双成对
+蜿蜒曲折
+奖励级别
+边走边吃
+直行路线
+六边迷宫
+无路可逃
+回形线路
+双菱形线路
+队列
+密室较量
+背面
+一路跟踪
+双十字
+通风口
+扭曲变形
+波浪形
+蜂巢
+环形
+千疮百孔
+房间
+穿插而过
+加速装置
+双度空间
+骷髅
+三条路
+比色检验
+迂回前进
+盾牌保护
+枯萎凋零
+螺旋线路
+之字形路线
+终极挑战
+大结局
+盾牌
+防御
+隧道
+超空间
+增加能量
+最大能量
+加速
+最高速度
+能量耗尽
+时间到
+晋级成功
+版权
+诺基亚、Nokia 和贪食蛇是 Nokia
+Corporation / 诺基亚公司的商标
+或注册商标。
+版权所有 © 2006 诺基亚公司。
+保留所有权利。
+
+查看版权
+诺基亚、Nokia 是 Nokia
+Corporation / 诺基亚公司
+的注册商标。
+开发商：IOMO Studio。
+© 2005 InfoSpace, Inc.
+保留所有权利。
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

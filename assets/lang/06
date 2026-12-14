@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sekund.
+Starta
+Starta nytt spel
+Starta
+Alternativ
+Högsta poäng
+Avbryt
+qtn_sn60_new_game
+qtn_sn60_game_title
+Datafel
+Fortsätt
+Avsluta spelet?
+Sparar data
+Alternativ
+Tangenter
+Ljud
+Språk
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Vänster:
+Höger:
+Öka:
+Aktivera:
+Snäv sväng:
+Sakta:
+Titta åt vänster:
+Titta åt höger:
+Kamera:
+Standard
+Klar
+Språk
+qtn_sn60_select_lang
+Ljud
+qtn_sn60_sound_setup
+Ljud
+Musik
+Volym
+Klar
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Avsluta?
+qtn_sn60_title_score
+Rensa högsta poäng
+Rensa poängtabeller?
+qtn_sn60_hiscorereset_confirm
+Speldata
+Ta bort alla data
+Radera all speldata?
+Speldata
+
+
+Delat minne fullt
+Frigör utrymme och försök igen
+Paus
+Fortsätt
+Alternativ
+Avsluta spelet
+Spelet är slut
+qtn_sn60_game_over
+qtn_sn60_score
+Huvudmeny
+Anvisningar
+Anvisningar
+Styr din orm runt varje
+nivå, samla kraftobjekt,
+bonuspoäng och annat
+medan du undviker fiender och
+fara.
+
+Du kan inte stoppa ormen
+eller styra den baklänges.
+
+Anvisningar
+Du styr din orm genom att
+svänga vänster eller höger.
+
+Kollisioner minskar din energi.
+Om din energi tar slut eller
+om du kolliderar med din svans
+så förstörs din orm.
+Fyll på energi genom att samla
+gröna energiprickar.
+Anvisningar
+Ökningar används för att höja
+eller sänka ormens hastighet.
+
+Du har begränsad öknings-
+möjlighet.
+
+Du kan fylla på ökningarna genom
+att samla röda ökningsprickar.
+
+Anvisningar
+Samla sköldkraft
+och skydda din orm mot
+kollisioner med väggar och
+fiender.
+
+Din orm förstörs dock
+om den kolliderar med
+sin egen svans.
+
+Anvisningar
+Töm det blå fältet för
+att gå vidare till nästa nivå.
+Följ kraftstigen för att
+få maximalt antal poäng.
+
+Töm fältet
+innan tiden går ut
+för att samla bonuspoäng.
+
+Huvudmeny
+Ej defin.
+Skjut
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Välj nivå
+Välj
+Högsta poäng
+qtn_sn60_local_high_scores
+Ogiltiga nivådata
+Nästa
+Föreg.
+Tillbaka
+Ja
+Nej
+Nivå %U
+BONUS
+NIVÅ
+Töm fältet
+för att gå vidare
+sekunder
+Nivån klar
+Bonus klar
+Tidbonus
+Totalpoäng
+qtn_sn60_score_multiplier
+Nivå
+Tid
+Slutlig poäng
+Tack till
+Tack till
+Producerat av
+Utvecklat av
+Snakes-teamet
+Snakes-marknadsteamet:
+
+Testningschef
+Testningsansvarig
+Testare
+Ett speciellt tack till:
+
+Din resa är för
+tillfället slut
+Bara ett fåtal andra har
+kommit så här
+långt ut i rymden
+Du har klarat
+SNAKES
+Res nu vidare
+
+Publicerat av
+Utvecklat av
+Samla så många objekt som
+möjligt för att få högre
+poäng
+
+
+
+
+Vissa saker kan aktivera
+kraftstigar.
+
+Dessa kraftstigar är
+nyckeln till höga poäng.
+
+
+Följ kraftstigen
+från början till slut.
+Om du misslyckas att följa en
+stig till slutet förlorar du din
+poängfördubblare.
+
+
+Gröna fält ger högre fart.
+Röda fält ger lägre fart.
+
+Farten kan också kontrolleras
+med öknings- och bromsknapparna.
+
+
+Undvik att vidröra
+väggarna.
+Solida väggar skadar ormen
+mycket mer än
+krossbara väggar.
+
+
+Luckor i golvet kan användas
+för att få tillgång till världens
+undersida.
+Vissa platser kan bara
+nås på det här sättet.
+
+
+De unika märkena på golvet
+hjälper dig att navigera.
+
+
+
+
+
+Se upp för Ormsökarna.
+
+Dessa fiender stjäl
+din orms energi.
+
+
+
+Samlarsökarna stjäl
+kraftobjekt och andra objekt.
+
+Ta kraftobjektet innan
+fienden gör det.
+
+
+Det är möjligt att flera
+kraftstigar visar sig
+när du samlar objekt.
+
+
+
+
+Fånga miniormar
+och få
+extraliv
+
+
+
+
+Samla 6 tecken som bildar
+ordet SNAKES och få tillgång
+till bonusnivån
+
+
+
+
+Stava ordet NOKIA genom att
+samla 5 tecken över
+flera nivåer och få
+en bonus
+
+
+
+Hexnivåer fungerar som
+vanliga nivåer.
+Men det kräver mer
+knapptryckningar för att vända
+ormen.
+
+
+Knappen för snäv sväng kan
+användas för att öka ormens
+vändförmåga
+
+
+
+
+Begynnelsen
+Första steget
+Trippelstig
+Grenar
+Parade
+Ringla
+Bonusnivå
+Upplockningsstig
+Raka linjer
+Hex-sväng
+Ramen
+Gemet
+Dubbeldiamant
+Kö
+Kammare
+Andra sidan
+Spår
+Dubbelkors
+Lufthål
+Förvriden
+Våg
+Vaxkaka
+Omlopp
+Gåtan
+Rummen
+Korsad
+Accelerator
+Dubbel
+Skelettet
+Tre vägar
+Färgkontroll
+Ormväg
+Skölden
+Rynkig
+Spiral
+Sicksack
+Absolut
+Slut
+SKÖLD
+LIVVAKT
+TUNNEL
+TELEPORT
+ENERGI
+MAX ENERGI
+ÖKNING
+MAX ÖKNING
+SLUT PÅ ENERGI
+SLUT PÅ TIDEN
+NÄSTA NIVÅ
+Copyright
+Nokia och Snakes är
+registrerade varukännetecken
+eller varukännetecken som
+tillhör Nokia Corporation.
+Copyright © 2006 Nokia.
+Med ensamrätt.
+Visa copyright
+Nokia är ett registrerat varu-
+kännetecken som tillhör
+Nokia Corporation.
+Utvecklad av IOMO Studio.
+© 2005 InfoSpace, Inc.
+Med ensamrätt.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

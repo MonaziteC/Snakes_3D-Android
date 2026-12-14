@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sec.
+Spel starten
+Nieuw spel starten
+Spel starten
+Opties
+Topscores
+Stoppen
+qtn_sn60_new_game
+qtn_sn60_game_title
+Gegevens beschadigd
+Doorgaan
+Spel beëindigen?
+Gegevens opslaan
+Opties
+Toetsen
+Geluid
+Taal
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Links:
+Rechts:
+Turbo:
+Activeren:
+Scherpe bocht:
+Langzaam:
+Links kijken:
+Rechts kijken:
+Camera:
+Standaard
+Gereed
+Taal
+qtn_sn60_select_lang
+Geluid
+qtn_sn60_sound_setup
+Geluiden
+Muziek
+Volume
+Gereed
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Wil je echt stoppen?
+qtn_sn60_title_score
+Topscores op nul
+Topscoretabellen op nul?
+qtn_sn60_hiscorereset_confirm
+Spelgegevens
+Gegevens wissen
+Alle spelgegevens wissen?
+Spelgegevens
+
+
+Gedeeld geheugen vol
+Wis gegevens en probeer opnieuw
+Onderbroken
+Doorgaan
+Opties
+Spel beëindigen
+Einde spel
+qtn_sn60_game_over
+qtn_sn60_score
+Hoofdmenu
+Instructies
+Instructies
+Stuur je slang door ieder
+niveau, verzamel energiebonussen,
+bonussen, en andere objecten
+terwijl je vijanden en
+gevaar vermijdt.
+
+Je kunt de slang stoppen
+of achteruit laten bewegen.
+
+Instructies
+Stuur je slang door deze linksaf
+en rechtsaf te laten slaan.
+
+Als je botst, neemt je energie af.
+Als je energie opraakt of je
+tegen je staart aan botst
+wordt je slang vernietigd.
+Je kunt energie aanvullen door
+groene energiepunten op te halen.
+Instructies
+Turbo wordt gebruikt om je slang
+sneller of langzamer te laten gaan.
+
+Je hebt een beperkt
+turbovermogen.
+
+Dit kan worden aangevuld door
+rode turbopunten te verzamelen.
+
+Instructies
+Verzamel de Schild-energiebonus
+om je slang te beschermen tegen
+botsingen met wanden en
+vijanden.
+
+Je slang wordt vernietigd
+als je met je eigen staart
+in botsing komt.
+
+Instructies
+Maak de blauwe Evolutie-balk leeg
+om het volgende niveau te openen.
+Volg de krachtpaden om
+maximale punten te verdienen.
+
+Maak de balk leeg
+voordat de tijd op is
+om een bonus te verdienen.
+
+Hoofdmenu
+Ongedef.
+Vuren
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Niveau selecteren
+Selecteer
+Topscores
+qtn_sn60_local_high_scores
+Ongeld. niveaugeg.
+Volgende
+Vorige
+Terug
+Ja
+Nee
+Level %U
+BONUS
+NIVEAU
+Lege balk
+om door te gaan
+seconden
+Niveau voltooid
+Bonus voltooid
+Tijdbonus
+Totaalscore
+qtn_sn60_score_multiplier
+Level
+Tijd
+Eindscore
+Credits
+Credits
+Geproduceerd door
+Ontwikkeld door
+Het Snakes-team
+Het Snakes-marketingteam:
+
+Testmanager
+Hoofdtester
+Testers
+Speciale dank aan:
+
+Je reis is voorlopig
+tot een einde gekomen
+Maar weinigen zijn eerder
+zo ver gekomen in de ruimte
+tussen alle materie
+Je hebt SNAKE
+bedwongen
+Vervolg je reis nu
+
+Uitgegeven door
+Ontwikkeld door
+Verzamel zo veel mogelijk punten
+om een hogere score
+te krijgen
+
+
+
+
+Met sommige objecten activeer je
+mogelijk krachtpaden.
+
+Deze krachtpaden heb je nodig
+om een topscore te behalen.
+
+
+Volg de krachtpaden van
+het ene uiteinde naar het andere.
+Als je er niet in slaagt een pad
+te voltooien, verlies je je score-
+vermenigvuldiging.
+
+
+Met groene gebieden ga je sneller.
+Met rode gebieden ga je trager.
+
+Je kunt de snelheid ook regelen
+met de turbo- en remtoetsen.
+
+
+Probeer contact met
+de muren te voorkomen.
+Massieve muren zorgen voor
+veel meer schade
+dan breekbare muren.
+
+
+Gaten in de vloer kunnen worden
+gebruikt om toegang te krijgen
+tot de onderzijde van de wereld.
+Bepaalde gebieden zijn
+alleen zo toegankelijk.
+
+
+Gebruik de unieke tekens op de
+vloer als hulp bij de navigatie.
+
+
+
+
+
+Pas op voor slangenzoekers.
+
+Deze vijanden stelen
+de energie van je slang.
+
+
+
+Puntenzoekers stelen
+punten en energiebonussen.
+
+Grijp die energiebonus voordat
+deze vijand het doet.
+
+
+Er kunnen meerdere
+krachtpaden verschijnen
+tijdens het verzamelen van punten
+
+
+
+
+Grijp alle minislangen die
+verschijnen en ontvang
+een extra leven
+
+
+
+
+Verzamel 6 letters om het woord
+'SNAKES' te vormen en toegang
+te krijgen tot het bonusniveau
+
+
+
+
+Spel het woord 'NOKIA' door
+5 letters op opeenvolgende
+niveaus te verzamelen om
+een bonus te ontvangen
+
+
+
+Zeshoekniveaus werken ongeveer
+hetzelfde als gewone niveaus.
+Je hebt echter meer toetsdrukken
+nodig om de slang
+te laten draaien.
+
+
+De scherpe-bochttoets kan
+worden gebruikt om de draaien
+van de slang scherper te maken
+
+
+
+
+Aanvang
+Eerste stappen
+Driedubbel pad
+Zijtakken
+Gekoppeld
+Slingeren
+Bonusniveau
+Verzamelpad
+Rechte lijnen
+Zeshoeken
+Kaders
+Paperclip
+Dubbele ruit
+Wachtrij
+Kamer
+Ommezijde
+Spoor
+Dubbel spel
+Openingen
+Gedraaid
+Golf
+Honingraat
+Circuit
+Raadselachtig
+Ruimten
+Kruisend
+Versnelling
+Dubbel
+Geraamte
+Drie wegen
+Kleurcontrast
+Slangenweg
+Afgeschild
+Inkrimping
+Spiraal
+Zigzag
+Absoluut
+Einde
+SCHILD
+HOMMEL
+TUNNEL
+HYPERSPACE
+ENERGIELIFT
+ENERGIEMAX
+TURBOLIFT
+TURBOMAX
+GEEN ENERGIE
+TIJD IS OP
+NIVEAU-EVOLUTIE
+Copyright
+Nokia en Snakes zijn
+handelsmerken of gedeponeerde
+handelsmerken van Nokia Corp.
+Copyright © 2006 Nokia.
+Alle rechten voorbehouden.
+
+Copyright tonen
+
+Nokia is een gedeponeerd
+handelsmerk van Nokia Corp.
+Ontwikkeld door IOMO Studio.
+© 2005 InfoSpace, Inc.
+Alle rechten voorbehouden.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

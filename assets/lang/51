@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sec.
+Lancer partie
+Com. nouv. partie
+Lancer la partie
+Options
+Meilleurs scores
+Quitter
+qtn_sn60_new_game
+qtn_sn60_game_title
+Données corrompues
+Continuer
+Terminer la partie?
+Enregistrement des données
+Options
+Touches
+Son
+Langue
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Gauche:
+Droite:
+Poussée:
+Activer:
+Virage serré:
+Ralentir:
+Regarder à gauche:
+Regarder à droite:
+Caméra:
+Par défaut
+Terminé
+Langue
+qtn_sn60_select_lang
+Son
+qtn_sn60_sound_setup
+Sons
+Musique
+Volume
+Terminé
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Quitter vraiment?
+qtn_sn60_title_score
+Effacer scores
+Eff. tableaux meill. scores?
+qtn_sn60_hiscorereset_confirm
+Données du jeu
+Suppr. ttes données
+Suppr. ttes données du jeu?
+Données du jeu
+
+
+Mémoire partagée saturée
+Suppr. des données et réessayez
+En pause
+Continuer
+Options
+Terminer partie
+Partie terminée
+qtn_sn60_game_over
+qtn_sn60_score
+Menu principal
+Instructions
+Instructions
+Dirigez votre serpent à travers
+chaque niveau, en accumulant des
+sources d'énergie et autres
+objets, tout en évitant les
+ennemis et les dangers.
+
+Vous ne pouvez arrêter le serpent
+ou le faire reculer.
+
+Instructions
+Dirigez votre serpent en le faisant
+tourner vers la gauche et vers la
+droite.
+Les collisions réduisent l'énergie.
+Si vous épuisez votre énergie ou
+entrez en collision avec votre
+queue, votre serpent sera détruit.
+Réactivez l'énergie en saisissant
+les cellules vertes d'énergie.
+Instructions
+La poussée peut être utilisée pour
+faire accélérer ou ralentir votre
+serpent.
+Vous avez des possibilités
+de poussée limitées.
+
+Elles peuvent être rechargées en
+saisissant les cellules rouges de
+poussée.
+Instructions
+Ramassez le Bouclier pour
+protéger votre serpent des
+collisions et contre les
+ennemis.
+
+Votre serpent sera tout de même
+détruit si vous entrez en collision
+avec votre propre queue.
+
+Instructions
+Videz la barre de progression
+bleue pour avancer au niveau
+suivant.
+Suivez les pistes de puissance
+pour obtenir le maximum de points.
+Videz la barre
+avant que le temps ne s'écoule
+pour recevoir une prime.
+
+Menu principal
+Non défini
+Feu
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Choisir un niveau
+Sélectionner
+Meilleurs scores
+qtn_sn60_local_high_scores
+Donn. niv. non val.
+Suivant
+Préc.
+Retour
+Oui
+Non
+Niveau %U
+PRIME
+NIVEAU
+Videz la barre
+pour avancer
+secondes
+Niveau terminé
+Prime terminée
+Temps en prime
+Score total
+qtn_sn60_score_multiplier
+Niveau
+Temps
+Score final
+Générique
+Générique
+Produit par
+Développé par
+L'équipe Snakes
+L'équipe marketing Snakes:
+
+Gestionnaire de test
+Chef de test
+Essayeurs
+Un gros merci à:
+
+Votre voyage est terminé
+pour l'instant
+Bien peu se sont rendus aussi
+loin dans l'espace qui
+segmente la matière
+Vous avez maîtrisé
+SNAKES
+Maintenant, poursuivez votre
+route
+Publié par
+Développé par
+Accumulez autant d'objets
+que possible pour atteindre
+un score plus élevé
+
+
+
+
+Certains objets peuvent activer
+des pistes de puissance.
+
+Ces pistes de puissance sont
+la clé d'un score élevé.
+
+
+Suivez les pistes de puissance
+d'un bout à l'autre.
+Si vous négligez de terminer
+une piste, vous perdrez votre
+multiplicateur de score.
+
+
+Les zones vertes vous donneront
+de la vitesse. Les zones rouges
+vous ralentiront.
+Vous pouvez aussi contrôler la
+vitesse avec les touches
+de poussée et de freinage.
+
+Essayez d'éviter tout contact
+avec les murs.
+Les murs massifs blessent
+beaucoup plus gravement le
+serpent que les murs
+destructibles.
+
+Les trous dans le plancher
+permettent d'atteindre la
+dimension inférieure du monde.
+Certaines zone ne sont accessibles
+que de cette façon.
+
+
+Utilisez les marqueurs uniques
+sur le plancher pour guider
+votre navigation.
+
+
+
+
+Méfiez-vous des chercheurs
+de serpents.
+Ces ennemis voleront l'énergie
+de votre serpent.
+
+
+
+Les chercheurs d'objets volent
+les objets recueillis et les sources
+d'énergie.
+Sautez sur cette cellule d'énergie
+avant que l'ennemi ne le fasse.
+
+
+Il est possible que plusieurs
+pistes de puissance apparaissent
+pendant que vous ramassez des
+objets
+
+
+
+Attrapez un des mini-serpents
+qui apparaissent et recevez
+une vie en prime
+
+
+
+
+Réunissez les 6 lettres qui
+forment le mot 'SNAKES' et accédez
+au niveau en prime
+
+
+
+
+Formez le mot 'NOKIA' en réunissant
+les 5 lettres lors de niveaux
+consécutifs pour recevoir une
+prime
+
+
+
+Les niveaux hexagonaux
+fonctionnent à peu près de la
+même manière que les niveaux
+réguliers. Toutefois, plus de
+touches sont nécessaires pour
+diriger le serpent.
+
+Vous pouvez utiliser la touche
+'virage serré' pour accentuer
+les virages du serpent
+
+
+
+
+Initial
+Premiers pas
+Triple piste
+Embranchements
+Jumelé
+Lacets
+Niveau en prime
+Piste aux objets
+Lignes droites
+Course hexagonale
+Encadré
+Trombone
+Double losange
+File d'attente
+Chambre
+À l'envers
+Sentier
+Double croix
+Conduits
+Tordu
+Vague
+Nid d'abeilles
+Circuit
+Passoire
+Pièces
+Croisé
+Accélérateur
+Double
+Squelettique
+Trois routes
+Couleurs
+Route du serpent
+Blindé
+Moiré
+Spirale
+Zigzag
+Absolu
+Fin
+BOUCLIER
+DRONE
+TUNNEL
+HYPERESPACE
+SAUT D'ÉNERGIE
+ÉNERGIE MAX
+POUSSÉE
+POUSSÉE MAX
+ZÉRO ÉNERGIE
+TEMPS ÉCOULÉ
+NOUVEAU NIVEAU
+Copyright
+Nokia et Snakes sont des
+marques de commerce ou des
+marques déposées de
+Nokia Corporation.
+Copyright © 2006 Nokia.
+Tous droits réservés.
+Voir le copyright
+
+Nokia est une marque
+déposée de Nokia Corporation.
+Développé par IOMO Studio.
+© 2005 InfoSpace, Inc.
+Tous droits réservés.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

@@ -1,0 +1,1 @@
+ARM LUT loop: 65,536 inputs, 131,072 entries; all match. 24 callsite opcodes checked; 512 matrix compositions match ARM kernel 6e2fc (8192 elements).

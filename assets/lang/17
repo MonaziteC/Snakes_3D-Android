@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U mp
+Játék indítása
+Új játék
+Játék indítása
+Opciók
+Rekordok
+Kilép
+qtn_sn60_new_game
+qtn_sn60_game_title
+Hibás adatok
+Folytatás
+Befejezi a játékot?
+Adatok mentése
+Opciók
+Gombok
+Hang
+Nyelv
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Bal:
+Jobb:
+Gyorsítás:
+Aktiválás:
+Éles kanyar:
+Lassítás:
+Jobbra néz:
+Balra néz:
+Kamera:
+Alapértelmezett
+Kész
+Nyelv
+qtn_sn60_select_lang
+Hang
+qtn_sn60_sound_setup
+Hangok
+Zene
+Hangerő
+Kész
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Valóban kilép?
+qtn_sn60_title_score
+Rekordok nullázása
+Rekordok nullázása?
+qtn_sn60_hiscorereset_confirm
+Játék adatai
+Összes adat törlése
+Törli az összes játékadatot?
+Játék adatai
+
+
+A megosztott mem. megtelt
+Töröljön adatokat és próbálja újra
+Szünet
+Folytatás
+Opciók
+Játék vége
+Vége a játéknak
+qtn_sn60_game_over
+qtn_sn60_score
+Főmenü
+Útmutató
+Útmutató
+Vezesd végig a kígyót az összes
+szinten, gyűjts erősítőket,
+jutalompontokat és egyéb
+csomagokat; közben kerüld el az
+ellenségeket és a veszélyeket.
+
+A kígyó nem tud megállni és
+nem mehet hátrafelé.
+
+Útmutató
+A kígyót jobbra vagy balra
+mozgatva lehet irányítani.
+
+Az ütközéssel csökken az energiád.
+A kígyó megsemmisül, ha
+elfogy az energiája vagy
+a farkába ütközik.
+Energiafeltöltéshez gyűjts
+zöld energiacsomagokat.
+Útmutató
+A Gyorsítás a kígyó gyorsítására
+vagy lassítására használható.
+
+Csak korlátozott gyorsítási
+lehetőséged van.
+
+A feltöltéshez piros gyorsító-
+csomagokat kell gyűjtened.
+
+Útmutató
+Szerezd meg a Pajzsot,
+hogy megvédd a kígyót
+a falak hatásától és az
+ellenségtől.
+
+A kígyó megsemmisül,
+ha a saját farkába
+ütközik.
+
+Útmutató
+A következő szint eléréséhez
+csökkentsd le a kék sávot.
+A maximális pontszám eléréséhez
+kövesd az erőútvonalakat.
+
+Jutalompont eléréséhez
+fogyaszd el teljesen a sávot,
+mielőtt letelik az idő.
+
+Főmenü
+Nincs
+Vezérlő
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Szint választása
+Kiválasztás
+Rekordok
+qtn_sn60_local_high_scores
+Érvényt. szintadat
+Követk.
+Előző
+Vissza
+Igen
+Nem
+%U. szint
+JUTALOM
+SZINT
+A következő szintet a sáv
+eltüntetésével érheti el
+másodperc
+Szint befejezve
+Jutalom teljesítve
+Időjutalom
+Eredmény
+qtn_sn60_score_multiplier
+Szint
+Idő
+Végső eredmény
+Stáblista
+Stáblista
+Készítette:
+Fejlesztő:
+A Snakes csapata
+A Snakes marketingcsapata:
+
+Tesztelési manager:
+Tesztelési vezető:
+Tesztelők:
+Külön köszönet:
+
+Utazásod ezzel
+véget ért
+Eddig csak kevesen jutottak
+el a veszélyek során ilyen
+messzire az űrbe
+Ezzel a SNAKES
+mestere lettél!
+Most folytasd tovább
+
+Kiadó:
+Fejlesztő:
+Magasabb pontszám eléréséhez
+gyűjtsd össze a lehető
+legtöbb csomagot
+
+
+
+
+Egyes csomagokkal aktívvá
+tehetsz erőútvonalakat.
+
+Ezeken az erőútvonalakon
+sok pontot szerezhetsz.
+
+
+Kövesd végig az erőútvonalakat
+egyik végüktől a másikig.
+Ha nem sikerül végigmenned egy
+útvonalon, elveszíted a pontszám-
+többszörözési lehetőségedet.
+
+
+A Zöld területek felgyorsítanak.
+A Piros területek lelassítanak.
+
+A sebesség a gyorsító és a
+fékező gombokkal is szabályozható.
+
+
+Vigyázz, hogy ne érj a
+falakhoz.
+A szilárd falak ártalmasabbak a
+kígyó számára, mint
+a törékeny falak.
+
+
+A földön levő nyílásokon
+keresztül átléphetsz az alsó
+világba.
+Egyes területek csak
+így érhetők el.
+
+
+Használj egyedi jelölőket a földön,
+hogy segítsék a tájékozódást.
+
+
+
+
+
+Óvakodj a Kígyóvadászoktól.
+
+Az ellenség el fogja lopni
+a kígyó energiáját.
+
+
+
+A Csomagvadászok ellopják a
+csomagokat és az erősítőket.
+
+Csapj le arra az erősítőre,
+mielőtt ellenséged elragadja azt.
+
+
+A csomagok begyűjtése
+közben több erőútvonal
+is megjelenhet
+
+
+
+
+Újabb életeket nyerhetsz
+a felbukkanó mini-kígyók
+elfogásával
+
+
+
+
+A jutalomszint eléréséhez
+gyűjts össze 6 betűt, amelyből
+kirakható a „SNAKES” szó
+
+
+
+
+Jutalompontot kapsz, ha a
+következő 5 szinten összegyűjtött
+betűkből sikerül kiraknod a
+„NOKIA” szót
+
+
+
+A kiemelt hatszögek majdnem
+úgy működnek, mint a normál
+pontok, de a kígyó
+elforgatásához több
+gombnyomás szükséges.
+
+
+Az „éles kanyar” a
+kígyó sebességének
+növelésére használható
+
+
+
+
+Kezdő
+Első lépések
+Hármas út
+Elágazások
+Páros
+Kígyózás
+Jutalomszint
+Csomaggyűjtő
+Egyenes vonalak
+Hatszögletű
+Keretes
+Csigavonal
+Dupla rombusz
+Sorban
+Terem
+Másik oldal
+Nyomvonal
+Kettős kereszt
+Rések
+Csavart
+Hullám
+Kaptár
+Körút
+Rejtekút
+Szobák
+Kereszt
+Gyorsító
+Kettős
+Váz
+Hármas út
+Színellenőrzés
+Kigyóvonal
+Pajzsos
+Ráncos
+Spirál
+Cikcakk
+Abszolút
+Vége
+PAJZS
+MÉH
+ALAGÚT
+HIPERTÉR
+ENERGIATÖLTÉS
+MAX ENERGIA
+GYORSÍTÁS
+MAX GYORSÍTÁS
+NULLA ENERGIA
+LETELT AZ IDŐ
+SZINT KIALAKÍTÁSA
+Copyright
+A Nokia és a Snakes a
+Nokia Corporation védjegyei
+vagy bejegyzett védjegyei.
+Copyright © 2006 Nokia.
+Minden jog fenntartva.
+
+Copyright megtek.
+
+A Nokia a Nokia Corporation
+bejegyzett védjegye.
+Fejlesztő: IOMO Studio.
+© 2005 InfoSpace, Inc.
+Minden jog fenntartva.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

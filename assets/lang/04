@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U segundos
+Iniciar partida
+Iniciar partida nueva
+Iniciar partida
+Opciones
+Mejores puntuaciones
+Salir
+qtn_sn60_new_game
+qtn_sn60_game_title
+Datos corruptos
+Continuar
+¿Terminar partida?
+Guardando progreso...
+Opciones
+Teclas
+Sonido
+Idioma
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Izquierda:
+Derecha:
+Impulso:
+Activar:
+Giro brusco:
+Despacio:
+Mirar a la izquierda:
+Mirar a la derecha:
+Cámara:
+Predeterminada
+Hecho
+Idioma
+qtn_sn60_select_lang
+Sonido
+qtn_sn60_sound_setup
+Sonidos
+Música
+Volumen
+Hecho
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+¿Salir?
+qtn_sn60_title_score
+Reiniciar mejores puntuaciones
+¿Reiniciar puntuaciones?
+qtn_sn60_hiscorereset_confirm
+Datos de la partida
+Eliminar todos los datos
+¿Borrar los datos del juego?
+Datos de partida
+
+
+Memoria compartida llena
+Borra algunos datos y reinténtalo
+Pausa
+Continuar
+Opciones
+Finalizar partida
+Fin de partida
+qtn_sn60_game_over
+qtn_sn60_score
+Menú principal
+Instrucciones
+Instrucciones
+Dirige tu serpiente por cada
+nivel, recogiendo potenciadores,
+bonificaciones y otros extras,
+evitando a la vez a enemigos
+y peligros. 
+ 
+No puedes parar la serpiente,
+ni moverla hacia atrás.
+ 
+Instrucciones
+Dirige a tu serpiente haciendo
+que gire a la izqda. y derecha.
+ 
+Los choques quitan energía.
+Si te quedas sin energía o
+chocas con tu cola, tu
+serpiente se destruirá.
+Recupera energía recogiendo
+extras de energía verdes.
+Instrucciones
+El impulso sirve para acelerar
+o retardar a tu serpiente.
+ 
+Tienes capacidad de impulso
+limitada.
+ 
+Puede reponerse recogiendo
+extras de impulso rojos.
+ 
+Instrucciones
+Recoja el potenciador Escudo
+para proteger a la serpiente de
+choques con paredes y
+enemigos.
+ 
+La serpiente también
+se destruirá si choca con
+la propia cola.
+ 
+Instrucciones
+Vacía la barra de 
+desarrollador azul
+para pasar al siguiente nivel.
+Sigue las rutas de energía
+para ganar máximo de puntos.
+ 
+Vacía la barra antes
+de que acabe el tiempo para
+recoger una bonificación.
+Menú principal
+Sin definir
+Disparo
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Selecionar nivel
+Seleccionar
+Mejores puntuaciones
+qtn_sn60_local_high_scores
+Datos de nivel con error
+Siguiente
+Anterior
+Atrás
+Sí
+No
+Nivel %U
+BONIFICACIÓN
+NIVEL
+Vacía la barra de evolución
+para avanzar al siguiente nivel
+segundos
+Nivel completado
+Bonificación completada
+Bonificación por tiempo
+Puntuación total
+qtn_sn60_score_multiplier
+Nivel
+Tiempo
+Puntuación final
+Créditos
+Créditos
+Producido por
+Desarrollado por
+El equipo Snakes
+El equipo de marketing
+de Snakes:
+Director de pruebas
+Jefe de pruebas
+Equipo de pruebas
+Agradecimientos a:
+
+El viaje ha
+terminado.
+Pocos han llegado tan
+lejos por el espacio
+a través de la materia.
+Has dominado
+SNAKES.
+Sigue tu camino.
+ 
+Publicado por
+Desarrollado por
+Recoge tantos extras como
+sea posible para obtener una
+mayor puntuación.
+ 
+ 
+ 
+ 
+Algunos objetos pueden activar
+rutas de energía.
+Estas rutas de energía
+proporcionan una mayor
+puntuación.
+ 
+ 
+Sigue las rutas de energía
+de principio a fin.
+Si no logras terminarlas
+perderás tu
+multiplicador
+de puntos.
+ 
+Correrás más rápido en las 
+áreas verdes. Correrás menos
+en las áreas rojas. 
+También puedes controlar la 
+velocidad usando las teclas de 
+velocidad y de freno.
+ 
+No choques contra
+los muros.
+Los muros sólidos te dañarán
+mucho más que
+los muros que se destruyen.
+ 
+ 
+Puedes usar los agujeros del
+suelo para acceder a la parte
+inferior este mundo.
+Algunas áreas son sólo
+accesibles de este modo.
+ 
+ 
+Utiliza cualquiera de los 
+marcadores sobre el suelo como 
+ayuda en la orientación.
+ 
+ 
+ 
+ 
+Cuídate de los buscadores
+de serpientes.
+Estos enemigos disminuirán
+la energía de tu serpiente
+ 
+ 
+ 
+Los buscadores de extras roban
+extras y potenciadores
+ 
+Hazte de esos potenciadores
+antes de que lo haga tu
+enemigo.
+ 
+Es posible que surjan
+múltiples rutas de energía
+mientras recoges extras.
+ 
+ 
+ 
+ 
+Recoge las miniserpientes
+que aparezcan, para recibir 
+una vida extra.
+ 
+ 
+ 
+ 
+Recoge seis letras para 
+formar la palabra 'SNAKES'
+y acceder al nivel de 
+bonificación. 
+ 
+ 
+ 
+Forma la palabra 'NOKIA'
+recogiendo 5 letras en niveles
+consecutivos para recibir una
+bonificación.
+ 
+ 
+ 
+Los niveles hexagonales
+funcionan casi como los
+normales. Sólo hay que pulsar
+más veces para que gire 
+completamente la serpiente.
+ 
+ 
+La tecla de 'giro brusco'
+puede usarse para aumentar
+el giro de la serpiente.
+ 
+ 
+ 
+ 
+Inicial
+Primeros pasos
+Triple ruta
+Ramas
+Emparejados
+Serpenteando
+Nivel de bonificación
+Ruta de extras
+Líneas rectas
+Carrera hexagonal
+Enmarcado
+Clip
+Doble diamante
+Fila
+Cámara
+La otra cara
+Rastro
+Doble cruz
+Respiradero
+Retorcido
+Ola
+Panal
+Circuito
+Acribillado
+Habitaciones
+Cruzado
+Acelerador
+Dual
+Huesos
+Tres caminos
+Prueba de color
+Carretera de serpientes
+Con escudo
+Secarse
+Espiral
+Zig-zag
+Absoluto
+Extremo
+ESCUDO
+DROIDE
+TÚNEL
+HIPERESPACIO
+MÁS ENERGÍA
+ENERGÍA MÁX.
+MÁS IMPULSO
+IMPULSO MÁX.
+ENERGÍA CERO
+TIEMPO
+NIVEL COMPLETADO
+Copyright
+Nokia y Snakes son
+marcas comerciales o
+registradas de 
+Nokia Corporation.
+Copyright © 2006 Nokia.
+Reservados todos los derechos.
+Ver copyright
+
+Nokia es una marca registrada
+de Nokia Corporation.
+Desarrollado por IOMO Studio.
+© 2005 InfoSpace, Inc.
+Todos los derechos reservados.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

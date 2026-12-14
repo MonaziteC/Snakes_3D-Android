@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U segs.
+Iniciar jogo
+Iniciar novo jogo
+Iniciar jogo
+Opções
+Recordes
+Encerrar
+qtn_sn60_new_game
+qtn_sn60_game_title
+Dados corrompidos
+Continuar
+Terminar jogo?
+Salvando dados
+Opções
+Teclas
+Som
+Idioma
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Esquerda:
+Direita:
+Impulso:
+Ativar:
+Curva fechada:
+Lenta:
+Visão esquerda:
+Visão direita:
+Câmera:
+Padrão
+Concluído
+Idioma
+qtn_sn60_select_lang
+Som
+qtn_sn60_sound_setup
+Sons
+Música
+Volume
+Concluído
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Encerrar?
+qtn_sn60_title_score
+Redefinir recordes
+Redefinir tabelas recordes?
+qtn_sn60_hiscorereset_confirm
+Dados do jogo
+Rem. todos os dados
+Excluir todos os dados jogo?
+Dados do jogo
+
+
+Memória compartilhada cheia
+Exclua dados e tente novamente
+Em pausa
+Continuar
+Opções
+Terminar jogo
+Fim de jogo
+qtn_sn60_game_over
+qtn_sn60_score
+Menu principal
+Instruções
+Instruções
+Direcione a cobra em cada nível,
+recolhendo bônus de energia
+e outros itens, enquanto
+desvia de inimigos e dos
+perigos.
+
+Não é possível parar a cobra,
+ou movê-la para trás.
+
+Instruções
+Direcione a cobra fazendo com que
+ela gire para a esquerda
+e para a direita.
+As colisões reduzem sua energia.
+Se a energia acabar ou se
+você bater a cauda,
+sua cobra será destruída.
+Recolha os bônus de energia
+verdes para aumentar sua vida.
+Instruções
+O impulso pode ser usado para
+acelerar ou reduzir a velocidade
+da cobra.
+Você tem uma capacidade
+de impulso limitada.
+
+Ele pode ser reabastecido se você
+pegar os impulsos vermelhos.
+
+Instruções
+Recolha os bônus de escudo para
+proteger sua cobra de colisões
+nas paredes e de inimigos.
+
+
+Sua cobra ainda pode ser
+destruída se você colidir com
+a própria cauda.
+
+Instruções
+Limpe a barra de evolução para
+passar para o próximo nível.
+Siga as trilhas de energia
+para ganhar o máximo de pontos.
+
+Esvazie a barra antes
+que o tempo se esgote
+para ganhar um bônus.
+
+Menu principal
+Indefinido
+Disparar
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Selecionar nível
+Selecionar
+Recordes
+qtn_sn60_local_high_scores
+Dados nível inválid.
+Avançar
+Anterior
+Voltar
+Sim
+Não
+Nível %U
+BÔNUS
+NÍVEL
+Limpe a barra
+para mudar nível
+segundos
+Nível concluído
+Bônus concluído
+Bônus de tempo
+Pontuação total
+qtn_sn60_score_multiplier
+Nível
+Tempo
+Pontuação final
+Créditos
+Créditos
+Produzido pela
+Desenvolvido pela
+Equipe Snakes
+Equipe de marketing de
+Snakes:
+Gerente de testes
+Supervisor de testes
+Profissionais de testes
+Agradecimentos:
+
+Sua jornada terminou
+por enquanto
+Poucos já chegaram
+tão longe no espaço
+
+Você dominou
+SNAKES
+Nova jornada em
+
+Publicado pela
+Desenvolvido pela
+Recolha o máximo de bônus que
+conseguir para obter
+uma pontuação alta
+
+
+
+
+Alguns bônus podem ativar
+trilhas de energia.
+
+Essas trilhas de energia são
+o segredo para obter
+alta pontuação.
+
+Siga as trilhas de energia
+de uma ponta à outra.
+Caso não consiga concluir
+uma trilha, perderá o multiplicador
+de pontos.
+
+
+As áreas verdes aceleram
+a velocidade. As áreas vermelhas
+reduzem a velocidade.
+A velocidade também pode ser
+controlada usando as teclas
+de impulso e freio.
+
+Tente evitar tocar as paredes.
+
+As paredes fixas prejudicam
+a cobra muito mais que
+as paredes quebráveis.
+
+
+As fendas no chão podem
+ser usadas para acessar
+o subterrâneo do mundo.
+Algumas áreas só podem ser
+acessadas dessa forma.
+
+
+Use marcadores exclusivos no chão
+para ajudar a navegar no jogo.
+
+
+
+
+
+Cuidado com os caçadores
+de cobras.
+Esses inimigos irão roubar
+a energia da sua cobra.
+
+
+
+Os caçadores de bônus irão roubar
+seus bônus e energias.
+
+Pegue os bônus antes que
+eles peguem.
+
+
+É possível que muitas trilhas
+de energia apareçam
+quando pegar os bônus
+
+
+
+
+Pegue todas as mini-cobras que
+conseguir e ganhe uma vida
+extra
+
+
+
+
+Pegue as 6 letras para formar
+a palavra "SNAKES" e acessar
+o nível de bônus
+
+
+
+
+Escreva a palavra "NOKIA"
+pegando as 5 letras nos níveis
+consecutivos para receber
+um bônus
+
+
+
+Os níveis poligonais funcionam
+da mesma forma que os níveis
+regulares. No entanto, é preciso
+pressionar as teclas mais vezes
+para girar a cobra no circuito.
+
+
+A tecla de "curva fechada" pode
+ser usada para aumentar
+a curva da cobra
+
+
+
+
+Inicial
+Primeiros passos
+Trilha tripla
+Ramificações
+Em par
+Serpenteando
+Nível de bônus
+Trilha de bônus
+Linhas retas
+Área poligonal
+Quadros
+Clipe de papel
+Diamante duplo
+Fila
+Câmara
+Dupla face
+Trilha
+Cruz dupla
+Ventosas
+Trançado
+Onda
+Favo de mel
+Circuito
+Pontuado
+Salas
+Cruzado
+Acelerador
+Duplo
+Esqueleto
+Três caminhos
+Cores
+Caminho de cobra
+Protegido
+Murchado
+Espiral
+Zig-zag
+Absoluto
+Encerrar
+ESCUDO
+MORTAL
+TÚNEL
+HIPERESPAÇO
+MAIS ENERGIA
+MÁX. DE ENERGIA
+MAIS IMPULSO
+MÁX. DE IMPULSO
+ENERGIA ZERO
+TEMPO ESGOTADO
+PRÓXIMO NÍVEL
+Copyright
+Nokia e Snakes são
+marcas comerciais ou registradas
+da Nokia Corporation.
+Copyright © 2006 Nokia.
+Todos os direitos reservados.
+
+Ver copyright
+
+Nokia é uma marca comercial
+registrada da Nokia Corporation.
+Desenvolvido pela IOMO Studio.
+© 2005 InfoSpace, Inc.
+Todos os direitos reservados.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None

@@ -1,0 +1,511 @@
+
+
+
+
+
+
+
+
+
+DUMP
+
+
+
+
+J. Dan Scott
+IOMO
+Nick Slaven
+Steve Longhurst
+Andy Carvell
+Nik Bowen
+Cameron Kerr
+Ben Schroder
+Paul Zimmer
+Chris Lipscombe
+Glenn Broadway
+Niall Fraser
+Dave Gumble
+Jussi Solja
+Wini Wong
+Todd Wilson
+Paul Breland
+Brodie Buchanan
+Irene Chan
+Julien Escueta
+Trevor Record
+Giulia Mauro
+Luz Maria Pineda
+Ingrid Schafmeister
+Dr. Jonathan Sharp
+Chris Orton
+Andersen Kang
+Chris Love
+Anuj Desai
+Jason Au
+Jarmo Kuikka
+Michael Folgmann
+Van Ly
+Amonn Phillip
+Andy Rothfusz
+Arto Joensuu
+Barry Simpson
+Richard Lloyd
+1
+2
+3
+4
+5
+Snakes
+%U sekuntia
+Aloita peli
+Aloita uusi peli
+Aloita peli
+Valinnat
+Huipputulokset
+Lopeta
+qtn_sn60_new_game
+qtn_sn60_game_title
+Tiedot vioittuneet
+Jatka
+Lopetatko pelin?
+Tallennetaan tietoja
+Valinnat
+Näppäimet
+Ääni
+Kieli
+qtn_sn60_key_setup
+qtn_sn60_title_key_setup
+Vasen:
+Oikea:
+Kiihdytys:
+Ota käyttöön:
+Jyrkkä käännös:
+Hidas:
+Katse vasemmalle:
+Katse oikealle:
+Kamera:
+Oletus
+Valmis
+Kieli
+qtn_sn60_select_lang
+Ääni
+qtn_sn60_sound_setup
+Äänet
+Musiikki
+Voimakk.
+Valmis
+qtn_sn60_sounds_title
+qtn_sn60_quit_game
+Haluatko varmasti lopettaa?
+qtn_sn60_title_score
+Nollaa huipputul.
+Nollataanko huipputulokset?
+qtn_sn60_hiscorereset_confirm
+Pelin tiedot
+Poista kaikki tiedot
+Poistet. kaikki pelin tiedot?
+Pelin tiedot
+
+
+Jaettu muisti täynnä
+Poista tietoja ja yritä uudelleen
+Tauko
+Jatka
+Valinnat
+Lopeta peli
+Peli loppui
+qtn_sn60_game_over
+qtn_sn60_score
+Päävalikko
+Ohjeet
+Ohjeet
+Ohjaa käärme kunkin tason
+läpi ja kerää energiapaketteja,
+bonuksia ja muita paketteja,
+mutta vältä vihollisia ja
+vaaroja.
+
+Käärmettä ei voi pysäyttää, eikä
+se voi kulkea taaksepäin.
+
+Ohjeet
+Voit kääntää käärmettä
+oikealle ja vasemmalle.
+
+Törmäykset kuluttavat energiaa.
+Jos energia loppuu tai käärme
+törmää omaan häntäänsä,
+käärme tuhoutuu.
+Saat lisää energiaa keräämällä
+vihreitä energiapaketteja.
+Ohjeet
+Kiihdytysnäppäimellä voit
+hidastaa tai nopeuttaa käärmettä.
+
+Kiihdytysteho on
+rajallinen.
+
+Saat lisää kiihdytystehoa
+keräämällä punaisia
+kiihdytyspaketteja.
+Ohjeet
+Keräämällä kilpipaketteja
+voit suojata käärmettä
+sen törmätessä seiniin ja
+vihollisiin.
+
+Käärme kuitenkin tuhoutuu,
+jos se törmää omaan
+häntäänsä.
+
+Ohjeet
+Tyhjennä sininen edistymispalkki,
+jotta pääset seuraavalle tasolle.
+Seuraamalla tehopolkuja
+voit kerätä maksimipisteet.
+
+Saat bonuksen, jos
+tyhjennät palkin, ennen
+kuin aika loppuu.
+
+Päävalikko
+Ei määr.
+Laukaisu
+0
+1
+2
+3
+4
+5
+6
+7
+8
+9
+*
+#
+qtn_sn60_scoreBase
+qtn_sn60_scoreFinal
+qtn_sn60_retry
+qtn_sn60_label_viewpoint
+qtn_sn60_label_timelimit
+qtn_sn60_label_numrounds
+qtn_sn60_label_numplayers
+qtn_sn60_label_gametype
+qtn_sn60_txt_help_error
+
+Valitse taso
+Valitse
+Huipputulokset
+qtn_sn60_local_high_scores
+Virheell. tasotiedot
+Seuraava
+Edellinen
+Takaisin
+Kyllä
+Ei
+Taso %U
+BONUS
+TASO
+Tyhjennä palkki, jotta
+pääset seuraavalle tasolle
+sekuntia
+Taso suoritettu
+Bonustaso suoritettu
+Aikabonus
+Yhteispisteet
+qtn_sn60_score_multiplier
+Taso
+Aika
+Loppupisteet
+Tekijäluettelo
+Tekijäluettelo
+Tuottaja
+Tekijä
+Snakes-ryhmä
+Snakes-markkinointiryhmä:
+
+Testauspäällikkö
+Testausvastaava
+Testaajat
+Erityiset kiitokset seuraaville:
+
+Matkasi on nyt
+päättynyt
+Vain harvat ovat päässeet
+näin pitkälle kaiken aineellisen
+väliseen tilaan
+Olet suorittanut loppuun
+SNAKES-pelin
+Voit nyt jatkaa eteenpäin
+
+Julkaisija
+Tekijä
+Mitä enemmän paketteja
+keräät, sitä enemmän saat
+pisteitä
+
+
+
+
+Jotkin paketit voivat aktivoida
+tehopolkuja.
+
+Tehopolkujen avulla voit saada
+paljon pisteitä.
+
+
+Seuraa tehopolkuja
+päästä päähän.
+Jos et onnistu pääsemään
+polun päähän asti, menetät
+pistekertoimen.
+
+
+Vihreät alueet lisäävät ja punaiset
+alueet hidastavat nopeuttasi.
+
+Voit hallita nopeutta
+kiihdytys- ja jarrunäppäimillä.
+
+
+Yritä välttää osumasta
+seiniin.
+Kiinteät seinät vahingoittavat
+käärmettä paljon enemmän
+kuin särkyvät seinät.
+
+
+Lattiassa olevien reikien kautta
+on mahdollista mennä
+maailman alapuolelle.
+Joillekin alueille on mahdollista
+mennä vain tällä tavalla.
+
+
+Käytä lattian merkkejä
+suunnistusapuna.
+
+
+
+
+
+Varo käärmeenetsijöitä.
+
+Nämä viholliset varastavat
+käärmeen energian.
+
+
+
+Pakettivarkaat varastavat
+energiapaketteja ja muita
+paketteja.
+Sieppaa energiapaketti, ennen
+kuin vihollinen ottaa sen.
+
+
+On mahdollista, että useita
+tehopolkuja tulee näkyviin,
+kun keräät paketteja
+
+
+
+
+Sieppaamalla esille tulevia
+pieniä käärmeitä pidennät
+elämääsi
+
+
+
+
+Keräämällä sanan SNAKES
+6 kirjainta pääset
+bonustasolle
+
+
+
+
+Kun kirjoitat sanan NOKIA
+keräämällä 5 kirjainta
+peräkkäisiltä tasoilta,
+saat bonuksen
+
+
+
+Kuusikulmiotasot toimivat samalla
+tavalla kuin normaalit tasot.
+Käärmeen kääntäminen vaatii
+kuitenkin useampia
+näppäinpainalluksia.
+
+
+Jyrkkä käännös -näppäin
+suurentaa käärmeen
+kääntymiskulmaa
+
+
+
+
+Aloitustaso
+Ensi askeleet
+Kolmoispolku
+Haarat
+Parit
+Luikerrus
+Bonustaso
+Poimintapolku
+Suorat viivat
+Heksa-ajo
+Kehystetty
+Paperiliitin
+Kaksoisvinoneliö
+Jono
+Kammio
+Puolten vaihto
+Reitti
+Kaksoisristi
+Aukot
+Kippura
+Aalto
+Hunajakenno
+Ympyrä
+Arvoitus
+Huoneet
+Ristikkäinen
+Kaasupoljin
+Kaksinkertainen
+Luuranko
+Kolme tietä
+Värin tarkistus
+Käärmetie
+Panssaroitu
+Kutistaja
+Spiraali
+Siksakki
+Absoluuttinen
+Loppu
+KILPI
+ROOTTORI
+TUNNELI
+HYPERAVARUUS
+ENERGIALISÄ
+TÄYSI ENERGIA
+KIIHDYTYSLISÄ
+MAKSIMIKIIHDYTYS
+ENERGIA LOPPUI
+AIKA LOPPUI
+TASO SUORITETTU
+Tekijänoikeudet
+Nokia ja Snakes ovat
+Nokia Oyj:n rekisteröityjä
+tavaramerkkejä.
+Copyright © 2006 Nokia.
+Kaikki oikeudet pidätetään.
+
+Tekijänoikeustiedot
+
+Nokia on Nokia Oyj:n
+rekisteröity tavaramerkki.
+Tekijä IOMO Studio
+© 2005 InfoSpace, Inc.
+Kaikki oikeudet pidätetään.
+Test
+English
+Français
+Deutsch
+Español
+Italiano
+Svenska
+Dansk
+Norsk
+Suomi
+American English
+Swiss French
+Swiss German
+Português
+Türkçe
+Íslenska
+Русский
+Magyar
+Nederlands
+Vlaams
+Australian
+Belgian French
+Austrian
+NewZealand
+International French
+Čeština
+Slovenčina
+Polski
+Slovenščina
+繁體中文 (台灣)
+繁體中文 (香港)
+简体中文
+日本語
+ไทย
+Afrikaans
+Shqip
+Amharic
+العربية
+Հայերէն
+Tagalog
+Belarussian
+বাংলা
+Български
+Burmese
+Català
+Hrvatski
+Canadian English
+International English
+SouthAfrican English
+Eesti
+فارسی
+Français canadien
+Gàidhlig
+ქართული
+Ελληνικά
+Cyprus Greek
+ગુજરાતી
+עברית
+हिन्दी
+Bahasa Indonesia
+Gaeilge
+Swiss Italian
+ಕನ್ನಡ
+Kazakh
+Khmer
+한국어 [韓國語]
+Lao
+Latviešu
+Lietuvių
+Македонски
+Bahasa Melayu
+മലയാളം
+मराठी
+Moldavian
+Монгол
+Norwegian Nynorsk
+Português do Brasil
+ਪੰਜਾਬੀ 
+Română
+Srpski
+Sinhalese
+Somali
+International Spanish
+Español latinoamericano
+Kiswahili
+Finland Swedish
+Reserved1
+தமிழ்
+తెలుగు
+Tibetan
+Tigrinya
+Cyprus Turkish
+түркmенче
+Українська
+اردو
+Reserved2
+Tiếng Việt
+Cymraeg
+isiZulu
+Other
+None
