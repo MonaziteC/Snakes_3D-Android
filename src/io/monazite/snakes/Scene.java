@@ -595,13 +595,21 @@ final class Scene implements GLSurfaceView.Renderer {
     boolean ordinaryBody=nativeFaceWorld&&!crossing
         &&!g.training&&!g.wait&&!g.launching&&!g.dying()&&g.respawn==null&&!g.done&&!g.over&&g.flip==0;
     boolean planarBodyResidual=ordinaryBody&&g.rawMode==2&&g.dirs==4;
-    boolean followLeg=ordinaryBody&&!g.ending&&!original.opening()
-        &&(planarBodyResidual||g.rawMode==7&&g.dirs==6);
+    boolean playing=ordinaryBody&&!g.ending&&!original.opening();
+    int trail=playing?g.curvedPresentationLength():0;
+    boolean followLeg=playing&&(planarBodyResidual||g.rawMode==7&&g.dirs==6);
+    // Walk directly from the interpolated head. Adding the unconsumed quarter
+    // and undoing it on individual legs loses the last ring and skips corners.
+    if(trail>0)ringDue=OriginalSnakeRingStations.VISIBLE_INTERVAL;
     float ringResidual=(planarBodyResidual||followLeg)?ringDue-OriginalSnakeRingStations.VISIBLE_INTERVAL:0f;
     int retained=planarBodyResidual&&presentationFrac>=0&&presentationFrac<1
         ?retainedStraightTail(g,1+(int)Math.ceil(max(0,left-presentationFrac)),RuntimeCamera.geometryPrevious(g)):-1;
+    if(trail>0)retained=trail-1;
     int knownCount=retained>=0?retained+1:g.length;
-    for (int i = 1; left > .001f; i++) {
+    // A partial movement tick can leave as little as 1/16384 of a cell.
+    float endEpsilon=trail>0?OriginalSnakeRingStations.EPS:.001f;
+    float stepEpsilon=trail>0?OriginalSnakeRingStations.EPS:.0001f;
+    for (int i = 1; left > endEpsilon; i++) {
       boolean known = i < knownCount;
       int from=known?(retained>=0?g.presentationBodyCell(i-1):g.body[i-1]):-1;
       int to=known?(retained>=0?g.presentationBodyCell(i):g.body[i]):-1;
@@ -622,15 +630,15 @@ final class Scene implements GLSurfaceView.Renderer {
       float startY=by, startN=bn;
       float horizontal = (float) sqrt(ax * ax + az * az);
       float span = max(horizontal, abs(endY-startY));
-      if (span < .0001f) continue;
-      if (horizontal > .0001f) { dx = ax / horizontal; dz = az / horizontal; }
+      if (span < stepEpsilon) continue;
+      if (horizontal > stepEpsilon) { dx = ax / horizontal; dz = az / horizontal; }
       // Native body history spacing is measured in motion phases, not distance in
       // the curved scene. Carry the next retained even ring across cell boundaries.
       float phaseSpan=nativeFaceWorld&&known?(i==1?presentationFrac:1f):span;
-      if(phaseSpan<.0001f)continue;
+      if(phaseSpan<stepEpsilon)continue;
       float travelled=0, distance=min(phaseSpan,left);
       if(!nativeFaceWorld)ringDue=.5f;
-      while (distance > .0001f) {
+      while (distance > stepEpsilon) {
         float step = min(ringDue,distance);
         x -= ax * step / phaseSpan;
         z -= az * step / phaseSpan;
@@ -644,9 +652,24 @@ final class Scene implements GLSurfaceView.Renderer {
         if(visibleRing)ringDue=OriginalSnakeRingStations.VISIBLE_INTERVAL;
         // The tail-cap geometry needs a final section, but a clipped partial
         // ring (or an ordinary cell border) is not an extra white seam.
-        if(nativeFaceWorld&&!visibleRing&&left>.001f)continue;
+        if(nativeFaceWorld&&!visibleRing&&left>endEpsilon)continue;
         float tx = dx, tz = dz;
-        if (distance < .0001f && left > .001f && i + 1 < knownCount) {
+        if(trail>0&&known){
+          // Centre the tangent on this section, including a clipped cap.
+          // Sample 1/8 cell on either side of the actual path position.
+          boolean older=phaseSpan-travelled<travelled;
+          float overlap=.125f-(older?phaseSpan-travelled:travelled);
+          int k=older?i+1:i-2;
+          if(overlap>0&&k>=0&&k<trail){
+            int other=g.presentationBodyCell(k),pivot=older?to:from;
+            float w=older?overlap:-overlap;
+            float mx=dx*(.25f-overlap)+w*g.dx(pivot,other);
+            float mz=dz*(.25f-overlap)+w*g.dz(pivot,other);
+            float len=(float)sqrt(mx*mx+mz*mz);
+            if(len>.01f){tx=mx/len;tz=mz/len;}
+          }
+          if(left<=endEpsilon){dx=tx;dz=tz;}
+        }else if (distance < .0001f && left > endEpsilon && i + 1 < knownCount) {
           int next=retained>=0?g.presentationBodyCell(i+1):g.body[i+1];
           float mx = dx + g.dx(to,next), mz = dz + g.dz(to,next);
           float len = (float) sqrt(mx * mx + mz * mz);
@@ -660,7 +683,7 @@ final class Scene implements GLSurfaceView.Renderer {
         // Preserve the ring schedule and the tail. On adjacent same-face legs,
         // approximate the tangent by sampling the path 1/8 step on either side.
         float rx=x,rz=z;
-        if(ringResidual>0&&visibleRing&&known&&(retained>=0?left>.001f:left>=OriginalSnakeRingStations.RECORD_PHASE)
+        if(ringResidual>0&&visibleRing&&known&&(retained>=0?left>endEpsilon:left>=OriginalSnakeRingStations.RECORD_PHASE)
             &&by==headY&&bn==headTilt&&travelled>=ringResidual
             &&Math.abs(horizontal-phaseSpan)<1e-4f
             &&g.onMap(from)&&g.onMap(to)&&g.face(from)==targetFace

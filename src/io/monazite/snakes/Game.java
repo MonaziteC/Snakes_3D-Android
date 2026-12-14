@@ -211,14 +211,20 @@ final class Game {
   int gridZ(int p) { return onMap(p) ? (p % area) / n : ((p-2*area)%edgeArea())/edgeSpan()-1; }
   int tile(int p) { return onMap(p) ? map[p]-1 : -1; } // native 37f1c returns no flags outside.
   int edgeProjectedNext(int p,int selected,int committed) {
-    int side=face(p);
+    // The Android chart staggers odd rows to the right on BOTH faces.
+    // On the curved underside, negating a raw hex step after the odd-row
+    // offset has been applied alternates +0.5 and -1.5 columns on a diagonal.
+    // Step in world headings on the shared chart, then map the face back.
+    boolean undersideHex=rawMode==7&&dirs==6&&face(p)==0;
+    int side=undersideHex?1:face(p);
     int[] raw=dirs==4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
     int si=Math.floorMod(selected+(side==0?dirs/2:0),dirs);
     int ci=Math.floorMod(committed+(side==0?dirs/2:0),dirs);
     OriginalSignedEdgeStep.Step step=OriginalSignedEdgeStep.step(rawMode,dirs==6,n,n,
         new OriginalSignedEdgeStep.Pos(gridX(p),gridZ(p),side),
         -1,raw[ci],raw[si],false);
-    return coordinate(step.target().x(),step.target().z(),step.target().face());
+    int destFace=step.target().face();
+    return coordinate(step.target().x(),step.target().z(),undersideHex?1-destFace:destFace);
   }
 
   // CLevel placement 0x35bc0..0x35c1c: x+=2048 on odd rows,
@@ -289,10 +295,15 @@ final class Game {
     if(offset<0||offset>=presentationBodySize)return -1;
     return presentationBody[(presentationBodyHead+presentationBody.length-offset)%presentationBody.length];
   }
+  private boolean adjacentPresentationCells(int from,int to) {
+    if(!onMap(from)||!onMap(to)||face(from)!=face(to)||gap(from)||gap(to))return false;
+    int x=abs(gridX(from)-gridX(to)),z=abs(gridZ(from)-gridZ(to));
+    if(dirs==4)return (rawMode==2||rawMode==7)&&x+z==1;
+    // On the staggered hex grid a diagonal neighbour is half a column away.
+    return rawMode==7&&dirs==6&&(z==0?x==1:z==1&&abs(dx(from,to))==.5f);
+  }
   private void recordPresentationBody(int from,int to) {
-    if(rawMode!=2||dirs!=4||presentationBodyCell(0)!=from||!onMap(from)||!onMap(to)
-        ||face(from)!=face(to)||gap(from)||gap(to)
-        ||abs(gridX(from)-gridX(to))+abs(gridZ(from)-gridZ(to))!=1) {
+    if(presentationBodyCell(0)!=from||!adjacentPresentationCells(from,to)) {
       resetPresentationBody(to);
       return;
     }
@@ -301,6 +312,15 @@ final class Game {
     presentationBodySize=min(presentationBodySize+1,presentationBody.length);
   }
 
+
+  // Include the older end of the last leg and its neighbour for the tail
+  // tangent. Never join the trail across a reset, gap, flip or failed move.
+  int curvedPresentationLength() {
+    if(rawMode!=7||length<2||presentationBodySize<length||presentationLegFrom!=body[1]
+        ||head!=presentationBodyCell(0))return 0;
+    for(int i=0;i<length;i++)if(body[i]!=presentationBodyCell(i))return 0;
+    return presentationBodySize;
+  }
 
   final OriginalWordHud wordHud=new OriginalWordHud();
 
