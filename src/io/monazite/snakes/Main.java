@@ -864,6 +864,13 @@ public class Main extends Activity {
       finally{paint.setColorFilter(null);}
     }
 
+    private OpeningHudPlacement cachedOpeningPlacement;
+    private OpeningHudPlacement openingPlacement(){
+      if(cachedOpeningPlacement==null||cachedOpeningPlacement.width!=W||cachedOpeningPlacement.height!=H)
+        cachedOpeningPlacement=new OpeningHudPlacement(W,H);
+      return cachedOpeningPlacement;
+    }
+
     private void drawOpeningOverlay(Canvas c) {
       if(game.bonus || game.training || game.ending)return;
       OriginalIntro intro=game.runtimeCamera.chain.intro;
@@ -871,11 +878,21 @@ public class Main extends Activity {
       int title=OriginalOpeningOverlay.titleShade(phase,tick);
       int guide=OriginalOpeningOverlay.hintShade(phase,tick);
       int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
-      RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(W/H);
-      float sx=fit.sx*W/240, sy=fit.sy*H/320;
+      OpeningHudPlacement p=openingPlacement();
+      if(OriginalOpeningOverlay.evolverVisible(phase,tick)){
+        float x=p.barX,y=p.barY(phase,tick);
+        openingSprite(c,"evolver_bar-empty",0,1,x,y,p.barWidth(),p.barHeight(),15);
+        if(OriginalOpeningOverlay.evolverFull(phase,tick))
+          openingSprite(c,"evolver_bar-full",0,1,x,y,p.barWidth(),p.barHeight(),15);
+      }
+      if(OriginalOpeningOverlay.clockVisible(phase,tick)){
+        int shade=phase==1?seconds:15;
+        openingSprite(c,"clock",OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),9,
+            p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),p.clockSize(),shade);
+      }
       c.save();
-      c.translate((1-fit.sx)*W*.5f,(1-fit.sy-fit.shiftY)*H*.5f);
-      c.scale(sx,sy);
+      c.translate(p.originalLeft,p.originalTop);
+      c.scale(p.scale,p.scale);
       c.clipRect(0,0,240,320);
       try {
         if(title>=0){
@@ -888,24 +905,13 @@ public class Main extends Activity {
           openingLabel(c,t(OriginalOpeningOverlay.HINT1),OriginalOpeningOverlay.Y_HINT1,guide);
           openingLabel(c,t(OriginalOpeningOverlay.HINT2),OriginalOpeningOverlay.Y_HINT2,guide);
         }
-        if(OriginalOpeningOverlay.evolverVisible(phase,tick)){
-          int x=OriginalOpeningOverlay.barX(),y=OriginalOpeningOverlay.barY(phase,tick);
-          openingSprite(c,"evolver_bar-empty",0,1,x,y,93,4,15);
-          if(OriginalOpeningOverlay.evolverFull(phase,tick))
-            openingSprite(c,"evolver_bar-full",0,1,x,y,93,4,15);
-        }
-        if(OriginalOpeningOverlay.clockVisible(phase,tick)){
-          int x=OriginalOpeningOverlay.clockX(phase,tick),y=OriginalOpeningOverlay.clockY(phase,tick);
-          int imageShade=phase==1?seconds:15;
-          openingSprite(c,"clock",OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),9,x,y,22,22,imageShade);
-          if(seconds>=0){
-            int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
-            for(int n=2;n>=0;n--){
-              openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,170,15,14,seconds);
-              value/=10;
-            }
-            openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OriginalOpeningOverlay.Y_SECONDS,seconds);
+        if(seconds>=0){
+          int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
+          for(int n=2;n>=0;n--){
+            openingSprite(c,"bigfatnumbers",value%10,10,102+n*15,170,15,14,seconds);
+            value/=10;
           }
+          openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OriginalOpeningOverlay.Y_SECONDS,seconds);
         }
       }finally{c.restore();}
     }
@@ -942,33 +948,38 @@ public class Main extends Activity {
       text(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
       numbers(c, game.score, C - 59, top+19, 7, 17);
       text(c, "×" + game.multi, W - 82, top+30, 17, cyan, 38);
-      control(c, "Ⅱ", W - 51, top+10, 42, 41, false, TouchControls.Action.PAUSE);
-      sprite(c, "evolver_bar-empty", 0, 1, 18, top+58, W - 36, 7);
+      control(c, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H),
+          GameViewport.PAUSE_WIDTH, GameViewport.PAUSE_HEIGHT, false, TouchControls.Action.PAUSE);
+      OpeningHudPlacement p=openingPlacement();
+      float barY=p.playBarY,barW=p.barWidth(),barH=p.barHeight();
+      sprite(c, "evolver_bar-empty", 0, 1, p.barX, barY, barW, barH);
       float f =
           game.bonus ? game.time / game.limit : max(0, 1 - game.progress / (float) game.target);
-      if(f>0){c.save();c.clipRect(18,top+58,18+(W-36)*VisualMotion.clamp(f),top+65);sprite(c,"evolver_bar-full",0,1,18,top+58,W-36,7);c.restore();}
-      sprite(c, "life", 0, 1, 16, top+69, 40, 13);
-      text(c, "×" + game.lives, 70, top+76, 13, white, 32);
-      text(c, "NOKIA".substring(0, game.nokia), 112, top+76, 12, cyan, 47);
+      if(f>0){c.save();c.clipRect(p.barX,barY,p.barX+barW*VisualMotion.clamp(f),barY+barH);
+        sprite(c,"evolver_bar-full",0,1,p.barX,barY,barW,barH);c.restore();}
+      sprite(c, "life", 0, 1, 104, top+64, 37,12);
+      text(c, "×" + game.lives, 154, top+71, 13, white, 25);
+      text(c, "NOKIA".substring(0, game.nokia), W - 124, top+71, 12, cyan, 47);
       if (game.letters != 0)
         for (int j = 0; j < 6; j++)
           text(
               c,
               "SNAKES".substring(j, j + 1),
-              C - 25 + j * 10,
-              top+76,
+              W - 88 + j * 10,
+              top+71,
               11,
               (game.letters & (1 << j)) != 0 ? cyan : 0xff58617c,
               10);
       text(
           c,
           ((int) ceil(game.time) / 60) + ":" + pad((int) ceil(game.time) % 60),
-          W - 43,
-          top+76,
+          p.playClockX + p.clockSize()+25,
+          p.playClockY+p.clockSize()*.5f,
           14,
           game.time < 10 ? 0xffff7451 : white,
-          55);
-      sprite(c, "clock", min(8, (int) (9 * (1 - game.time / game.limit))), 9, W - 89, top+67, 18, 18);
+          46);
+      sprite(c, "clock", min(8, (int) (9 * (1 - game.time / game.limit))), 9,
+          p.playClockX,p.playClockY,p.clockSize(),p.clockSize());
       if(game.wait){
         float y=H*.48f;
         rect(c,C-146,y-28,292,58,12,0xb0091625);
@@ -977,11 +988,11 @@ public class Main extends Activity {
         bind(C-100,y-28,200,58,()->{});
         playBindings.set(playBindings.size()-1,TouchControls.Action.START);
       }
-      sprite(c,"health_normal",max(0,min(64,game.units)),65,14,top+86,77,16);
+      sprite(c,"health_normal",max(0,min(64,game.units)),65,106,top+86,77,16);
       sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,W-91,top+85,77,20);
-      text(c,tr("视角","CAM")+" "+(camera==0?"AUTO":camera),C+30,top+96,11,muted,63);
+      text(c,tr("视角","CAM")+" "+(camera==0?"AUTO":camera),W-119,top+96,11,muted,57);
       if(game.power!=0) sprite(c,game.power==1?"shield":game.power==2?"tunnel":"tele",
-          ((int)(game.visualClock*10))%12,12,C-27,top+85,18,18);
+          ((int)(game.visualClock*10))%12,12,W-166,top+85,18,18);
       if (game.shield > 0) label(c, t(385) + "  " + (int) ceil(game.shield), top-13, 16, cyan);
       if (game.toast > 0 && game.shield == 0) {
         float alpha=VisualMotion.noticeAlpha(game.toast);

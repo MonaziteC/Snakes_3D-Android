@@ -19,4 +19,7 @@ final class GameViewport {
   }
   float x(float px){return (px-left)/unit;}
   float y(float py){return (py-top)/unit;}
+  static float pauseLeft(float safeWidth){return safeWidth-51;}
+  static float pauseTop(float safeHeight){return safeHeight-98;}
+  static final int PAUSE_WIDTH=42, PAUSE_HEIGHT=41;
 }
