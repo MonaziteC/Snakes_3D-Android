@@ -240,6 +240,22 @@ final class Game {
     return idx(x, z, face(p));
   }
 
+  /** Disabled by default; used only by the isolated native occupancy study. */
+  interface PickupObserver {
+    void reset();
+    void rule(Rule r,boolean on);
+    void added(Drop d);
+    void removed(Drop d);
+    void touch(int from,int to);
+    void beginWorld();
+    void endWorld();
+  }
+  private PickupObserver pickupObserver;
+  void setPickupObserverForTest(PickupObserver observer) {
+    pickupObserver=observer;
+    if(observer!=null)observer.reset();
+  }
+
   private int previousCommittedHead = -1;
 
   void reset() {
@@ -276,6 +292,7 @@ final class Game {
     wait = true;
     automaticStartPending=true;
     boost = brake = false;
+    if(pickupObserver!=null)pickupObserver.reset();
   }
 
   float stepAngle() {
@@ -308,12 +325,14 @@ final class Game {
     r.progress = 0;
     r.on = true;
     r.deadline = clock + r.amount;
+    if(pickupObserver!=null)pickupObserver.rule(r,true);
     if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
   }
 
   void fire(Rule r, int depth) {
     r.on = false;
     r.progress = 0;
+    if(pickupObserver!=null)pickupObserver.rule(r,false);
     if (depth > 30 || r.to.equals("x") || r.to.isEmpty()) return;
     String[] refs = r.to.replaceAll("[^0-9:]", "").split(":");
     if (refs.length == 0) return;
@@ -554,6 +573,7 @@ final class Game {
         d.pos = selected;
         d.ttl = pools[i + 3] * 20;
         drops.add(d);
+        if(pickupObserver!=null)pickupObserver.added(d);
       }
     }
   }
@@ -631,7 +651,10 @@ final class Game {
     for (Rule cancel : rules)
       if (cancel.initial == 2 && cancel.point == r.point && cancel.to.startsWith("~"))
         for (String id : cancel.to.substring(1).split(":"))
-          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) q.on = false;
+          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) {
+            q.on = false;
+            if(pickupObserver!=null)pickupObserver.rule(q,false);
+          }
   }
 
   void checkCompletion() {
@@ -721,6 +744,7 @@ final class Game {
       flip = .45f; // existing visual transition; not an activated Tunnel item
     }
     body[0] = head = p;
+    if(pickupObserver!=null)pickupObserver.touch(previousCommittedHead,head);
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
     else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);
@@ -760,6 +784,7 @@ final class Game {
       Drop d = drops.get(i);
       if (d.pos == head) {
         drops.remove(i);
+        if(pickupObserver!=null)pickupObserver.removed(d);
         effect(head, 0);
         pickup(d.type, VALUE[d.type]);
         refreshDrops(false);
@@ -835,6 +860,7 @@ final class Game {
       Drop d = drops.get(i);
       if (d.ttl > 0 && --d.ttl == 0) {
         drops.remove(i);
+        if(pickupObserver!=null)pickupObserver.removed(d);
         expired = true;
       }
     }
@@ -898,6 +924,13 @@ final class Game {
     if(respawn!=null){advanceRespawn();return;}
     if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
+    PickupObserver observer=pickupObserver;
+    if(observer!=null)observer.beginWorld();
+    activeWorldTick(dt);
+    if(observer!=null)observer.endWorld();
+  }
+
+  private void activeWorldTick(float dt) {
     clock += dt;
     if (launching) {
       launching = false;
