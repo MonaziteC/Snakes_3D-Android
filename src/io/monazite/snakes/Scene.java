@@ -476,6 +476,19 @@ final class Scene implements GLSurfaceView.Renderer {
 
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
 
+  // Preserve the proven ordinary native tail anchor only on the convex hex chart.
+  static boolean reuseLastSnakeRim(Game g){
+    if(g.rawMode!=7||g.dirs!=6||g.wait||g.training||g.flip>0||g.length<2
+        ||g.launching||g.launchingGrowth||g.grow>0||g.fill||g.dying()||g.done||g.over)return false;
+    int side=g.face(g.head);
+    for(int i=0;i<g.length;i++){
+      int p=g.body[i];
+      if(!g.onMap(p)||g.face(p)!=side||g.gap(p))return false;
+      if(i>0&&(abs(g.dx(p,g.body[i-1]))>1||abs(g.dz(p,g.body[i-1]))>1))return false;
+    }
+    return true;
+  }
+
   void snake(Game g, float ox, float oz) {
     // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
     rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
@@ -493,6 +506,8 @@ final class Scene implements GLSurfaceView.Renderer {
     float datum=nativeFaceWorld?.5f:0f;
     float headY=nativeFaceWorld?RuntimeCamera.localHeadY(g):0f;
     float headTilt=crossing?OriginalSnakeHeadPose.tilt(sourceFace,targetFace,RuntimeCamera.faceStepQ12(g)):0f;
+    final boolean reuseRim=rigidSnakeColumns&&!introMaterial&&reuseLastSnakeRim(g);
+    float tailX=0f,tailZ=0f,tailDx=dx,tailDz=dz,tailY=headY,tailTilt=headTilt;
     section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, headY, headTilt);
     faceSet(SnakeMesh.HEAD_F, color);
     ridges(SnakeMesh.HEAD_EDGE, edgeColor);
@@ -540,7 +555,7 @@ final class Scene implements GLSurfaceView.Renderer {
         if(visibleRing)ringDue=OriginalSnakeRingStations.VISIBLE_INTERVAL;
         // The tail-cap geometry needs a final section, but a clipped partial
         // ring (or an ordinary cell border) is not an extra white seam.
-        if(nativeFaceWorld&&!visibleRing&&left>.001f)continue;
+        if(nativeFaceWorld&&!visibleRing&&(reuseRim||left>.001f))continue;
         float tx = dx, tz = dz;
         if (distance < .0001f && left > .001f && i + 1 < g.length) {
           float mx = dx + g.dx(g.body[i], g.body[i + 1]), mz = dz + g.dz(g.body[i], g.body[i + 1]);
@@ -551,6 +566,9 @@ final class Scene implements GLSurfaceView.Renderer {
           }
         }
         section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
+        if(reuseRim&&visibleRing){
+          tailX=x;tailZ=z;tailDx=tx;tailDz=tz;tailY=by;tailTilt=bn;
+        }
         faceSet(SnakeMesh.BODY_F, color);
         if(visibleRing||!nativeFaceWorld)ridges(SnakeMesh.RING_EDGE, edgeColor);
         System.arraycopy(part, 15, part, 0, 15);
@@ -560,7 +578,8 @@ final class Scene implements GLSurfaceView.Renderer {
         }
       }
     }
-    section(SnakeMesh.TAIL, 0, x, z, dx, dz, by, bn);
+    if(reuseRim)section(SnakeMesh.TAIL,0,tailX,tailZ,tailDx,tailDz,tailY,tailTilt);
+    else section(SnakeMesh.TAIL, 0, x, z, dx, dz, by, bn);
     faceSet(SnakeMesh.TAIL_F, color);
     ridges(TAIL_EDGE, edgeColor);
     rigidSnakeColumns=false;
