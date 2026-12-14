@@ -27,7 +27,7 @@ public class Main extends Activity {
       OVER = 9,
       END = 10,
       CREDITS = 11,
-      LANG = 12;
+      LANG = 12, PREFERENCES = 13, SOUND = 14, CONTROLS = 15;
   volatile int screen, camera;
   boolean renderProbe;
   // Set only on a debuggable, explicitly selected emulator game.
@@ -38,6 +38,7 @@ public class Main extends Activity {
       chapter,
       page,
       returnTo,
+      creditsReturn = MENU,
       volume,
       stageScore,
       stageLives,
@@ -392,7 +393,9 @@ public class Main extends Activity {
     if (screen == PLAY) pauseGame();
     else if (screen == MENU) finish();
     else if (screen == PAUSE) screen = PLAY;
-    else if (screen == LANG) screen = OPTIONS;
+    else if (screen == LANG || screen == SOUND || screen == CONTROLS) screen = PREFERENCES;
+    else if (screen == PREFERENCES) screen = OPTIONS;
+    else if (screen == CREDITS) screen = creditsReturn;
     else if (screen == OPTIONS || screen == HELP) screen = returnTo;
     else menu();
   }
@@ -778,6 +781,7 @@ public class Main extends Activity {
           false,
           () -> {
             page = 0;
+            creditsReturn = MENU;
             screen = CREDITS;
           });
       button(c, t(64), C + 4, y + 245, 118, 39, false, Main.this::finish);
@@ -884,19 +888,45 @@ public class Main extends Activity {
           break;
         case OPTIONS:
           header(c, t(62));
-          row(
-              c,
-              t(74) + "    " + langName(language),
-              y,
-              false,
-              () -> {
-                page = 0;
-                screen = LANG;
-              });
+          row(c, tr("偏好设置", "Preferences"), y, true, () -> screen = PREFERENCES);
+          row(c, t(219), y + 52, false, () -> {
+            page = 0;
+            creditsReturn = OPTIONS;
+            screen = CREDITS;
+          });
+          back(c);
+          break;
+        case PREFERENCES:
+          header(c, tr("偏好设置", "Preferences"));
+          row(c, t(72), y, true, () -> screen = CONTROLS);
+          row(c, t(74) + "    " + langName(language), y + 50, false, () -> {
+            page = 0;
+            screen = LANG;
+          });
+          row(c, t(73), y + 100, false, () -> screen = SOUND);
+          row(c, tr("视角", "Camera") + "     " + (camera==0?"AUTO":Integer.toString(camera)), y + 150, false, Main.this::camera);
+          back(c);
+          break;
+        case CONTROLS:
+          header(c, t(72));
+          String[] touchGuide = chinese()
+              ? new String[]{"中段：点左／右转向，待命点中央出发", "上段：按住左／右观察，点中央切换镜头",
+                "下段：按住左／右减速／加速，点中央用道具",
+                "六边格急转：按住中段中央，另一指点左／右", "点底部暂停键；返回可恢复游戏"}
+              : new String[]{"Middle: tap left / right to steer; tap center to start",
+                "Top: hold sides to look; tap center to change view",
+                "Bottom: hold sides to slow / boost; tap center for power",
+                "Hex: hold middle center and tap a side for a hard turn",
+                "Use the pause control at the bottom; Back resumes play"};
+          for(int i=0;i<touchGuide.length;i++) label(c,touchGuide[i],y+i*30,14,white);
+          row(c, t(87), H - 78, true, Main.this::onBackPressed);
+          break;
+        case SOUND:
+          header(c, t(73));
           row(
               c,
               t(92) + "    " + (sfx ? "ON" : "OFF"),
-              y + 50,
+              y,
               false,
               () -> {
                 sfx = !sfx;
@@ -905,7 +935,7 @@ public class Main extends Activity {
           row(
               c,
               t(93) + "    " + (music ? "ON" : "OFF"),
-              y + 100,
+              y + 50,
               false,
               () -> {
                 music = !music;
@@ -915,14 +945,13 @@ public class Main extends Activity {
           row(
               c,
               t(94) + "    " + volume + " / 10",
-              y + 150,
+              y + 100,
               false,
               () -> {
                 volume = (volume + 1) % 11;
                 prefs.edit().putInt("vol", volume).apply();
                 tune(track);
               });
-          row(c, tr("视角", "Camera") + "     " + (camera==0?"AUTO":Integer.toString(camera)), y + 200, false, Main.this::camera);
           back(c);
           break;
         case LANG:
@@ -938,7 +967,7 @@ public class Main extends Activity {
                   language = key;
                   strings = read("lang/" + language);
                   prefs.edit().putString("language", language).apply();
-                  screen = OPTIONS;
+                  screen = PREFERENCES;
                 });
           }
           pager(c, (languages.length + 5) / 6);
