@@ -29,6 +29,8 @@ public class Main extends Activity {
       CREDITS = 11,
       LANG = 12;
   volatile int screen, camera;
+  private boolean playTouchStream;
+  private final int[] hudScreenOrigin=new int[2];
   boolean renderProbe;
   // Set only on a debuggable, explicitly selected emulator game.
   int frameProbeCase, multiTouchProbe;
@@ -198,6 +200,8 @@ public class Main extends Activity {
     gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
     hud = new Hud();
     FrameLayout root = new FrameLayout(this);
+    gl.setClickable(false);
+    gl.setFocusable(false);
     root.addView(gl,new FrameLayout.LayoutParams(-1,-1));
     root.addView(hud,new FrameLayout.LayoutParams(-1,-1));
     setContentView(root);
@@ -211,7 +215,7 @@ public class Main extends Activity {
           boolean preview=getIntent().getBooleanExtra("probe_select",false);
           if(preview)choose(levels.indexOf(i));else open(i);
           frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
-          multiTouchProbe=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_multitouch",0)));
+          multiTouchProbe=Math.max(0,Math.min(6,getIntent().getIntExtra("probe_multitouch",0)));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
           renderProbe=ticks>=0||preview;
           if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
@@ -397,6 +401,26 @@ public class Main extends Activity {
     else menu();
   }
 
+  // Route PLAY at the Activity window entry. Preserve the owner until last UP or CANCEL.
+  @Override public boolean dispatchTouchEvent(MotionEvent event) {
+    int kind=event.getActionMasked();
+    if(kind==MotionEvent.ACTION_DOWN)
+      playTouchStream=screen==PLAY&&hud!=null&&hud.isShown()&&hud.getWidth()>0;
+    if(!playTouchStream) return super.dispatchTouchEvent(event);
+    MotionEvent local=MotionEvent.obtain(event);
+    try {
+      hud.getLocationOnScreen(hudScreenOrigin);
+      local.offsetLocation(event.getRawX()-event.getX()-hudScreenOrigin[0],
+                           event.getRawY()-event.getY()-hudScreenOrigin[1]);
+      if(kind==MotionEvent.ACTION_DOWN)
+        hud.probeRoute("window",event.getPointerId(0),null,local.getX(),local.getY());
+      return hud.dispatchTouchEvent(local);
+    } finally {
+      local.recycle();
+      if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL)playTouchStream=false;
+    }
+  }
+
   private void clearInput() {
     controls.clear();
     if (hud != null) { hud.menuTouches.clear(); hud.playTouches.clear(); }
@@ -511,6 +535,12 @@ public class Main extends Activity {
       if(TouchControls.heldAction(action))playPress(id,action);
       else playTouches.put(id,new PlayTouch(controls.snapshotTurn(action,game.dirs,false),x,y));
     }
+    private void pressVisibleControl(int id,TouchControls.Action action,float x,float y){
+      if(action==TouchControls.Action.LEFT||action==TouchControls.Action.RIGHT){
+        // Match the old working explicit buttons: steer on press, not release.
+        playPress(id,controls.snapshotTurn(action,game.dirs,false));
+      }else startPlayTouch(id,action,x,y);
+    }
     int layoutScreen=-1, focus=-1, focusScreen=-1;
     boolean keyFocus;
     String lastProbePoints;
@@ -524,11 +554,26 @@ public class Main extends Activity {
           +" left="+coord(area,.17f,.46f,origin)
           +" right="+coord(area,.83f,.46f,origin)
           +" camera="+coord(area,.50f,.09f,origin)
+          +" button_left="+controlCoord(TouchControls.Action.LEFT,origin)
+          +" button_right="+controlCoord(TouchControls.Action.RIGHT,origin)
+          +" button_boost="+controlCoord(TouchControls.Action.BOOST,origin)
           +" origin="+origin[0]+","+origin[1]+" size="+getWidth()+","+getHeight();
       if(!points.equals(lastProbePoints)){
         lastProbePoints=points;
         android.util.Log.i("SnakesProbeInput",points);
       }
+    }
+
+    float[] controlCenter(TouchControls.Action action){
+      for(int i=0;i<playBindings.size();i++)if(playBindings.get(i)==action){
+        RectF r=bounds.get(i);
+        return new float[]{r.centerX()*unit,r.centerY()*unit};
+      }
+      return null;
+    }
+    private String controlCoord(TouchControls.Action action,int[] origin){
+      float[] p=controlCenter(action);
+      return p==null?"-":(origin[0]+Math.round(p[0]))+","+(origin[1]+Math.round(p[1]));
     }
 
     private String coord(TouchControls.Field area,float x,float y,int[] origin){
@@ -705,10 +750,23 @@ public class Main extends Activity {
         float y=H*.48f;
         rect(c,C-146,y-28,292,58,12,0xb0091625);
         label(c,pad(chapter)+"    "+t(game.nameId),y-5,19,white);
-        label(c,tr("点此出发 · 暂停查看手势","Tap here to start · Pause for controls"),y+17,12,cyan);
+        label(c,tr("点此出发 · 也可点方向键","Tap to start or use an arrow"),y+17,12,cyan);
         bind(C-100,y-28,200,58,()->{});
         playBindings.set(playBindings.size()-1,TouchControls.Action.START);
       }
+      // Keep visible controls as a fallback until direct-touch has device coverage.
+      float margin=12,gap=5,bw=(W-2*margin-4*gap)/5,by=top-103;
+      control(c,"◁",margin,by,bw,43,false,TouchControls.Action.LOOK_LEFT);
+      control(c,tr("视角","CAM"),margin+(bw+gap),by,bw,43,false,TouchControls.Action.CAMERA);
+      control(c,game.wait?tr("开始","START"):tr("道具","USE"),margin+2*(bw+gap),by,bw,43,
+          game.wait||game.power!=0,game.wait?TouchControls.Action.START:TouchControls.Action.ACTIVATE);
+      if(game.dirs==6)control(c,tr("急转","HARD"),margin+3*(bw+gap),by,bw,43,controls.hard(),TouchControls.Action.HARD);
+      control(c,"▷",margin+4*(bw+gap),by,bw,43,false,TouchControls.Action.LOOK_RIGHT);
+      by+=48;
+      control(c,"◀",margin,by,bw,48,false,TouchControls.Action.LEFT);
+      control(c,"−",margin+(bw+gap),by,bw,48,game.brake,TouchControls.Action.SLOW);
+      control(c,"+",margin+3*(bw+gap),by,bw,48,game.boost,TouchControls.Action.BOOST);
+      control(c,"▶",margin+4*(bw+gap),by,bw,48,false,TouchControls.Action.RIGHT);
       sprite(c,"health_normal",max(0,min(64,game.units)),65,14,top+86,77,16);
       sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,W-91,top+85,77,20);
       text(c,tr("视角","CAM")+" "+(camera==0?"AUTO":camera),C+30,top+96,11,muted,63);
@@ -1094,17 +1152,17 @@ public class Main extends Activity {
         if(unit<=0) return true;
         float x=e.getX(i)/unit,y=e.getY(i)/unit;
         if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
-          if (layoutScreen!=screen){
+          if (layoutScreen!=screen&&screen!=PLAY){
             probeRoute("stale-layout",id,null,x,y);
             return true;
           }
-          for(int j=bounds.size()-1;j>=0;j--){
+          for(int j=layoutScreen==screen?bounds.size()-1:-1;j>=0;j--){
             RectF rect=bounds.get(j);
             if(!rect.contains(x,y))continue;
             if(screen==PLAY){
               TouchControls.Action action=playBindings.get(j);
               probeRoute("down-control",id,action,x,y);
-              if(action!=null)startPlayTouch(id,action,x,y);
+              if(action!=null)pressVisibleControl(id,action,x,y);
             }else if(kind==MotionEvent.ACTION_DOWN){
               keyFocus=false;
               menuTouches.put(id,new MenuTouch(rect,screen,actions.get(j)));
@@ -1115,6 +1173,9 @@ public class Main extends Activity {
             TouchControls.Action action=TouchControls.gesture(x,y,W,H,H-108,game.dirs,game.wait);
             probeRoute("down-playfield",id,action,x,y);
             if(action!=null)startPlayTouch(id,action,x,y);
+            else if(y>=H*.18f&&y<H-108&&abs(x-C)>W*.12f){
+              startPlayTouch(id,x<C?TouchControls.Action.LEFT:TouchControls.Action.RIGHT,x,y);
+            }
           }
         }else if(kind==MotionEvent.ACTION_MOVE){
           for(int j=0;j<e.getPointerCount();j++){

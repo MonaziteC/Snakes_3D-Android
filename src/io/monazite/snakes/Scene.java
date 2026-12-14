@@ -278,6 +278,15 @@ final class Scene implements GLSurfaceView.Renderer {
     }
   }
 
+  void ordinaryTerrainFloor(float x,float z,int c,boolean hex) {
+    if(terrainWire){terrainRing(x,z,0,c,hex);return;}
+    OriginalFloorSurface.Mesh m=OriginalFloorSurface.ordinary(hex);
+    int dark=OriginalFloorSurface.darkRgb(c);
+    for(int i=0;i<m.xz.length;i+=2)
+      v(x+BoardGeometry.halfWorld(m.xz[i]),0,z+BoardGeometry.halfWorld(m.xz[i+1]),
+        i<m.brightFrom?dark:c,1);
+  }
+
   void terrainWall(float x,float z,int c,boolean hex,boolean hard) {
     // BoardGeometry.y supplies the outward sign for the corresponding face.
     final float h=BoardGeometry.wallHeight();
@@ -620,16 +629,17 @@ final class Scene implements GLSurfaceView.Renderer {
         int t = g.tile(p), c = pathColors[p];
         // SIS 0x360a4/0x36ebc: hole bit rejects terrain on both faces.
         // This guard is before both the floor and the vertical wall mesh.
-        if (g.gap(p)) {
+        if (!OriginalFloorSurface.paintsTerrain(g,p)) {
           if(countProbeMap){probeHole++;probeHoleFaces|=1<<side;}
           continue;
         }
         if (t == 2) c = 0x22ff41;
         else if (t == 3) c = 0xff2410;
-        // Reference footage: a single vivid surface per cell, separated by black gaps.
-        // The color itself remains the decoded DAT RGB value.
+        // Plain CLevel terrain uses an opaque dark outer ring and a bright inset.
+        // Route/speed/wall branches keep their own geometry.
         if(original!=null)original.beginCell(x,z);
-        terrainRing(x,z,0,c,hex);
+        if(OriginalFloorSurface.ordinaryTile(t))ordinaryTerrainFloor(x,z,c,hex);
+        else terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
           terrainWall(x,z,wall,hex,g.solid(p));
