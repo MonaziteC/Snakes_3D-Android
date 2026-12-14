@@ -24,7 +24,12 @@ final class Scene implements GLSurfaceView.Renderer {
   String lastProbeFrame;
   RuntimeCamera original;
   Game renderedGame;
-  float introFill=1;
+  boolean terrainWire;
+  int historyProgram, historyPos, historySampler, historyDecay, historyTex;
+  int historyX, historyY, historyW, historyH, historyTick=-1;
+  RuntimeCamera historyCamera;
+  final int[] historyName=new int[1];
+  final FloatBuffer historyQuad=ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
   float[] lines=new float[65536];
   FloatBuffer lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   int lineCount;
@@ -108,12 +113,78 @@ final class Scene implements GLSurfaceView.Renderer {
     glEnable(GL_DEPTH_TEST);
     glDepthFunc(GL_LEQUAL);
     glClearColor(0,0,0,1);
+    historyTex=0;historyTick=-1;historyCamera=null;
+    // GL copy and sampling both use bottom-left origin: (-1,-1) maps to UV(0,0).
+    historyQuad.clear();historyQuad.put(new float[]{-1,-1,1,-1,-1,1,1,1});historyQuad.position(0);
+    historyProgram=glCreateProgram();
+    glAttachShader(historyProgram,shader(GL_VERTEX_SHADER,
+        "attribute vec2 p; varying mediump vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}"));
+    glAttachShader(historyProgram,shader(GL_FRAGMENT_SHADER,
+        "precision mediump float; varying mediump vec2 uv; uniform sampler2D oldColor; uniform bool decay;"
+        +"void main(){vec3 c=texture2D(oldColor,uv).rgb;"
+        // 8-bit capture -> high RGB444 nibbles. floor(floor(14*4096/15)*c/4096)
+        // is max(c-1,0) for c<15, and takes 15 to 13.
+        +"if(decay){vec3 n=floor(floor(c*255.+.5)*.0625);"
+        +"c=max(vec3(0.),n-1.-step(vec3(15.),n))*(16./255.);} gl_FragColor=vec4(c,1.);}"));
+    glLinkProgram(historyProgram);
+    int[] ok=new int[1];
+    glGetProgramiv(historyProgram,GL_LINK_STATUS,ok,0);
+    if(ok[0]==0)throw new IllegalStateException(glGetProgramInfoLog(historyProgram));
+    historyPos=glGetAttribLocation(historyProgram,"p");
+    historySampler=glGetUniformLocation(historyProgram,"oldColor");
+    historyDecay=glGetUniformLocation(historyProgram,"decay");
   }
 
   public void onSurfaceChanged(GL10 gl, int w, int h) {
     width = w;
     height = h;
     glViewport(0, 0, w, h);
+    if(historyTex!=0){historyName[0]=historyTex;glDeleteTextures(1,historyName,0);}
+    historyTex=0;historyTick=-1;historyCamera=null;
+    if(w>0&&h>0){
+      // Match the portrait game canvas in RuntimeCamera.matrices, not the letterbox.
+      float asp=w/(float)h, sx=min(1f,.75f/asp), sy=min(1f,asp/.75f), shiftY=(1-sy)*.8f;
+      historyX=max(0,(int)floor((1-sx)*w*.5f));
+      historyY=max(0,(int)floor((1+shiftY-sy)*h*.5f));
+      historyW=min(w,(int)ceil((1+sx)*w*.5f))-historyX;
+      historyH=min(h,(int)ceil((1+shiftY+sy)*h*.5f))-historyY;
+    }
+  }
+
+  void drawHistory(boolean decay){
+    glViewport(historyX,historyY,historyW,historyH);
+    glDisable(GL_DEPTH_TEST);
+    glUseProgram(historyProgram);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D,historyTex);
+    glUniform1i(historySampler,0);glUniform1i(historyDecay,decay?1:0);
+    historyQuad.position(0);
+    glEnableVertexAttribArray(historyPos);
+    glVertexAttribPointer(historyPos,2,GL_FLOAT,false,8,historyQuad);
+    glDrawArrays(GL_TRIANGLE_STRIP,0,4);
+    glDisableVertexAttribArray(historyPos);
+    glEnable(GL_DEPTH_TEST);
+    glViewport(0,0,width,height);
+    glUseProgram(program);
+  }
+
+  void captureHistory(int tick){
+    glActiveTexture(GL_TEXTURE0);
+    if(historyTex==0){
+      glGenTextures(1,historyName,0);
+      historyTex=historyName[0];
+      glBindTexture(GL_TEXTURE_2D,historyTex);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+      glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,historyW,historyH,0,GL_RGBA,GL_UNSIGNED_BYTE,null);
+    }else glBindTexture(GL_TEXTURE_2D,historyTex);
+    // Capture the current GL color before EGL swaps. The Android View HUD is
+    // composited separately and is not part of this framebuffer.
+    glCopyTexSubImage2D(GL_TEXTURE_2D,0,0,0,historyX,historyY,historyW,historyH);
+    glBindTexture(GL_TEXTURE_2D,0);
+    historyTick=tick;
   }
 
   void v(float x, float y, float z, int c, float l) {
@@ -122,7 +193,6 @@ final class Scene implements GLSurfaceView.Renderer {
       buf = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
     project(x,y,z);
-    l*=introFill;
     data[count++] = projected[0];
     data[count++] = projected[1];
     data[count++] = projected[2];
@@ -140,10 +210,12 @@ final class Scene implements GLSurfaceView.Renderer {
     if(lineCount+6>lines.length){lines=Arrays.copyOf(lines,lines.length*2);lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();}
     project(x,y+.007f,z);
     lines[lineCount++]=projected[0];lines[lineCount++]=projected[1];lines[lineCount++]=projected[2];
-    float c=1-introFill;lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
+    // Port wire geometry is still approximate; only the terrain flag and RGB444
+    // foreground tint are from the recovered renderer state.
+    float c=8f/15;lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
   }
   void edge(float x,float z,float a,float b,float y,float h){
-    if(introFill>=1)return;lineV(x,y,z);lineV(a,h,b);
+    if(!terrainWire)return;lineV(x,y,z);lineV(a,h,b);
   }
   void quad(float x, float z, float a, float b, float y, int col, float light) {
     v(x, y, z, col, light);
@@ -163,12 +235,13 @@ final class Scene implements GLSurfaceView.Renderer {
       edge(x+radius,z-radius,x+radius,z+radius,y,y);
       edge(x+radius,z+radius,x-radius,z+radius,y,y);
       edge(x-radius,z+radius,x-radius,z-radius,y,y);
-      quad(x - radius, z - radius, x + radius, z + radius, y, col, l);
+      if(!terrainWire)quad(x - radius, z - radius, x + radius, z + radius, y, col, l);
       return;
     }
     float r = radius * 1.1547f;
     for (int i = 0; i < 6; i++) {
       edge(x+r*X[i],z+r*Z[i],x+r*X[i+1],z+r*Z[i+1],y,y);
+      if(terrainWire)continue;
       v(x, y, z, col, l);
       v(x + r * X[i], y, z + r * Z[i], col, l);
       v(x + r * X[i + 1], y, z + r * Z[i + 1], col, l);
@@ -177,6 +250,7 @@ final class Scene implements GLSurfaceView.Renderer {
 
   void side(float x, float z, float xx, float zz, float y, float yy, int c, float light) {
     edge(x,z,x,z,y,yy);edge(x,z,xx,zz,y,y);
+    if(terrainWire)return;
     v(x, y, z, c, light * .55f);
     v(xx, y, zz, c, light * .55f);
     v(xx, yy, zz, c, light);
@@ -368,7 +442,7 @@ final class Scene implements GLSurfaceView.Renderer {
     renderedGame=g;
     original=g.runtimeCamera;
     if(original!=null)original.beginGeometry(g);
-    introFill=original==null?1:original.fill();
+    final boolean wireBoard=original!=null&&original.introTerrainFlag();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
@@ -450,6 +524,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? activeFace : 1-activeFace;
+    terrainWire=wireBoard;
     for (int dz = -radius; dz <= radius; dz++)
       for (int dx = -radius; dx <= radius; dx++) {
         if (g.training && (dx == -radius || dz == -radius)) continue;
@@ -471,6 +546,7 @@ final class Scene implements GLSurfaceView.Renderer {
           prism(x,z,.405f,.01f,g.solid(p)?.73f:.51f,wall,hex);
         }
       }
+    terrainWire=false;
     for (Game.Rule rule : g.rules)
       if (rule.on && rule.point >= 0) {
         int j = rule.point;
@@ -565,9 +641,17 @@ final class Scene implements GLSurfaceView.Renderer {
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     synchronized (host) {
-      if (host.game != null && width>0 && height>0) {
-        Game g=host.game;
-        render(g);
+      Game g=host.game;
+      RuntimeCamera cam=g==null?null:g.runtimeCamera;
+      if(historyCamera!=cam){historyCamera=cam;historyTick=-1;}
+      if(g==null||width<=0||height<=0){historyTick=-1;return;}
+      int tick=cam==null?-1:cam.introTick();
+      boolean opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
+      if(!opening||tick<historyTick)historyTick=-1;
+      boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
+      if(historyUsed) drawHistory(tick!=historyTick);
+      render(g);
+      if(opening)captureHistory(tick);
         if(host.frameProbeGame==g && host.screen==Main.PLAY && original!=null){
           // Compare the post-render state of this exact game, not a UI label.
           String state="case="+host.frameProbeCase+" camera="+original.chain.camera.mode
@@ -575,13 +659,13 @@ final class Scene implements GLSurfaceView.Renderer {
               +" head="+g.head+" heading="+g.heading+" queue="+g.queue+" dirs="+g.dirs+" area="+g.area
               +" turns="+g.turnEvents+" turn="+g.lastRelativeTurn+" turn_heading="+g.lastTurnHeading
               +" triangles="+(count/18)+" lines="+(lineCount/12)
-              +" matrix="+Integer.toHexString(java.util.Arrays.hashCode(vp));
+              +" matrix="+Integer.toHexString(java.util.Arrays.hashCode(vp))
+              +" intro="+tick+" fbmode="+cam.introFramebufferMode()+" history="+(historyUsed?1:0);
           if(!state.equals(lastProbeFrame)){
             lastProbeFrame=state;
             android.util.Log.i("SnakesProbe",state);
           }
         }
-      }
     }
   }
 }

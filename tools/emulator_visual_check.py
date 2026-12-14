@@ -14,7 +14,8 @@ def parse_frames(text):
         if not re.fullmatch(
             r"case=\d+ camera=\d+ opening=[01] wait=[01] head=\d+ heading=\d+ "
             r"queue=-?\d+ dirs=\d+ area=\d+ turns=\d+ turn=-?\d+ "
-            r"turn_heading=\d+ triangles=\d+ lines=\d+ matrix=[0-9a-f]+",
+            r"turn_heading=\d+ triangles=\d+ lines=\d+ matrix=[0-9a-f]+ "
+            r"intro=\d+ fbmode=\d+ history=[01]",
             line,
         ):
             continue
@@ -55,11 +56,18 @@ def changed_fraction(a, b, channel_delta=20):
 
 def main():
     frames = parse_frames((root / "state.txt").read_text())
-    assert set(frames) == set(range(1, 15)), frames.keys()
+    assert set(frames) == set(range(1, 20)), frames.keys()
+    multi=(root/"multitouch.txt").read_text()
+    passes=set(re.findall(r"^PASS scenario=([1-4]) entry=hud_dispatch distinct_ids=11,23$",multi,re.MULTILINE))
+    assert passes==set("1234"),multi
     matrices = assert_rendered_modes(frames)
     assert all(f["opening"] == 1 and f["lines"] > 0 for f in frames[1]), frames[1]
     assert all(f["opening"] == 1 for f in frames[2]), frames[2]
     assert all(f["opening"] == 0 and f["triangles"] > 0 for f in frames[8]), frames[8]
+
+    intro=frames[19]
+    assert any(f["opening"]==1 and f["fbmode"]==2 and f["history"]==1 for f in intro),intro[-8:]
+    assert any(f["opening"]==0 and f["fbmode"]==1 and f["history"]==0 for f in intro),intro[-8:]
 
     camera_tap = [f for f in frames[14] if f["opening"] == 0]
     assert camera_tap and camera_tap[0]["camera"] == 0 and any(
@@ -81,7 +89,7 @@ def main():
         controls[case_id]=dict(ready=initial,moved=moved)
 
     expected = {"opening-wireframe", "opening-transition", "curved-level17",
-                "live-level03", "level03-moving",
+                "live-level03", "level03-moving", *(f"level01-intro-{i}" for i in (99,100,132,133)),
                 *(f"level03-camera{i}" for i in range(5))}
     files = {f.stem: f for f in root.glob("*.png")}
     assert set(files) == expected, files.keys()
@@ -102,7 +110,7 @@ def main():
         metrics[name] = dict(width=w, height=h, lit=lit, saturated=sat, white=white)
         if name == "opening-wireframe":
             assert white > .0001, (name, "wireframe absent", white)
-        elif name == "opening-transition":
+        elif name == "opening-transition" or name.startswith("level01-intro-"):
             assert lit > .002, (name, "blank transition", lit)
         else:
             assert sat > .005, (name, "no colored playfield", sat)

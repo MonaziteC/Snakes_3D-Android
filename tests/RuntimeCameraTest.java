@@ -3,6 +3,12 @@ import java.nio.file.*;
 import java.io.*;
 class RuntimeCameraTest {
  public static void main(String[] args)throws Exception{
+  // Exhaustive RGB444 channel values for factor14, not factor14/16.
+  int[] decay={0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,13};
+  for(int n=0;n<16;n++){
+    int rgb=n*0x111;
+    assert OriginalFrameBuffer.multiply444(rgb,14)==decay[n]*0x111 : "RGB444 "+n;
+  }
   int tested=0;
   for(String name:Files.readAllLines(Paths.get("assets/order"))){
    name=name.trim();if(name.isEmpty())continue;
@@ -11,9 +17,21 @@ class RuntimeCameraTest {
     int level=OriginalCamera.levelCameraByte(Files.readAllBytes(Paths.get("assets/original",name+".dat")));
     RuntimeCamera c=new RuntimeCamera(g,level,0);
     float[] vp=new float[16],view=new float[16],pos=new float[3];
-    assert c.opening()&&c.fill()==0;
-    for(int i=0;i<133;i++){c.update(g,1.001f/Game.HZ,0);c.matrices(.6f,vp,view);c.world(g,0,0,0,pos);for(float v:vp)assert Float.isFinite(v);}
-    assert !c.opening()&&c.fill()==1;
+    assert c.opening()&&c.introTerrainFlag();
+    for(int i=1;i<=133;i++){
+      c.update(g,1.001f/Game.HZ,0);
+      c.matrices(.6f,vp,view);c.world(g,0,0,0,pos);
+      for(float v:vp)assert Float.isFinite(v);
+      assert c.introTick()==i;
+      if(i==80||i==99)assert c.introTerrainFlag()&&c.introFramebufferMode()==1;
+      if(i==100||i==132)assert c.introTerrainFlag()&&c.introFramebufferMode()==2;
+    }
+    assert !c.opening()&&!c.introTerrainFlag()&&c.introFramebufferMode()==1;
+    int[] prior={OriginalFrameBuffer.pack444(0xfff),OriginalFrameBuffer.pack444(0x111)};
+    OriginalFrameBuffer.beforeDraw(prior,8,2,false);
+    prior[1]=OriginalFrameBuffer.pack444(0x123); // new geometry is drawn after prior-color decay
+    assert OriginalFrameBuffer.unpack444(prior[0])==0xddd;
+    assert OriginalFrameBuffer.unpack444(prior[1])==0x123;
     c.beginGeometry(g);
     if(g.rawMode==2){
       // A tile edge straddling the former modulo seam must remain one edge.

@@ -30,6 +30,11 @@ capture(){
   adb shell pidof io.monazite.snakes
   snap "$name"
 }
+case_id=14
+for tick in 99 100 132 133; do
+  ((case_id+=1))
+  capture level-01 0 "$tick" "level01-intro-$tick" "$case_id"
+done
 capture level-03 0 30 opening-wireframe 1
 capture level-03 0 110 opening-transition 2
 for mode in 0 1 2 3 4; do capture level-03 "$mode" 133 "level03-camera$mode" "$((mode+3))"; done
@@ -62,12 +67,30 @@ start level-03 1 -1 14
 wait_frame '^case=14 camera=0 opening=0 wait=1 '
 adb shell input tap 360 148
 wait_frame '^case=14 camera=6 opening=0 wait=1 '
+# A fixed tick has no prior texture. This real opening must use its history.
+start level-01 1 -1 19
+wait_frame '^case=19 camera=[0-9]+ opening=1 .* fbmode=2 history=1$'
+wait_frame '^case=19 camera=[0-9]+ opening=0 .* fbmode=1 history=0$'
+for scenario in 1 2 3 4; do
+  level=level-03
+  if [[ "$scenario" == 1 ]]; then level=level-07; fi
+  adb shell am force-stop io.monazite.snakes
+  adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_multitouch "$scenario"
+  found=
+  for ((i=0; i<48; i++)); do
+    if grep -Fq "PASS scenario=$scenario entry=hud_dispatch" <<<"$(adb logcat -d -v raw -s SnakesProbeInput:I '*:S')"; then
+      found=1; break
+    fi
+    sleep .25
+  done
+  [[ "$found" == 1 ]] || { adb logcat -d -v brief -s SnakesProbeInput:I AndroidRuntime:E; exit 1; }
+done
+adb logcat -d -v raw -s SnakesProbeInput:I '*:S' > build/emulator-frames/multitouch.txt
 probe_log > build/emulator-frames/state.txt
 adb logcat -d -v brief > build/emulator-frames/logcat.txt
 if grep -E 'FATAL EXCEPTION|Fatal signal' build/emulator-frames/logcat.txt; then exit 1; fi
 
-# Save actual screenshots and rendered state as private release evidence.
 python3 -m venv build/visual-venv
 build/visual-venv/bin/pip -q install pillow
 build/visual-venv/bin/python tools/emulator_visual_check.py
-(cd build/emulator-frames && zip -q ../emulator-frames.zip *.png logcat.txt metrics.json state.txt)
+(cd build/emulator-frames && zip -q ../emulator-frames.zip *.png logcat.txt metrics.json state.txt multitouch.txt)

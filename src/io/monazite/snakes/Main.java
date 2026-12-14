@@ -31,7 +31,7 @@ public class Main extends Activity {
   volatile int screen, camera;
   boolean renderProbe;
   // Set only on a debuggable, explicitly selected emulator game.
-  int frameProbeCase;
+  int frameProbeCase, multiTouchProbe;
   volatile Game frameProbeGame;
   int index,
       selection,
@@ -210,6 +210,7 @@ public class Main extends Activity {
           camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
           open(i);
           frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
+          multiTouchProbe=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_multitouch",0)));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
           renderProbe=ticks>=0;
           if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
@@ -1016,7 +1017,15 @@ public class Main extends Activity {
           }
         }
         if (screen == PLAY) {
-          if(game.runtimeCamera==null || !game.runtimeCamera.opening())play(c);
+          if(game.runtimeCamera==null || !game.runtimeCamera.opening()){
+            play(c);
+            if(multiTouchProbe!=0&&game.wait&&!renderProbe){
+              int scenario=multiTouchProbe;
+              multiTouchProbe=0;
+              Game target=game;
+              post(()->TouchProbe.exercise(Main.this,target,scenario));
+            }
+          }
         }
         else {
           rect(
