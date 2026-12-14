@@ -3,6 +3,14 @@ import java.nio.file.*;
 import java.io.*;
 class RuntimeCameraTest {
  public static void main(String[] args)throws Exception{
+  int[] playViewport=RuntimeCamera.canvasFit(918f/2048).pixels(918,2048);
+  assert java.util.Arrays.equals(playViewport,new int[]{0,741,918,1225});
+  assert java.util.Arrays.equals(RuntimeCamera.canvasFit(.75f).pixels(240,320),new int[]{0,0,240,320});
+  assert java.util.Arrays.equals(RuntimeCamera.canvasFit(16f/9).pixels(1920,1080),new int[]{555,0,810,1080});
+  RuntimeCamera.CanvasFit portrait=RuntimeCamera.canvasFit(918f/2048);
+  float nativeOutside=1-2*400f/320; // Original y=400 lies 80 px past the canvas.
+  float androidY=(1-(portrait.sy*nativeOutside+portrait.shiftY))*2048*.5f;
+  assert androidY>2048-playViewport[1] && androidY<2048; // Full GL clip used to admit it.
   // Exhaustive RGB444 channel values for factor14, not factor14/16.
   int[] decay={0,0,1,2,3,4,5,6,7,8,9,10,11,12,13,13};
   for(int n=0;n<16;n++){

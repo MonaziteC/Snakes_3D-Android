@@ -24,6 +24,7 @@ final class Scene implements GLSurfaceView.Renderer {
   String lastProbeFrame;
   boolean countProbeMap;
   int probeHole,probeHoleFaces,probeWallHard,probeWallSoft,probeEnergy,probeMax,probeChannel;
+  RuntimeCamera.CanvasFit originalCanvas;
   RuntimeCamera original, selectionGeometry;
   Game selectionGame;
   boolean selectionPreview;
@@ -147,12 +148,9 @@ final class Scene implements GLSurfaceView.Renderer {
     if(historyTex!=0){historyName[0]=historyTex;glDeleteTextures(1,historyName,0);}
     historyTex=0;historyTick=-1;historyCamera=null;
     if(w>0&&h>0){
-      // Match the portrait game canvas in RuntimeCamera.matrices, not the letterbox.
-      float asp=w/(float)h, sx=min(1f,.75f/asp), sy=min(1f,asp/.75f), shiftY=(1-sy)*.8f;
-      historyX=max(0,(int)floor((1-sx)*w*.5f));
-      historyY=max(0,(int)floor((1+shiftY-sy)*h*.5f));
-      historyW=min(w,(int)ceil((1+sx)*w*.5f))-historyX;
-      historyH=min(h,(int)ceil((1+shiftY+sy)*h*.5f))-historyY;
+      originalCanvas=RuntimeCamera.canvasFit(w/(float)h);
+      int[] rect=originalCanvas.pixels(w,h);
+      historyX=rect[0];historyY=rect[1];historyW=rect[2];historyH=rect[3];
     }
   }
 
@@ -592,7 +590,7 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     if (side == 0) Matrix.scaleM(view, 0, 1, 1, -1);
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
-    if(!selectionPreview&&original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
+    if(!selectionPreview&&original!=null){original.matrices(originalCanvas,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
     int hx = boardOrigin % g.n, hz = boardOrigin % g.area / g.n;
     float row = g.gridRowSpacing();
@@ -744,7 +742,13 @@ final class Scene implements GLSurfaceView.Renderer {
       if(!opening||tick<historyTick)historyTick=-1;
       boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
       if(historyUsed) drawHistory(tick!=historyTick);
-      render(g);
+      boolean clipPlay=host.screen==Main.PLAY&&cam!=null&&historyW>0&&historyH>0;
+      if(clipPlay){
+        glScissor(historyX,historyY,historyW,historyH);
+        glEnable(GL_SCISSOR_TEST);
+      }
+      try{render(g);}
+      finally{if(clipPlay)glDisable(GL_SCISSOR_TEST);}
       if(opening)captureHistory(tick);
         if(host.frameProbeGame==g && ((host.screen==Main.PLAY&&original!=null)||host.screen==Main.SELECT)){
           // Compare the post-render state of this exact game, not a UI label.

@@ -104,14 +104,31 @@ final class RuntimeCamera {
     out[0]=xx/4096f;out[1]=yy/4096f;out[2]=terrain.zTranslation(qz)/4096f;
   }
   static int lerp(int a,int b,int f){return a+OriginalCameraTarget.mul(b-a,f);}
+  /** Pixel-space bounds in GL's bottom-left origin, shared with the draw clip
+   * and the intro feedback texture. This is canvas fitting, not a camera zoom. */
+  static final class CanvasFit {
+    final float sx,sy,shiftY;
+    CanvasFit(float aspect){
+      sx=Math.min(1f,.75f/aspect);
+      sy=Math.min(1f,aspect/.75f);
+      shiftY=(1-sy)*.8f;
+    }
+    int[] pixels(int w,int h){
+      int left=Math.max(0,(int)Math.floor((1-sx)*w*.5f));
+      int bottom=Math.max(0,(int)Math.floor((1+shiftY-sy)*h*.5f));
+      int right=Math.min(w,(int)Math.ceil((1+sx)*w*.5f));
+      int top=Math.min(h,(int)Math.ceil((1+shiftY+sy)*h*.5f));
+      return new int[]{left,bottom,right-left,top-bottom};
+    }
+  }
+  static CanvasFit canvasFit(float aspect){return new CanvasFit(aspect);}
+
   /** Algebraic GL clip transform of the original screen projection. No CPU perspective divide;
    * GLES clips polygons in homogeneous coordinates. Fit the original 240x320 canvas, no stretch. */
-  void matrices(float aspect,float[] vp,float[] view){
+  void matrices(float aspect,float[] vp,float[] view){matrices(canvasFit(aspect),vp,view);}
+  void matrices(CanvasFit fit,float[] vp,float[] view){
     int[] a=chain.final48,p=chain.camera.projection88,v=OriginalView.view108(chain.camera.view);
-    float sx=Math.min(1f,.75f/aspect),sy=Math.min(1f,aspect/.75f);
-    // On tall Android displays keep the original canvas above the controls.
-    // Uniform pixel scale is preserved. This offset is Android layout policy.
-    float shiftY=(1-sy)*.8f;
+    float sx=fit.sx,sy=fit.sy,shiftY=fit.shiftY;
     float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
     for(int i=0;i<4;i++){
       float X=a[i]/4096f,Y=a[4+i]/4096f,Z=a[8+i]/4096f,W=a[12+i]/4096f;
