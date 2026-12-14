@@ -22,7 +22,12 @@ final class Scene implements GLSurfaceView.Renderer {
   final Map<String, Mesh> models = new HashMap<>();
   int count, activeFace, drawFace;
   String lastProbeFrame;
-  RuntimeCamera original;
+  boolean countProbeMap;
+  int probeHole,probeHoleFaces,probeWallHard,probeWallSoft,probeEnergy,probeMax,probeChannel;
+  RuntimeCamera original, selectionGeometry;
+  Game selectionGame;
+  boolean selectionPreview;
+  final float[] previewExtents=new float[4];
   Game renderedGame;
   boolean terrainWire;
   int historyProgram, historyPos, historySampler, historyDecay, historyTex;
@@ -41,8 +46,8 @@ final class Scene implements GLSurfaceView.Renderer {
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
   boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
-  float renderDx(Game g,int p,int q){return boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
-  float renderDz(Game g,int p,int q){return boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
+  float renderDx(Game g,int p,int q){return selectionPreview||boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
+  float renderDz(Game g,int p,int q){return selectionPreview||boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
 
   static final class Mesh {
     final int frames, verts;
@@ -259,16 +264,37 @@ final class Scene implements GLSurfaceView.Renderer {
     v(x, yy, z, c, light);
   }
 
-  // Match the DAT grid topology for raised surfaces as well as floor cells.
-  void prism(float x,float z,float r,float y,float h,int c,boolean hex) {
-    if(hex){
-      float rr=r*1.1547f;
-      for(int i=0;i<6;i++)side(x+rr*X[i],z+rr*Z[i],x+rr*X[i+1],z+rr*Z[i+1],y,h,c,.70f+.23f*abs(X[i]));
-    }else{
-      side(x-r,z-r,x+r,z-r,y,h,c,.86f);side(x-r,z+r,x+r,z+r,y,h,c,.70f);
-      side(x-r,z-r,x-r,z+r,y,h,c,.59f);side(x+r,z-r,x+r,z+r,y,h,c,.90f);
+  // CLevel original local perimeter; no inset generic .405 model.
+  void terrainRing(float x,float z,float y,int c,boolean hex) {
+    int[] rim=BoardGeometry.terrainRim(hex);
+    for(int i=0;i<rim.length;i+=2) {
+      int j=(i+2)%rim.length;
+      edge(x+BoardGeometry.halfWorld(rim[i]),z+BoardGeometry.halfWorld(rim[i+1]),
+          x+BoardGeometry.halfWorld(rim[j]),z+BoardGeometry.halfWorld(rim[j+1]),y,y);
     }
-    tile(x,z,h,r,c,1,hex);
+    if(terrainWire)return;
+    for(int i=2;i+2<rim.length;i+=2) {
+      v(x+BoardGeometry.halfWorld(rim[0]),y,z+BoardGeometry.halfWorld(rim[1]),c,1);
+      v(x+BoardGeometry.halfWorld(rim[i]),y,z+BoardGeometry.halfWorld(rim[i+1]),c,1);
+      v(x+BoardGeometry.halfWorld(rim[i+2]),y,z+BoardGeometry.halfWorld(rim[i+3]),c,1);
+    }
+  }
+
+  void terrainWall(float x,float z,int c,boolean hex,boolean hard) {
+    // BoardGeometry.y supplies the outward sign for the corresponding face.
+    final float h=BoardGeometry.wallHeight();
+    final int[] rim=BoardGeometry.terrainRim(hex);
+    for(int i=0;i<rim.length;i+=2) {
+      int j=(i+2)%rim.length;
+      float a=x+BoardGeometry.halfWorld(rim[i]), b=z+BoardGeometry.halfWorld(rim[i+1]);
+      float xx=x+BoardGeometry.halfWorld(rim[j]), zz=z+BoardGeometry.halfWorld(rim[j+1]);
+      if(hard)side(a,b,xx,zz,0,h,c,.82f);
+      else {
+        edge(a,b,x,z,0,h);
+        if(!terrainWire){v(a,0,b,c,.55f);v(xx,0,zz,c,.55f);v(x,h,z,c,1);}
+      }
+    }
+    if(hard)terrainRing(x,z,h,c,hex);
   }
 
   final float[] tri=new float[9];
@@ -416,12 +442,21 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void pickup(int style, float x, float y, float z, float time) {
+    final int probeBefore=count;
     if (style == 5) mesh("sheild", x, y + .58f, z, time * 2, .86f, 0x31edff, 0);
     else if (style == 6) mesh("tunnel", x, y + .57f, z, time * 2, .56f, 0xffb833, 0);
     else if (style == 7) mesh("teleport", x, y + .62f, z, time * 2, .62f, 0xf382ff, 0);
-    else {
+    else if(style==0) {
+      // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
+      // BIX vertices are retained; per-frame translation/spin and tint are port adapters.
+      if(original!=null)original.beginCell(x,z);
+      mesh("pickup",x,y+.50f,z,time*2,.5f,0x35ff0b,0);
+      if(original!=null)original.endCell();
+    } else {
       int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
-      // Actual CPickup topology; placement, scale, spin and tint remain port estimates.
+      // Energy Max 0x12000 emits this 14-vertex procedural static shape.
+      // Its animated three-mesh decomposition is not yet ported.
+      if(original!=null)original.beginCell(x,z);
       float size = style == 1 || style == 3 ? .42f : .32f;
       float cs=(float)cos(time*2), sn=(float)sin(time*2);
       int[] vv=PickupMesh.VERTICES, ff=PickupMesh.FACES;
@@ -432,17 +467,66 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         litTriangle(tri,color,1);
       }
+      if(original!=null)original.endCell();
+    }
+    if(countProbeMap && count>probeBefore){
+      if(style==0)probeEnergy++;
+      else if(style==1||style==3)probeMax++;
     }
   }
 
   static final String[] FX_NAMES={"pickup_explosion","wall_explosion","snake_explosion","seeker_explode","sheild_explosion","tunnel_explosion","teleport_explosion"};
   static final int[] FX_COLORS={0xaaff33,0xe22bbe,0xff3920,0xffb820,0x31edff,0xffb833,0xf382ff};
+  // Android-only level browser composition. The geometry is the same recovered
+  // terrain as PLAY; framing is not claimed to reproduce the native menu.
+  void includePreviewPoint(float x,float y,float z){
+    float a=view[0]*x+view[4]*y+view[8]*z+view[12];
+    float b=view[1]*x+view[5]*y+view[9]*z+view[13];
+    previewExtents[0]=min(previewExtents[0],a);previewExtents[1]=max(previewExtents[1],a);
+    previewExtents[2]=min(previewExtents[2],b);previewExtents[3]=max(previewExtents[3],b);
+  }
+  void fitSelectionPreview(Game g,int origin,float aspect) {
+    Matrix.setLookAtM(view,0,36,194,67, 0,0,0, 0,1,0);
+    if(activeFace==0)Matrix.scaleM(view,0,1,1,-1);
+    previewExtents[0]=previewExtents[2]=Float.POSITIVE_INFINITY;
+    previewExtents[1]=previewExtents[3]=Float.NEGATIVE_INFINITY;
+    for(int k=0;k<count;k+=6)includePreviewPoint(data[k],data[k+1],data[k+2]);
+    // Include the entire rectangular chart's boundary even if a corner or edge is
+    // a true hole; do not recenter on whichever fragments survived the hole mask.
+    final float ox=g.x(origin),oz=g.z(origin),edgeZ=g.dirs==6?4729/8192f:.5f;
+    for(int col=0;col<g.n;col++)for(int edge=0;edge<2;edge++){
+      int row=edge==0?0:g.n-1;
+      int p=g.idx(col,row,activeFace);
+      float x=g.x(p)-ox,z=g.z(p)-oz;
+      original.beginCell(x,z);
+      for(int j=-1;j<=1;j+=2){
+        project(x+j*.5f,0,z+(row==0?-edgeZ:edgeZ));
+        includePreviewPoint(projected[0],projected[1],projected[2]);
+      }
+      original.endCell();
+    }
+    float spanX=max(1,previewExtents[1]-previewExtents[0]),spanY=max(1,previewExtents[3]-previewExtents[2]);
+    float midX=(previewExtents[0]+previewExtents[1])*.5f,midY=(previewExtents[2]+previewExtents[3])*.5f;
+    float sy=min(1.82f*aspect/spanX,.74f/spanY),halfH=1/sy,halfW=aspect*halfH;
+    Matrix.orthoM(proj,0,midX-halfW,midX+halfW,midY-halfH,midY+halfH,.25f,440);
+    proj[13]-=.10f; // Fits between the level captions and controls.
+    Matrix.multiplyMM(vp,0,proj,0,view,0);
+  }
+
   void render(Game g) {
     count = lineCount = 0;
     renderedGame=g;
+    countProbeMap=host.frameProbeGame==g;
+    probeHole=probeHoleFaces=probeWallHard=probeWallSoft=probeEnergy=probeMax=probeChannel=0;
+    selectionPreview=host.screen==Main.SELECT;
+    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.head/g.area):g.head;
     original=g.runtimeCamera;
-    if(original!=null)original.beginGeometry(g);
-    final boolean wireBoard=original!=null&&original.introTerrainFlag();
+    if(selectionPreview){
+      if(selectionGame!=g){selectionGame=g;selectionGeometry=new RuntimeCamera(g,g.levelCamera,0,true);}
+      original=selectionGeometry;
+      original.beginGeometryAt(g.x(boardOrigin),g.z(boardOrigin));
+    }else if(original!=null)original.beginGeometry(g);
+    final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
@@ -455,6 +539,7 @@ final class Scene implements GLSurfaceView.Renderer {
     float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
     if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
     if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
+    if(selectionPreview)ox=oz=0;
     float frameDt=cameraGame==g?max(0,min(.1f,time-lastClock)):0;
     cameraPeek=cameraGame==g?VisualMotion.approach(cameraPeek,g.peek,frameDt,14):g.peek;
     float camAngle = menu ? time * .14f : preview ? .8f + time * .22f : g.angle + cameraPeek;
@@ -507,10 +592,10 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     if (side == 0) Matrix.scaleM(view, 0, 1, 1, -1);
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
-    if(original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
+    if(!selectionPreview&&original!=null){original.matrices(asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
-    int hx = g.head % g.n, hz = g.head % g.area / g.n;
-    float row = hex ? .8660254f : 1;
+    int hx = boardOrigin % g.n, hz = boardOrigin % g.area / g.n;
+    float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
     if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
     System.arraycopy(g.colors,0,pathColors,0,pathColors.length);
@@ -525,26 +610,34 @@ final class Scene implements GLSurfaceView.Renderer {
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? activeFace : 1-activeFace;
     terrainWire=wireBoard;
-    for (int dz = -radius; dz <= radius; dz++)
-      for (int dx = -radius; dx <= radius; dx++) {
+    for (int dz = selectionPreview?-hz:-radius; dz <= (selectionPreview?g.n-1-hz:radius); dz++)
+      for (int dx = selectionPreview?-hx:-radius; dx <= (selectionPreview?g.n-1-hx:radius); dx++) {
         if (g.training && (dx == -radius || dz == -radius)) continue;
         if((boundedBoard()||curve.curved())&&(hx+dx<0||hx+dx>=g.n))continue;
         if(boundedBoard()&&(hz+dz<0||hz+dz>=g.n))continue;
         // Each periodic cell appears once. Tile vertices stay in the chosen chart.
         if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
         int p = g.idx(hx + dx, hz + dz, side);
-        float x = dx - ox + (hex ? (((hz + dz) & 1) - (hz & 1)) * .5f : 0), z = dz * row - oz;
+        float x = dx - ox + g.gridRowOffset(hz + dz) - g.gridRowOffset(hz), z = dz * row - oz;
         int t = g.tile(p), c = pathColors[p];
-        if (g.gap(p)) continue;
+        // SIS 0x360a4/0x36ebc: hole bit rejects terrain on both faces.
+        // This guard is before both the floor and the vertical wall mesh.
+        if (g.gap(p)) {
+          if(countProbeMap){probeHole++;probeHoleFaces|=1<<side;}
+          continue;
+        }
         if (t == 2) c = 0x22ff41;
         else if (t == 3) c = 0xff2410;
         // Reference footage: a single vivid surface per cell, separated by black gaps.
         // The color itself remains the decoded DAT RGB value.
-        tile(x,z,0,.405f,c,1,hex);
+        if(original!=null)original.beginCell(x,z);
+        terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
-          prism(x,z,.405f,.01f,g.solid(p)?.73f:.51f,wall,hex);
+          terrainWall(x,z,wall,hex,g.solid(p));
+          if(countProbeMap){if(g.solid(p))probeWallHard++;else probeWallSoft++;}
         }
+        if(original!=null)original.endCell();
       }
     terrainWire=false;
     for (Game.Rule rule : g.rules)
@@ -556,13 +649,13 @@ final class Scene implements GLSurfaceView.Renderer {
           if (p < 0 || p / g.area != side) continue;
           int t = g.tile(p);
           if (t == 8 || t == 9 || (!preview && p == g.head && t == 15)) continue;
-          float x = renderDx(g,p,g.head) - ox, z = renderDz(g,p,g.head) - oz;
-          if (abs(x) > radius || abs(z) > radius) continue;
+          float x = renderDx(g,p,boardOrigin) - ox, z = renderDz(g,p,boardOrigin) - oz;
+          if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
           float bob = (float) sin(time * 4 + j) * .085f;
           if (path.length > 1) {
-            // Low raised lit cells match both the grid and the video silhouette.
-            // Exact original channel height and endpoint timing are not recovered.
-            prism(x,z,.405f,.004f,.045f,pathColors[p],hex);
+            if(countProbeMap)probeChannel++;
+            // CLevel intermediate/start/end flags select a floor primitive.
+            // The floor emission already used the route's animated cell color.
             if(k==rule.progress || (rule.progress==0 && k==path.length-1))
               mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
           } else {
@@ -586,8 +679,8 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     for (Game.Drop d : g.drops) {
       if (d.pos / g.area != side) continue;
-      float x = renderDx(g,d.pos,g.head) - ox, z = renderDz(g,d.pos,g.head) - oz;
-      if (abs(x) > radius || abs(z) > radius) continue;
+      float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;
+      if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
       tile(x, z, .016f, .32f, 0x000000, .6f, hex);
       pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time);
     }
@@ -596,9 +689,9 @@ final class Scene implements GLSurfaceView.Renderer {
       if (p < 0 || p / g.area != side) continue;
       mesh(
           g.isThief(i) ? "seeker" : "snake_seeker",
-          renderDx(g,p,g.head) - ox,
+          renderDx(g,p,boardOrigin) - ox,
           .15f,
-          renderDz(g,p,g.head) - oz,
+          renderDz(g,p,boardOrigin) - oz,
           time,
           .58f,
           0xffc215,
@@ -612,18 +705,19 @@ final class Scene implements GLSurfaceView.Renderer {
         int kind=g.fxType[i];
         String[] names=FX_NAMES;
         float fade=1-VisualMotion.ease((age-.82f)/.18f);
-        mesh(names[kind],renderDx(g,p,g.head)-ox,.5f,renderDz(g,p,g.head)-oz,0,
+        mesh(names[kind],renderDx(g,p,boardOrigin)-ox,.5f,renderDz(g,p,boardOrigin)-oz,0,
             kind>=4?.5f:1,FX_COLORS[kind],age,false,fade);
       }
     }
     drawFace = activeFace;
     if (!preview) snake(g, ox, oz);
+    if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
     glUniformMatrix4fv(mat, 1, false, vp, 0);
     glUniformMatrix4fv(modelView,1,false,view,0);
-    glUniform1f(fog, original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
+    glUniform1f(fog, selectionPreview?660:original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
     glEnableVertexAttribArray(vertex);
     glEnableVertexAttribArray(rgb);
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
@@ -652,15 +746,19 @@ final class Scene implements GLSurfaceView.Renderer {
       if(historyUsed) drawHistory(tick!=historyTick);
       render(g);
       if(opening)captureHistory(tick);
-        if(host.frameProbeGame==g && host.screen==Main.PLAY && original!=null){
+        if(host.frameProbeGame==g && ((host.screen==Main.PLAY&&original!=null)||host.screen==Main.SELECT)){
           // Compare the post-render state of this exact game, not a UI label.
-          String state="case="+host.frameProbeCase+" camera="+original.chain.camera.mode
-              +" opening="+(original.opening()?1:0)+" wait="+(g.wait?1:0)
+          String state="case="+host.frameProbeCase+" camera="+(original==null?0:original.chain.camera.mode)
+              +" opening="+(original!=null&&original.opening()?1:0)+" wait="+(g.wait?1:0)
               +" head="+g.head+" heading="+g.heading+" queue="+g.queue+" dirs="+g.dirs+" area="+g.area
               +" turns="+g.turnEvents+" turn="+g.lastRelativeTurn+" turn_heading="+g.lastTurnHeading
               +" triangles="+(count/18)+" lines="+(lineCount/12)
               +" matrix="+Integer.toHexString(java.util.Arrays.hashCode(vp))
-              +" intro="+tick+" fbmode="+cam.introFramebufferMode()+" history="+(historyUsed?1:0);
+              +" intro="+Math.max(0,tick)+" fbmode="+(cam==null?0:cam.introFramebufferMode())
+              +" history="+(historyUsed?1:0)+" screen="+host.screen
+              +" grid="+g.n+" terrain="+g.rawMode+" holes="+probeHole+" hole_faces="+probeHoleFaces
+              +" soft="+probeWallSoft+" hard="+probeWallHard+" small="+probeEnergy+" large="+probeMax
+              +" channel="+probeChannel;
           if(!state.equals(lastProbeFrame)){
             lastProbeFrame=state;
             android.util.Log.i("SnakesProbe",state);

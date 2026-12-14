@@ -13,9 +13,8 @@ final class TouchProbe {
 
   private float[] point(float fx,float fy){
     // Same projected 240x320 playfield as the gesture router.
-    float fw=Math.min(hud.W,hud.H*.75f), fh=Math.min(hud.H,hud.W/.75f);
-    float top=(hud.H-fh)*.1f, visible=Math.min(fh,hud.H-108-top);
-    return new float[]{((hud.W-fw)*.5f+fw*fx)*hud.unit,(top+visible*fy)*hud.unit};
+    TouchControls.Field area=TouchControls.field(hud.W,hud.H,hud.H-108);
+    return new float[]{(area.x+area.w*fx)*hud.unit,(area.y+area.h*fy)*hud.unit};
   }
 
   private void send(int action,int index,int[] ids,float[]... locations){

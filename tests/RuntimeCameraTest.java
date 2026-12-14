@@ -9,6 +9,20 @@ class RuntimeCameraTest {
     int rgb=n*0x111;
     assert OriginalFrameBuffer.multiply444(rgb,14)==decay[n]*0x111 : "RGB444 "+n;
   }
+  assert java.util.Arrays.equals(BoardGeometry.terrainRim(false),new int[]{-4096,-4096,4096,-4096,4096,4096,-4096,4096});
+  assert java.util.Arrays.equals(BoardGeometry.terrainRim(true),new int[]{-4096,-2364,-4096,2364,0,4729,4096,2364,4096,-2364,0,-4729});
+  assert BoardGeometry.WALL_TOP_Q12==8192;
+  assert BoardGeometry.wallHeight()==.5f;
+  // Adjacent regular hexes share the full edge; diagonal error is the original
+  // one-Q12 rounding residue, not the old 0.19-cell inset seam.
+  int[] hexRim=BoardGeometry.terrainRim(true);
+  assert hexRim[6]-hexRim[2]==8192 && hexRim[7]==hexRim[3];
+  assert Math.abs(hexRim[5]-(2*3547+hexRim[1]))==1;
+  assert Math.abs(hexRim[7]-(2*3547+hexRim[11]))==1;
+  // Ordinary energy is archive resource index 0, not a shrunken huge variant.
+  java.nio.ByteBuffer ordinary=java.nio.ByteBuffer.wrap(Files.readAllBytes(Paths.get("assets/original/pickup.bix"))).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+  assert ordinary.getInt(4)==1 && ordinary.getInt(8)==12 && ordinary.getInt(156)==20;
+  assert PickupMesh.VERTICES.length/3==14 && PickupMesh.FACES.length/3==24;
   int tested=0;
   for(String name:Files.readAllLines(Paths.get("assets/order"))){
    name=name.trim();if(name.isEmpty())continue;
@@ -16,6 +30,49 @@ class RuntimeCameraTest {
     Game g=new Game(m,l,name,id->{});
     int level=OriginalCamera.levelCameraByte(Files.readAllBytes(Paths.get("assets/original",name+".dat")));
     RuntimeCamera c=new RuntimeCamera(g,level,0);
+    if(name.equals("level-07")||name.equals("level-20")){
+      assert g.dirs==6;
+      for(int f=0;f<2;f++){
+        int p=g.idx(3,6,f),q=g.idx(3,7,f);
+        assert Math.round(g.x(p)*4096)==12288;
+        assert Math.round(g.x(q)*4096)==14336;
+        assert Math.round(g.z(p)*4096)==21282;
+        assert Math.round(g.z(q)*4096)==24829;
+        assert Math.round(g.dz(q,p)*4096)==3547;
+      }
+    }
+    if(name.equals("level-17")||name.equals("level-20")){
+      int z=name.equals("level-17")?8:0;
+      assert g.rawMode==7;
+      assert g.tile(g.idx(0,z,0))==7 && g.tile(g.idx(0,z,1))==7;
+      assert g.gap(g.idx(0,z,0)) && g.gap(g.idx(0,z,1));
+    }
+    if(name.equals("level-36_boss6")){
+      // Original CLevel 0x3bf6c..0x3bfcc copies the type-7 terrain-hole flag
+      // to the opposite face even when that face has a different base type.
+      int lower=g.idx(0,0,0),upper=g.idx(0,0,1);
+      assert g.tile(lower)==-1 && g.tile(upper)==7;
+      assert g.gap(lower) && g.gap(upper);
+    }
+    int expectedHoles=name.equals("bonus_06")?2833:name.equals("level-35")?2435:name.equals("level-36_boss6")?1754:-1;
+    if(expectedHoles>=0){
+      int holes=0;
+      for(int pos=0;pos<g.area;pos++){
+        assert g.gap(pos)==g.gap(pos+g.area);
+        if(g.gap(pos))holes++;
+      }
+      assert holes==expectedHoles : name+" actual hole count";
+    }
+    RuntimeCamera geometryOnly=new RuntimeCamera(g,level,0,true);
+    int previewCenter=g.idx(g.n/2,g.n/2,g.head/g.area);
+    geometryOnly.beginGeometryAt(g.x(previewCenter),g.z(previewCenter));
+    float[] selectPos=new float[3];
+    for(int row=0;row<g.n;row++)for(int col=0;col<g.n;col++){
+      int p=g.idx(col,row,g.head/g.area);
+      float x=g.x(p)-g.x(previewCenter),z=g.z(p)-g.z(previewCenter);
+      geometryOnly.beginCell(x,z);geometryOnly.world(g,x,0,z,selectPos);geometryOnly.endCell();
+      for(float value:selectPos)assert Float.isFinite(value) : name+" invalid preview cell";
+    }
     float[] vp=new float[16],view=new float[16],pos=new float[3];
     assert c.opening()&&c.introTerrainFlag();
     for(int i=1;i<=133;i++){
@@ -33,6 +90,19 @@ class RuntimeCameraTest {
     assert OriginalFrameBuffer.unpack444(prior[0])==0xddd;
     assert OriginalFrameBuffer.unpack444(prior[1])==0x123;
     c.beginGeometry(g);
+    if((name.equals("level-17")||name.equals("level-20"))&&g.rawMode==7){
+      // A cell straddling a column boundary must use one tangent frame, not
+      // two separate world-column samples at the left/right extremities.
+      float x=(float)Math.floor(c.geometryX)-c.geometryX,z=0;
+      float[] center=new float[3],left=new float[3],right=new float[3];
+      c.beginCell(x,z);c.world(g,x,0,z,center);
+      c.world(g,x-.375f,0,z,left);c.world(g,x+.375f,0,z,right);c.endCell();
+      int[] cellRef=c.terrain.localMatrix(Math.round((c.geometryX+x)*4096));
+      assert Math.abs(center[0]-cellRef[3]/4096f)<.0003f;
+      assert Math.abs(center[1]-cellRef[7]/4096f)<.0003f;
+      for(int a=0;a<3;a++)assert Math.abs((left[a]+right[a])*0.5f-center[a])<.0003f : name+" rigid cell";
+      assert !c.matrixForCell;
+    }
     if(g.rawMode==2){
       // A tile edge straddling the former modulo seam must remain one edge.
       float[] a=new float[3],b=new float[3];float half=g.n/2f;

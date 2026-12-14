@@ -15,7 +15,8 @@ def parse_frames(text):
             r"case=\d+ camera=\d+ opening=[01] wait=[01] head=\d+ heading=\d+ "
             r"queue=-?\d+ dirs=\d+ area=\d+ turns=\d+ turn=-?\d+ "
             r"turn_heading=\d+ triangles=\d+ lines=\d+ matrix=[0-9a-f]+ "
-            r"intro=\d+ fbmode=\d+ history=[01]",
+            r"intro=\d+ fbmode=\d+ history=[01] screen=\d+ grid=\d+ terrain=\d+ "
+            r"holes=\d+ hole_faces=\d+ soft=\d+ hard=\d+ small=\d+ large=\d+ channel=\d+",
             line,
         ):
             continue
@@ -56,7 +57,7 @@ def changed_fraction(a, b, channel_delta=20):
 
 def main():
     frames = parse_frames((root / "state.txt").read_text())
-    assert set(frames) == set(range(1, 20)), frames.keys()
+    assert set(frames) == set(range(1, 32)), frames.keys()
     multi=(root/"multitouch.txt").read_text()
     passes=set(re.findall(r"^PASS scenario=([1-4]) entry=hud_dispatch distinct_ids=11,23$",multi,re.MULTILINE))
     assert passes==set("1234"),multi
@@ -74,6 +75,25 @@ def main():
         f["camera"] == 6 and f["wait"] == 1 and f["turns"] == 0 for f in camera_tap[1:]
     ), ("camera gesture failed or consumed a turn", camera_tap)
 
+    # Structural classification comes from the Android renderer, not pixel color.
+    map_checks = {
+        20: lambda f: f["dirs"]==6 and f["terrain"]==2,
+        21: lambda f: f["terrain"]==7 and f["holes"]>0,
+        22: lambda f: f["dirs"]==6 and f["terrain"]==7,
+        23: lambda f: f["holes"]>0,
+        24: lambda f: f["small"]>0 and f["large"]>0,
+        25: lambda f: f["channel"]>1,
+        26: lambda f: f["soft"]>0 and f["hard"]>0,
+    }
+    for case_id, check in map_checks.items():
+        assert any(f["screen"]==1 and f["triangles"]>0 and check(f) for f in frames[case_id]),(case_id,frames[case_id])
+    for case_id in range(27,32):
+        assert all(f["screen"]==4 and f["triangles"]>0 for f in frames[case_id]),(case_id,frames[case_id])
+    for case_id in (27,28,29):
+        assert all(f["grid"]==64 and f["dirs"]==6 for f in frames[case_id]), (case_id,frames[case_id])
+    assert all(f["dirs"]==4 for f in frames[30]),frames[30]
+    assert all(f["terrain"]==7 for f in frames[31]),frames[31]
+
     controls = {}
     for case_id, face, dirs, camera, turn in (
         (9,1,4,None,-1), (10,0,4,7,1), (11,1,6,10,-1),
@@ -90,6 +110,9 @@ def main():
 
     expected = {"opening-wireframe", "opening-transition", "curved-level17",
                 "live-level03", "level03-moving", *(f"level01-intro-{i}" for i in (99,100,132,133)),
+                "map-hex07","map-curve17","map-curve-hex20","map-boss36-holes",
+                "object-energy01","object-channel23","object-walls03",
+                "select-bonus06","select-level35","select-boss36","select-square01","select-curved20",
                 *(f"level03-camera{i}" for i in range(5))}
     files = {f.stem: f for f in root.glob("*.png")}
     assert set(files) == expected, files.keys()
@@ -129,7 +152,8 @@ def main():
     assert movement > .002, ("live playfield did not visibly change", movement)
     (root / "metrics.json").write_text(json.dumps(
         dict(frames=metrics, camera_matrices=matrices, camera_pair_delta=comparisons,
-             movement_delta=movement, controls=controls), indent=2))
+             movement_delta=movement, controls=controls, 
+             map_states={key: frames[key][-1] for key in range(20,32)}), indent=2))
 
 if __name__ == "__main__":
     main()

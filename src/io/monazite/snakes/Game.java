@@ -175,12 +175,18 @@ final class Game {
     return map[p] - 1;
   }
 
+  // CLevel placement 0x35bc0..0x35c1c: x+=2048 on odd rows,
+  // and raw grid Q12 z is multiplied by 3547 then shifted right 12.
+  float gridRowSpacing() { return dirs == 6 ? 3547 / 4096f : 1f; }
+
+  float gridRowOffset(int row) { return dirs == 6 ? (row & 1) * .5f : 0f; }
+
   float x(int p) {
-    return p % n + (dirs == 6 && ((p / n) & 1) == 1 ? .5f : 0);
+    return p % n + gridRowOffset(p % area / n);
   }
 
   float z(int p) {
-    return p % area / n * (dirs == 6 ? .8660254f : 1);
+    return (p % area / n) * gridRowSpacing();
   }
 
   float delta(float v, float span) {
@@ -192,7 +198,7 @@ final class Game {
   }
 
   float dz(int p, int q) {
-    return delta(z(p) - z(q), n * (dirs == 6 ? .8660254f : 1));
+    return delta(z(p) - z(q), n * gridRowSpacing());
   }
 
   int next(int p, int d) {

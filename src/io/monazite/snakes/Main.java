@@ -198,8 +198,8 @@ public class Main extends Activity {
     gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
     hud = new Hud();
     FrameLayout root = new FrameLayout(this);
-    root.addView(gl);
-    root.addView(hud);
+    root.addView(gl,new FrameLayout.LayoutParams(-1,-1));
+    root.addView(hud,new FrameLayout.LayoutParams(-1,-1));
     setContentView(root);
     // Debug-signed test builds expose a deterministic frame selector for the
     // emulator only. Normal launches and release builds ignore these extras.
@@ -208,11 +208,12 @@ public class Main extends Activity {
       if(probe!=null){
         for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
           camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
-          open(i);
+          boolean preview=getIntent().getBooleanExtra("probe_select",false);
+          if(preview)choose(levels.indexOf(i));else open(i);
           frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
           multiTouchProbe=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_multitouch",0)));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
-          renderProbe=ticks>=0;
+          renderProbe=ticks>=0||preview;
           if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
           if(frameProbeCase!=0)frameProbeGame=game;
           break;
@@ -512,6 +513,35 @@ public class Main extends Activity {
     }
     int layoutScreen=-1, focus=-1, focusScreen=-1;
     boolean keyFocus;
+    String lastProbePoints;
+    private void probePoints(){
+      if(frameProbeGame!=game||screen!=PLAY||!hasWindowFocus())return;
+      TouchControls.Field area=TouchControls.field(W,H,H-108);
+      if(area==null)return;
+      int[] origin=new int[2];
+      getLocationOnScreen(origin);
+      String points="POINTS case="+frameProbeCase
+          +" left="+coord(area,.17f,.46f,origin)
+          +" right="+coord(area,.83f,.46f,origin)
+          +" camera="+coord(area,.50f,.09f,origin)
+          +" origin="+origin[0]+","+origin[1]+" size="+getWidth()+","+getHeight();
+      if(!points.equals(lastProbePoints)){
+        lastProbePoints=points;
+        android.util.Log.i("SnakesProbeInput",points);
+      }
+    }
+
+    private String coord(TouchControls.Field area,float x,float y,int[] origin){
+      return (origin[0]+Math.round((area.x+area.w*x)*unit))
+          +","+(origin[1]+Math.round((area.y+area.h*y)*unit));
+    }
+
+    private void probeRoute(String phase,int pointer,TouchControls.Action action,float x,float y){
+      if(frameProbeGame!=game)return;
+      android.util.Log.i("SnakesProbeInput","ROUTE case="+frameProbeCase+" "+phase
+          +" id="+pointer+" action="+action+" x="+x+" y="+y
+          +" screen="+screen+" layout="+layoutScreen+" frozen="+renderProbe);
+    }
     final class MenuTouch {
       final RectF bounds;
       final int screen;
@@ -526,6 +556,7 @@ public class Main extends Activity {
     Hud() {
       super(Main.this);
       setFocusable(true);
+      setClickable(true);
     }
 
     void rect(Canvas c, float x, float y, float w, float h, float radius, int color) {
@@ -1008,7 +1039,7 @@ public class Main extends Activity {
             clearInput();
             screen = COMPLETE;
           }
-        } else if (screen == MENU || screen == INTRO || screen == SELECT) {
+        } else if (!renderProbe && (screen == MENU || screen == INTRO || screen == SELECT)) {
           game.clock += dt;
           game.visualClock += dt;
           if (screen == INTRO) {
@@ -1019,6 +1050,7 @@ public class Main extends Activity {
         if (screen == PLAY) {
           if(game.runtimeCamera==null || !game.runtimeCamera.opening()){
             play(c);
+            probePoints();
             if(multiTouchProbe!=0&&game.wait&&!renderProbe){
               int scenario=multiTouchProbe;
               multiTouchProbe=0;
@@ -1062,12 +1094,16 @@ public class Main extends Activity {
         if(unit<=0) return true;
         float x=e.getX(i)/unit,y=e.getY(i)/unit;
         if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
-          if(layoutScreen!=screen)return true;
+          if (layoutScreen!=screen){
+            probeRoute("stale-layout",id,null,x,y);
+            return true;
+          }
           for(int j=bounds.size()-1;j>=0;j--){
             RectF rect=bounds.get(j);
             if(!rect.contains(x,y))continue;
             if(screen==PLAY){
               TouchControls.Action action=playBindings.get(j);
+              probeRoute("down-control",id,action,x,y);
               if(action!=null)startPlayTouch(id,action,x,y);
             }else if(kind==MotionEvent.ACTION_DOWN){
               keyFocus=false;
@@ -1077,6 +1113,7 @@ public class Main extends Activity {
           }
           if(screen==PLAY){
             TouchControls.Action action=TouchControls.gesture(x,y,W,H,H-108,game.dirs,game.wait);
+            probeRoute("down-playfield",id,action,x,y);
             if(action!=null)startPlayTouch(id,action,x,y);
           }
         }else if(kind==MotionEvent.ACTION_MOVE){
@@ -1087,6 +1124,7 @@ public class Main extends Activity {
         }else if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_POINTER_UP){
           releaseInput(id);
           PlayTouch touch=playTouches.remove(id);
+          probeRoute("up",id,touch==null?null:touch.action,x,y);
           if(touch!=null&&screen==PLAY&&touch.target==game){
             touch.track(x,y);
             if(!touch.dragged)playPress(id,touch.action);
