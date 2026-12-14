@@ -433,7 +433,16 @@ final class Scene implements GLSurfaceView.Renderer {
     if(rigidSnakeColumns)original.endCell();
   }
 
+  java.util.ArrayList<double[][]> bodyFaceAudit; // JVM audit only
   void faceSet(int[] faces, int color) {
+    if(bodyFaceAudit!=null&&faces==SnakeMesh.BODY_F){
+      double[][] pair=new double[10][3];
+      for(int k=0;k<10;k++){
+        float[] pts=rigidSnakeColumns?snakePartWorld:part;
+        for(int j=0;j<3;j++)pair[k][j]=pts[3*k+j];
+      }
+      bodyFaceAudit.add(pair);
+    }
     for (int j = 0; j < faces.length; j += 3) {
       int a = 3 * faces[j], b = 3 * faces[j + 1], c = 3 * faces[j + 2];
       float ux = part[b] - part[a],
