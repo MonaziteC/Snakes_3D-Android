@@ -35,9 +35,9 @@ wait_frame(){
   return 1
 }
 start(){
-  local level="$1" mode="$2" ticks="$3" case_id="$4"
+  local level="$1" mode="$2" ticks="$3" case_id="$4" hold_opening="${5:-true}"
   adb shell am force-stop io.monazite.snakes
-  adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_camera "$mode" --ei probe_ticks "$ticks" --ei probe_case "$case_id"
+  adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_camera "$mode" --ei probe_ticks "$ticks" --ei probe_case "$case_id" --ez probe_wait "$hold_opening"
 }
 snap(){ adb exec-out screencap -p > "build/emulator-frames/$1.png"; }
 capture(){
@@ -75,6 +75,11 @@ capture_select level-35 28 select-level35
 capture_select level-36_boss6 29 select-boss36
 capture_select level-01 30 select-square01
 capture_select level-20 31 select-curved20
+# This live run uses normal auto start, never sends a tap or key.
+start level-03 0 -1 46 false
+wait_frame '^case=46 camera=[0-9]+ opening=1 '
+wait_frame '^case=46 camera=[0-9]+ opening=0 wait=0 .* turns=0 '
+snap live-level03-auto-start
 start level-03 0 -1 9
 wait_frame '^case=9 camera=[0-9]+ opening=0 wait=1 '
 snap live-level03

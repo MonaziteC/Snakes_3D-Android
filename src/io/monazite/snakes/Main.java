@@ -32,6 +32,7 @@ public class Main extends Activity {
   private boolean playTouchStream;
   private final int[] hudScreenOrigin=new int[2];
   boolean renderProbe;
+  private boolean holdAtOpeningForProbe;
   // Set only on a debuggable, explicitly selected emulator game.
   int frameProbeCase, multiTouchProbe;
   volatile Game frameProbeGame;
@@ -215,6 +216,7 @@ public class Main extends Activity {
           boolean preview=getIntent().getBooleanExtra("probe_select",false);
           if(preview)choose(levels.indexOf(i));else open(i);
           frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
+          holdAtOpeningForProbe=frameProbeCase!=0&&getIntent().getBooleanExtra("probe_wait",false);
           multiTouchProbe=Math.max(0,Math.min(6,getIntent().getIntExtra("probe_multitouch",0)));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
           renderProbe=ticks>=0||preview;
@@ -419,6 +421,10 @@ public class Main extends Activity {
       local.recycle();
       if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL)playTouchStream=false;
     }
+  }
+
+  private boolean canAutoStartAfterOpening() {
+    return running&&multiTouchProbe==0&&!(holdAtOpeningForProbe&&frameProbeGame==game);
   }
 
   private void clearInput() {
@@ -1050,11 +1056,11 @@ public class Main extends Activity {
           } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
             game.visualClock+=dt;
             game.runtimeCamera.update(game,dt,camera);
-            if(running&&multiTouchProbe==0)game.startAfterOpening(!game.runtimeCamera.opening());
+            if(canAutoStartAfterOpening())game.startAfterOpening(!game.runtimeCamera.opening());
           } else {
             // A same-Game reset becomes eligible only after its respawn controller
             // actually calls reset. Pause/resume does not create a fresh spawn.
-            boolean justStarted=running&&multiTouchProbe==0&&game.runtimeCamera!=null
+            boolean justStarted=canAutoStartAfterOpening()&&game.runtimeCamera!=null
                 &&game.startAfterOpening(true);
             if(!justStarted)game.advance(dt);
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
