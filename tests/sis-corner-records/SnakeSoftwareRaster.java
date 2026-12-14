@@ -10,6 +10,7 @@ final class SnakeSoftwareRaster {
   final byte[] owner=new byte[W*H];
   final float[] depth=new float[W*H];
   int removed,guarded;
+  static boolean multiSample;
   SnakeSoftwareRaster(){Arrays.fill(depth,Float.POSITIVE_INFINITY);}
   static final class V {
     final double[] h;
@@ -63,10 +64,14 @@ final class SnakeSoftwareRaster {
     int x0=Math.max(0,(int)Math.floor(Math.min(ax,Math.min(bx,cx)))),x1=Math.min(W-1,(int)Math.ceil(Math.max(ax,Math.max(bx,cx))));
     int y0=Math.max(0,(int)Math.floor(Math.min(ay,Math.min(by,cy)))),y1=Math.min(H-1,(int)Math.ceil(Math.max(ay,Math.max(by,cy))));
     for(int y=y0;y<=y1;y++)for(int x=x0;x<=x1;x++){
-      double u=edge(bx,by,cx,cy,x+.5,y+.5)/d,v=edge(cx,cy,ax,ay,x+.5,y+.5)/d,w=1-u-v;
-      if(u<0||v<0||w<0)continue;
-      float z=(float)(u*a.z()+v*b.z()+w*c.z());int i=y*W+x;
-      if(z<depth[i]){depth[i]=z;owner[i]=(byte)label;}
+      int samples=multiSample?4:1;
+      for(int j=0;j<samples;j++){
+        double px=x+(samples==1?.5:(j&1)==0?.25:.75),py=y+(samples==1?.5:j<2?.25:.75);
+        double u=edge(bx,by,cx,cy,px,py)/d,v=edge(cx,cy,ax,ay,px,py)/d,w=1-u-v;
+        if(u<0||v<0||w<0)continue;
+        float z=(float)(u*a.z()+v*b.z()+w*c.z());int i=y*W+x;
+        if(z<depth[i]){depth[i]=z;owner[i]=(byte)label;}
+      }
     }
   }
   static int[] maskDiff(SnakeSoftwareRaster a,SnakeSoftwareRaster b){
@@ -110,6 +115,22 @@ final class SnakeSoftwareRaster {
       }
     }
     return count;
+  }
+  static String componentStats(byte[] pix) {
+    boolean[] done=new boolean[pix.length];int[] q=new int[pix.length];ArrayList<String> out=new ArrayList<>();
+    for(int i=0;i<pix.length;i++)if(pix[i]!=0&&!done[i]){
+      int s=0,e=1;q[0]=i;done[i]=true;int ax=240,bx=0,ay=320,by=0;int[] types=new int[5];
+      while(s<e){
+        int u=q[s++],x=u%W,y=u/W;
+        ax=Math.min(ax,x);bx=Math.max(bx,x);ay=Math.min(ay,y);by=Math.max(by,y);types[pix[u]]++;
+        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+          int a=x+dx,b=y+dy;if(a<0||a>=W||b<0||b>=H)continue;
+          int p=b*W+a;if(pix[p]==0||done[p])continue;done[p]=true;q[e++]=p;
+        }
+      }
+      out.add(e+"@("+ax+","+ay+".."+bx+","+by+") types="+Arrays.toString(types));
+    }
+    return out.toString();
   }
   static SnakeSoftwareRaster actual(Scene source,float[] vp,boolean enable,boolean tail){
     SnakeSoftwareRaster s=new SnakeSoftwareRaster();
