@@ -1000,7 +1000,7 @@ public class Main extends Activity {
                       "自动保存至当前关卡起点"
                     }
                     : new String[] {
-                      "Middle: tap left/right to steer; tap center to start",
+                      "Middle: tap left/right to steer; starts after the opening",
                       "Lower: hold left/right to slow/boost; tap center for power",
                       "Upper: hold sides to look; tap center to change view",
                       "Hex: hold middle center and tap a side to turn sharply",
@@ -1050,8 +1050,13 @@ public class Main extends Activity {
           } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
             game.visualClock+=dt;
             game.runtimeCamera.update(game,dt,camera);
+            if(running&&multiTouchProbe==0)game.startAfterOpening(!game.runtimeCamera.opening());
           } else {
-            game.advance(dt);
+            // A same-Game reset becomes eligible only after its respawn controller
+            // actually calls reset. Pause/resume does not create a fresh spawn.
+            boolean justStarted=running&&multiTouchProbe==0&&game.runtimeCamera!=null
+                &&game.startAfterOpening(true);
+            if(!justStarted)game.advance(dt);
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
           }
           if (game.over) {

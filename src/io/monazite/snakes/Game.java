@@ -62,6 +62,7 @@ final class Game {
   int turnEvents, lastRelativeTurn, lastTurnHeading;
   int queueOwner=-1, secondOwner=-1;
   boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
+  private boolean automaticStartPending;
   float energy = 100,
       fuel = 100,
       shield,
@@ -245,6 +246,7 @@ final class Game {
     flip = peek = 0;
     launching = true;
     wait = true;
+    automaticStartPending = true;
     boost = brake = false;
   }
 
@@ -749,6 +751,16 @@ final class Game {
       boost = brake = false;
     }
     if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
+  }
+
+  // Android opt-in: consume one fresh spawn only after its opening has finished.
+  // A paused or background Activity must not call this gate.
+  boolean startAfterOpening(boolean openingFinished) {
+    if(!automaticStartPending||!openingFinished||done||over)return false;
+    automaticStartPending=false;
+    if(!wait)return false;
+    wait=false;
+    return true;
   }
 
   void advance(float dt) {
