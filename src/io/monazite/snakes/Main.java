@@ -986,7 +986,8 @@ public class Main extends Activity {
       float barY=p.playBarY,barW=p.barWidth(),barH=p.barHeight();
       PlayScorePlacement score=new PlayScorePlacement(W,barY+barH);
       numbers(c, game.score, score.digitsX, score.top, 7, PlayScorePlacement.DIGIT_W);
-      text(c, "×"+game.multi,score.multiX,score.multiY,17,cyan,PlayScorePlacement.MULTI_W);
+      hudVectors.multiplier(c, game.multi, score.multiX-PlayScorePlacement.MULTI_W*.5f,
+          score.top, PlayScorePlacement.MULTI_W, cyan);
       sprite(c, "evolver_bar-empty", 0, 1, p.barX, barY, barW, barH);
       float f =
           game.bonus ? game.time / game.limit : max(0, 1 - game.progress / (float) game.target);

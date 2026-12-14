@@ -8,12 +8,22 @@ import android.graphics.Path;
 final class OriginalHudVectors {
   private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Frame[] digits=new Frame[10];
-  private final Path colon=new Path();
+  private final Path colon=new Path(),multiplyCross=new Path();
   OriginalHudVectors(){
     // The Android m:ss display used a typeface colon; native digit atlas has
     // none. Use two square dots matching the open digit's original weight.
     colon.addRect(1.25f,4,2.75f,5.5f,Path.Direction.CW);
     colon.addRect(1.25f,8.5f,2.75f,10,Path.Direction.CW);
+    // The SIS number atlas has no multiplication glyph. Match its diagonal stroke
+    // weight with two filled, squared slashes, keeping color and scale with digits.
+    cross(1,3,8,10);cross(8,3,1,10);
+  }
+  private void cross(float x0,float y0,float x1,float y1){
+    float dx=x1-x0,dy=y1-y0,r=.88f/(float)Math.hypot(dx,dy);
+    float nx=-dy*r,ny=dx*r;
+    multiplyCross.moveTo(x0+nx,y0+ny);multiplyCross.lineTo(x1+nx,y1+ny);
+    multiplyCross.lineTo(x1-nx,y1-ny);multiplyCross.lineTo(x0-nx,y0-ny);
+    multiplyCross.close();
   }
   private static final class Frame {
     final Path[] paths;
@@ -52,6 +62,18 @@ final class OriginalHudVectors {
     if(digits[digit]==null)digits[digit]=new Frame(OriginalHudVectorSource.DIGITS[digit]);
     float s=Math.min(maxW/15,maxH/14);
     frame(c,digits[digit],x+(maxW-15*s)*.5f,y+(maxH-14*s)*.5f,s,tint,shade);
+  }
+  void multiplier(Canvas c,int n,float left,float top,float width,int tint){
+    String value=MultiplierReadout.value(n);
+    float s=MultiplierReadout.scale(value.length(),width);
+    float full=MultiplierReadout.sourceWidth(value.length())*s;
+    float x=left+(width-full)*.5f,y=top+(14-14*s)*.5f;
+    final int save=c.save();c.translate(x,y);c.scale(s,s);
+    try{ink.setColor(tint);c.drawPath(multiplyCross,ink);}finally{c.restoreToCount(save);}
+    x+=MultiplierReadout.PREFIX*s;
+    for(int i=0;i<value.length();i++){
+      digit(c,value.charAt(i)-'0',x,y,15*s,14*s,tint,15);x+=15*s;
+    }
   }
   void remainingLabel(Canvas c,int leftSeconds,float x,float centerY,float maxWidth,int tint){
     int secs=Math.max(0,leftSeconds), mins=secs/60;
