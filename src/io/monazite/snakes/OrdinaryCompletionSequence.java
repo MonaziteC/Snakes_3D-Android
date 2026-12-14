@@ -27,7 +27,6 @@ final class OrdinaryCompletionSequence {
   boolean active(){return state!=NEXT;}
   // Phase 2 is entered by callback 64; its flags are first *written* by 65.
   boolean fieldFilter(){return state==6 && updates>=65;}
-  static boolean plainOutline(int type,boolean occupied){return type<0&&!occupied;}
   int transferQ(){return phaseTicks<8?2*phaseTicks:phaseTicks+8;}
   // 22c20/22c38 applied at original 240x320; 2eb20-2eb84 is signed lerp.
   int clockX(){return 3+((76*Math.min(16,transferQ()))>>4);}

@@ -14,8 +14,8 @@ final class CompletionVisualCueTest {
     g.time=remaining;g.progress=g.target;g.score=1000;g.checkCompletion();
     int award=((int)Math.ceil(remaining))*10,score=g.score;
     eq(score,1000+award);
-    near(g,64);yes(!g.completionScene.fieldFilter());
-    near(g,65);yes(g.completionScene.fieldFilter());
+    near(g,64);yes(!g.completionScene.fieldFilter()&&!OriginalOpeningMaterial.snakeOutline(g)&&!OriginalOpeningMaterial.terrainOutline(g,false));
+    near(g,65);yes(g.completionScene.fieldFilter()&&OriginalOpeningMaterial.snakeOutline(g)&&OriginalOpeningMaterial.terrainOutline(g,false));
     OrdinaryCompletionSequence s=g.completionScene;
     eq(OriginalOpeningMaterial.edgeColor(s.fieldFilter()),0x888888);
     near(g,120); eq(s.phase,remaining==0?5:4);
@@ -35,9 +35,8 @@ final class CompletionVisualCueTest {
     finish("level-03",19.75f);finish("level-03",0);finish("level-20",19.75f);
     Game b=OrdinaryCompletionSceneTest.stage("bonus_01");
     b.time=0;b.checkCompletion();yes(b.done&&!b.completionActive());
-    yes(OrdinaryCompletionSequence.plainOutline(-1,false));
-    yes(!OrdinaryCompletionSequence.plainOutline(-1,true));
-    for(int type:new int[]{0,1,2,3,4,5,6,7,15,17})yes(!OrdinaryCompletionSequence.plainOutline(type,false));
+    yes(!OriginalOpeningMaterial.snakeOutline(b));
+    yes(!OriginalOpeningMaterial.terrainOutline(b,false));
     BufferedImage clock=ImageIO.read(new File("assets/sprites/clock.png"));
     eq(clock.getWidth(),22);eq(clock.getHeight(),198);
     // Same original 22x22 asset GL/HUD consumes: dial changes pixel ink, not just a label.

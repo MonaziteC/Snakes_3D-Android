@@ -45,7 +45,6 @@ final class Scene implements GLSurfaceView.Renderer {
   int previousScreen=-1;
   final float[] orthoProj=new float[16];
   int[] pathColors=new int[0];
-  private boolean[] completionRouteMask=new boolean[0];
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
   static boolean edgeMapCellExists(Game g,int x,int z){return x>=0&&x<g.n&&z>=0&&z<g.n;}
@@ -488,8 +487,7 @@ final class Scene implements GLSurfaceView.Renderer {
   void snake(Game g, float ox, float oz,float presentationFrac) {
     // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
     rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
-    boolean introMaterial = nativeFaceWorld && (OriginalOpeningMaterial.active(g)
-        || g.completionScene!=null && g.completionScene.fieldFilter());
+    boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.snakeOutline(g);
     int color = OriginalOpeningMaterial.faceColor(introMaterial, g.shield > 0);
     int edgeColor = OriginalOpeningMaterial.edgeColor(introMaterial);
     int targetFace=g.face(g.head);
@@ -700,7 +698,8 @@ final class Scene implements GLSurfaceView.Renderer {
       if(curveWall)original.beginCurvedWallGeometry(g,presentationFrac);
       else original.beginGeometry(g,presentationFrac,elapsed>=0);
     }
-    final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
+    final boolean wireBoard=!selectionPreview&&original!=null&&
+        OriginalOpeningMaterial.terrainOutline(g,original.introTerrainFlag());
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
@@ -771,22 +770,14 @@ final class Scene implements GLSurfaceView.Renderer {
     int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);
     float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
-    final boolean completionField=!selectionPreview&&g.completionScene!=null&&g.completionScene.fieldFilter();
-    if(completionField){
-      if(completionRouteMask.length!=g.colors.length)completionRouteMask=new boolean[g.colors.length];
-      else java.util.Arrays.fill(completionRouteMask,false);
-    }
     if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
     System.arraycopy(g.colors,0,pathColors,0,pathColors.length);
     int pulse = (int)(time*8); // provisional cadence; original rate not yet recovered
     for(Game.Rule rule:g.rules) if(rule.on && rule.point>=0) {
       int[] path=g.routes[rule.point]; int remaining=path.length-rule.progress;
-      if(path.length>1||completionField)for(int k=rule.progress;k<path.length;k++) {
-        int p=path[k];
-        if(p>=0&&p<pathColors.length){
-          if(path.length>1)pathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
-          if(completionField)completionRouteMask[p]=true;
-        }
+      if(path.length>1) for(int k=rule.progress;k<path.length;k++) {
+        int p=path[k]; if(p>=0&&p<pathColors.length)
+          pathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
       }
     }
     final Game.WhiteDraw[] white=g.whiteDrawSnapshot();
@@ -820,15 +811,7 @@ final class Scene implements GLSurfaceView.Renderer {
         if(t==2||t==3) {
           int pulseQ12=OriginalSpeedTile.pulse(g.ticks);
           terrainRing(x,z,0,OriginalSpeedTile.color(t,pulseQ12),hex,OriginalSpeedTile.scale(pulseQ12));
-        } else if(OriginalFloorSurface.ordinaryTile(t)){
-          // Native 3607c/36e94 input tint and 35f68/36d80 outline opcode.
-          // Do not replace route, speed, wall or pickup dispatches in the completion adapter.
-          if(completionField&&!wireBoard&&OrdinaryCompletionSequence.plainOutline(t,completionRouteMask[p])){
-            terrainWire=true;
-            ordinaryTerrainFloor(x,z,0x888888,hex);
-            terrainWire=false;
-          }else ordinaryTerrainFloor(x,z,c,hex);
-        }
+        } else if(OriginalFloorSurface.ordinaryTile(t))ordinaryTerrainFloor(x,z,c,hex);
         else terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
