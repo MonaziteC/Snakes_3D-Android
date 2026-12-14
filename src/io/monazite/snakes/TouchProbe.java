@@ -9,12 +9,15 @@ import android.view.MotionEvent;
 final class TouchProbe {
   final Main.Hud hud;
   final long down=SystemClock.uptimeMillis();
+  int toolType=MotionEvent.TOOL_TYPE_FINGER;
+  long extraEventTime;
   TouchProbe(Main.Hud hud){this.hud=hud;}
 
   private float[] point(float fx,float fy){
     // The interaction field deliberately exceeds the clipped render canvas.
     TouchControls.Field area=TouchControls.field(hud.W,hud.H,hud.H-108);
-    return new float[]{(area.x+area.w*fx)*hud.unit,(area.y+area.h*fy)*hud.unit};
+    return new float[]{hud.viewport.left+(area.x+area.w*fx)*hud.unit,
+        hud.viewport.top+(area.y+area.h*fy)*hud.unit};
   }
 
   private void send(int action,int index,int[] ids,float[]... locations){
@@ -23,12 +26,12 @@ final class TouchProbe {
     int[] origin=new int[2];hud.getLocationOnScreen(origin);
     for(int i=0;i<ids.length;i++){
       props[i]=new MotionEvent.PointerProperties();
-      props[i].id=ids[i]; props[i].toolType=MotionEvent.TOOL_TYPE_FINGER;
+      props[i].id=ids[i]; props[i].toolType=toolType;
       coords[i]=new MotionEvent.PointerCoords();
       coords[i].x=locations[i][0]+origin[0]; coords[i].y=locations[i][1]+origin[1];
       coords[i].pressure=1; coords[i].size=1;
     }
-    MotionEvent event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),
+    MotionEvent event=MotionEvent.obtain(down,SystemClock.uptimeMillis()+extraEventTime,
         action|(index<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),
         ids.length,props,coords,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
     try { need(((Main)hud.getContext()).dispatchTouchEvent(event),"Activity did not accept action "+action); }
@@ -49,9 +52,36 @@ final class TouchProbe {
         float[] key=d.point(left?.05f:.95f,.60f);
         d.send(MotionEvent.ACTION_DOWN,0,p,key);
         need(!g.wait&&g.queue==(left?1:-1)&&g.queueOwner==11,"outer direct-touch area did not steer on press");
-        d.send(MotionEvent.ACTION_UP,0,p,key);
-        need(g.second==0,"direct touch repeated a turn on release");
-        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1");
+        float[] opposite=d.point(left?.95f:.05f,.60f);
+        d.send(MotionEvent.ACTION_POINTER_DOWN,1,both,key,opposite);
+        need(g.second==(left?-1:1)&&g.secondOwner==23,"second outer pointer lost rapid opposite turn");
+        d.send(MotionEvent.ACTION_POINTER_UP,0,both,key,opposite);
+        d.send(MotionEvent.ACTION_UP,0,q,opposite);
+        need(g.queue==(left?1:-1)&&g.queueOwner==11&&g.second==(left?-1:1)&&g.secondOwner==23,
+            "releasing a pointer altered already queued outer turns");
+        g.clearTurns();
+        float[] safe=d.point(.05f,.60f);
+        float[] outside={host.hud.viewport.left-1,safe[1]};
+        d.send(MotionEvent.ACTION_DOWN,0,p,outside);
+        d.send(MotionEvent.ACTION_UP,0,p,outside);
+        need(g.queue==0&&g.second==0,"Activity accepted a turn outside its left safe field");
+        float[] bar={safe[0],host.hud.viewport.top+(host.hud.H-54)*host.hud.unit};
+        d.send(MotionEvent.ACTION_DOWN,0,p,bar);
+        d.send(MotionEvent.ACTION_UP,0,p,bar);
+        need(g.queue==0&&g.second==0,"Activity accepted a turn on bottom bar");
+        int i=0;
+        for(int duration:new int[]{0,120,250}){
+          TouchProbe sample=new TouchProbe(host.hud);
+          sample.toolType=i++==2?MotionEvent.TOOL_TYPE_STYLUS:MotionEvent.TOOL_TYPE_FINGER;
+          sample.send(MotionEvent.ACTION_DOWN,0,p,key);
+          need(g.queue==(left?1:-1)&&g.queueOwner==11,"low-screen down failed before timed up");
+          // A controlled MotionEvent timestamp delta, not a wall-clock pause.
+          sample.extraEventTime=duration;
+          sample.send(MotionEvent.ACTION_UP,0,p,key);
+          need(g.queue==(left?1:-1)&&g.second==0,"timed up lost or duplicated input");
+          g.clearTurns();
+        }
+        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1 alternating=1 viewport_edge=1 bottom_bar=1 event_delta_ms=0,120,250 stylus=1");
         return;
       }
       boolean hard=test==1, left=test==2||test==4;
