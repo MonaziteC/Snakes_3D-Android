@@ -17,13 +17,19 @@ import java.util.concurrent.atomic.AtomicReference;
 public final class DeathInstrumentation extends Instrumentation {
   private static final String TAG="SnakesDeathTest";
   private static final String APP="io.monazite.snakes";
-  private boolean capture;
+  private boolean capture, overlayOnly;
+  private int overlayPhase=3;
   private int waitMs=180000;
 
   @Override public void onCreate(Bundle args) {
     super.onCreate(args);
     if(args!=null){
       capture="true".equals(args.getString("screens"));
+      overlayOnly="true".equals(args.getString("overlay"));
+      String phase=args.getString("overlay_phase");
+      if("4".equals(phase)){overlayOnly=true;overlayPhase=4;}
+      else if("3".equals(phase)){overlayOnly=true;overlayPhase=3;}
+      capture|=overlayOnly;
       String s=args.getString("wait_ms");
       if(s!=null)waitMs=Math.max(15000,Integer.parseInt(s));
     }
@@ -86,7 +92,7 @@ public final class DeathInstrumentation extends Instrumentation {
     throw new AssertionError("timeout "+phase+" last="+s);
   }
   private void shot(Activity a,String name)throws Exception{
-    if(!capture)return;
+    if(!capture||(overlayOnly&&!name.equals("03a-state10-life-phase"+overlayPhase)))return;
     State before=state(a);
     Bitmap im=getUiAutomation().takeScreenshot();
     need(im!=null,"Android did not return screenshot");
@@ -95,7 +101,10 @@ public final class DeathInstrumentation extends Instrumentation {
     try(FileOutputStream stream=new FileOutputStream(new File(dir,name+".png"))){
       need(im.compress(Bitmap.CompressFormat.PNG,100,stream),"PNG write "+name);
     }finally{im.recycle();}
-    Log.i(TAG,"image "+name+" before="+before+" after="+state(a));
+    State after=state(a);
+    Log.i(TAG,"image "+name+" before="+before+" after="+after);
+    if(overlayOnly)need(before.respawn==10&&before.phase==overlayPhase&&after.respawn==10&&after.phase==overlayPhase,
+        "phase"+overlayPhase+" image inconclusive: emulator left native phase during capture");
   }
 
   private int primeWall(Activity a,int units,int lives)throws Exception{
@@ -140,6 +149,10 @@ public final class DeathInstrumentation extends Instrumentation {
       shot(a,"02-explosion-before-debit");
       await(a,"death state10",s->s.respawn==10&&s.lives==2&&s.head==lethal);
       shot(a,"03-state10");
+      if(overlayOnly){
+        await(a,"state10 life overlay phase"+overlayPhase,s->s.respawn==10&&s.phase==overlayPhase&&s.lives==2);
+        shot(a,"03a-state10-life-phase"+overlayPhase);
+      }
       await(a,"new respawn opening",s->s.respawn==5&&s.opening&&s.frame>0&&s.frame<115&&s.head==s.spawn
           &&s.lives==2&&s.ticks==0&&s.time==s.limit);
       shot(a,"04-respawn-opening");
