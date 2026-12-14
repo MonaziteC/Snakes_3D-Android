@@ -21,16 +21,18 @@ public final class OriginalView {
     public static final class Fields {
         public int f168,f16c,f170,f178,f17c,f180,f184,f190,f194,f198,f1a0,f1a4,f1a8,f1b0,f1b4,f1b8,f1c0;
     }
-    public static int[] rotation(Fields f){
+    public static int[] rotation(Fields f){return rotation(f,f.f180);}
+    private static int[] rotation(Fields f,int yaw){
         int[] r=identity();
         if(f.f184!=0||f.f1b8!=0)r=compose(r,rz(f.f184+f.f1b8));
-        if(f.f180!=0||f.f1b4!=0)r=compose(r,ry(f.f180+f.f1b4));
+        if(yaw!=0||f.f1b4!=0)r=compose(r,ry(yaw+f.f1b4));
         if(f.f17c!=0||f.f1b0!=0)r=compose(r,rx(f.f17c+f.f1b0));
         return r;
     }
     /** 63a8..6700. Preserve each intermediate Q12 rounding and the original +17c gate. */
-    public static int[] view108(Fields f){
-        int[] r=rotation(f);
+    public static int[] view108(Fields f){return view108(f,f.f180);}
+    static int[] view108(Fields f,int yaw){
+        int[] r=rotation(f,yaw);
         r=compose(r,translation(0,0,f.f1a8));
         int[] v=compose(translation(f.f168,f.f16c,f.f170),r);
         v=compose(v,translation(0,0,f.f178));
