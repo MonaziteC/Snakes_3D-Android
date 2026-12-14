@@ -965,12 +965,13 @@ public class Main extends Activity {
       c.drawRect(0,top,W,H,paint);
       paint.setShader(null);
       text(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
-      numbers(c, game.score, C - 59, top+19, 7, 17);
-      text(c, "×" + game.multi, W - 82, top+30, 17, cyan, 38);
       control(c, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H),
           GameViewport.PAUSE_WIDTH, GameViewport.PAUSE_HEIGHT, false, TouchControls.Action.PAUSE);
       OpeningHudPlacement p=openingPlacement();
       float barY=p.playBarY,barW=p.barWidth(),barH=p.barHeight();
+      PlayScorePlacement score=new PlayScorePlacement(W,barY+barH);
+      numbers(c, game.score, score.digitsX, score.top, 7, PlayScorePlacement.DIGIT_W);
+      text(c, "×"+game.multi,score.multiX,score.multiY,17,cyan,PlayScorePlacement.MULTI_W);
       sprite(c, "evolver_bar-empty", 0, 1, p.barX, barY, barW, barH);
       float f =
           game.bonus ? game.time / game.limit : max(0, 1 - game.progress / (float) game.target);
