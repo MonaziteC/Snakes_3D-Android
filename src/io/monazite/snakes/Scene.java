@@ -612,10 +612,11 @@ final class Scene implements GLSurfaceView.Renderer {
     previewExtents[2]=min(previewExtents[2],b);previewExtents[3]=max(previewExtents[3],b);
   }
   void fitSelectionPreview(Game g,int origin,float aspect) {
-    Matrix.setLookAtM(view,0,36,194,67, 0,0,0, 0,1,0);
-    // This is a map card, not the body-relative PLAY camera. Both textures
-    // are indexed in the same DAT chart; changing the selected face may
-    // change the visible terrain, but not which way increasing row points.
+    // Fixed chart view, never the body-relative PLAY camera. Preserve
+    // pitch/distance, keep X left-to-right, and put increasing DAT Z up:
+    // L36's authored n/A caps are at z57-58, not z49-50.
+    Matrix.setLookAtM(view,0,0,194,(float)hypot(36,67), 0,0,0, 0,1,0);
+    Matrix.scaleM(view,0,1,1,-1); // identical orientation on both faces, SELECT only
     previewExtents[0]=previewExtents[2]=Float.POSITIVE_INFINITY;
     previewExtents[1]=previewExtents[3]=Float.NEGATIVE_INFINITY;
     for(int k=0;k<count;k+=6)includePreviewPoint(data[k],data[k+1],data[k+2]);
@@ -938,3 +939,4 @@ final class Scene implements GLSurfaceView.Renderer {
     }
   }
 }
+
