@@ -96,7 +96,7 @@ check_turn(){
 }
 check_turn 10 level-28 3 1 zone left
 check_turn 11 level-07 4 -1 zone right
-check_turn 12 level-20 3 1 tap 120 540
+check_turn 12 level-20 3 1 zone left
 # Android key path also uses the shared relative-action dispatch.
 check_turn 13 level-07 4 -2 keycombination -t 120 59 22
 start level-03 1 -1 14
@@ -105,16 +105,16 @@ tap_zone 14 camera
 wait_frame '^case=14 camera=6 opening=0 wait=1 '
 # A fixed tick has no prior texture. This real opening must use its history.
 start level-01 1 -1 19
-wait_frame '^case=19 camera=[0-9]+ opening=1 .* fbmode=2 history=1$'
-wait_frame '^case=19 camera=[0-9]+ opening=0 .* fbmode=1 history=0$'
-for scenario in 1 2 3 4; do
+wait_frame '^case=19 camera=[0-9]+ opening=1 .* fbmode=2 history=1 '
+wait_frame '^case=19 camera=[0-9]+ opening=0 .* fbmode=1 history=0 '
+for scenario in 1 2 3 4 5 6; do
   level=level-03
   if [[ "$scenario" == 1 ]]; then level=level-07; fi
   adb shell am force-stop io.monazite.snakes
   adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_multitouch "$scenario"
   found=
   for ((i=0; i<48; i++)); do
-    if grep -Fq "PASS scenario=$scenario entry=hud_dispatch" <<<"$(adb logcat -d -v raw -s SnakesProbeInput:I '*:S')"; then
+    if grep -Fq "PASS scenario=$scenario entry=activity_dispatch" <<<"$(adb logcat -d -v raw -s SnakesProbeInput:I '*:S')"; then
       found=1; break
     fi
     sleep .25
