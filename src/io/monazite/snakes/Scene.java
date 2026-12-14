@@ -831,6 +831,8 @@ final class Scene implements GLSurfaceView.Renderer {
             g.death.meshPhase(),false,g.death.flashStrength());
     }
     if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
+    OriginalInputTrace timing=host.inputTiming;
+    if(timing!=null)timing.mark(OriginalInputTrace.GL_SUBMIT_START,-1,count/18,lineCount/12,0);
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
@@ -849,11 +851,15 @@ final class Scene implements GLSurfaceView.Renderer {
       lineBuf.position(3);glVertexAttribPointer(rgb,3,GL_FLOAT,false,24,lineBuf);
       glDrawArrays(GL_LINES,0,lineCount/6);
     }
+    if(timing!=null)timing.mark(OriginalInputTrace.GL_SUBMIT_END,-1,count/18,lineCount/12,0);
   }
 
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    OriginalInputTrace timing=host.inputTiming;
     synchronized (host) {
+      if(timing!=null)timing.mark(OriginalInputTrace.GL_LOCK_ENTER,-1,0,0,0);
+      try {
       Game g=host.game;
       RuntimeCamera cam=g==null?null:g.runtimeCamera;
       if(historyCamera!=cam){historyCamera=cam;historyTick=-1;}
@@ -862,6 +868,7 @@ final class Scene implements GLSurfaceView.Renderer {
       boolean opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
       if(!opening||tick<historyTick)historyTick=-1;
       boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
+      // GL_SUBMIT refers only to the draw calls and optional history, not generation.
       if(historyUsed) drawHistory(tick!=historyTick);
       // Projection keeps square pixels while the full target reveals more world.
       render(g);
@@ -884,6 +891,9 @@ final class Scene implements GLSurfaceView.Renderer {
             android.util.Log.i("SnakesProbe",state);
           }
         }
+      } finally {
+        if(timing!=null)timing.mark(OriginalInputTrace.GL_LOCK_LEAVE,-1,0,0,0);
+      }
     }
   }
 }
