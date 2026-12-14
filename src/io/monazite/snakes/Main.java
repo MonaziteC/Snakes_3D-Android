@@ -368,6 +368,19 @@ public class Main extends Activity {
     edit.apply();
   }
 
+  private void confirmHighScoreReset() {
+    new android.app.AlertDialog.Builder(this)
+        .setMessage(t(101))
+        .setNegativeButton(android.R.string.cancel, (dialog, which) -> {})
+        .setPositiveButton(android.R.string.ok, (dialog, which) -> {
+          SharedPreferences.Editor edit = prefs.edit();
+          SaveSlots.resetHighScores(edit::remove);
+          edit.apply();
+          hud.invalidate();
+        })
+        .show();
+  }
+
   void pauseGame() {
     clearInput();
     game.brake = game.boost = false;
@@ -987,6 +1000,7 @@ public class Main extends Activity {
                 19,
                 i == 0 ? cyan : white);
           }
+          row(c, t(100), H - 137, false, Main.this::confirmHighScoreReset);
           back(c);
           break;
         case HELP:
