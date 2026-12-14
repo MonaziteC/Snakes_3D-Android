@@ -29,6 +29,9 @@ final class Game {
   final boolean doubleSided;
   int levelCamera=7;
   RuntimeCamera runtimeCamera;
+  boolean ordinaryCompletionEnabled;
+  OrdinaryCompletionSequence completionScene;
+  boolean completionActive(){return completionScene!=null&&completionScene.active();}
   int[] override;
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
@@ -650,6 +653,8 @@ final class Game {
       done = true;
       score += (int) ceil(time) * 10;
       sound.play("level_complete2_1");
+      if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null)
+        completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4);
     }
   }
 
@@ -899,6 +904,11 @@ final class Game {
   /** One scheduled outer round including opening, death, and active body work. */
   void stepRound(float dt,int selected,boolean allowStart) {
     RuntimeCamera c=runtimeCamera;
+    if(completionActive()){
+      completionScene.advance();
+      if(c!=null)c.advanceWorldCamera(this,selected);
+      return;
+    }
     boolean opening=c!=null&&c.opening();
     if(respawn!=null) {
       worldTick(dt);

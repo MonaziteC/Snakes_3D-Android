@@ -39,8 +39,9 @@ public class Main extends Activity {
 
   private boolean worldActive() {
     return running && screen == PLAY && game != null && !renderProbe
-        && !game.done && !game.over
-        && (!game.wait || game.dying() || (game.runtimeCamera!=null&&game.runtimeCamera.opening()));
+        && !game.over
+        && (game.completionActive() || !game.done
+            && (!game.wait || game.dying() || (game.runtimeCamera!=null&&game.runtimeCamera.opening())));
   }
 
   private void stopWorldClock() {
@@ -82,9 +83,9 @@ public class Main extends Activity {
   }
 
   private void tickWorldAndOpening(float dt) {
-    boolean alreadyDying=game.dying();
+    boolean alreadyDying=game.dying(),alreadyDone=game.done;
     game.stepRound(dt,camera,multiTouchProbe==0);
-    if(!alreadyDying&&game.dying())clearInput();
+    if((!alreadyDying&&game.dying())||(!alreadyDone&&game.done))clearInput();
   }
 
   // Set only on a debuggable, explicitly selected emulator game.
@@ -400,6 +401,7 @@ public class Main extends Activity {
     }
     chapter = Integer.parseInt(name.substring(6, 8));
     screen = PLAY;
+    game.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(order,index);
     game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,camera);
     save();
     tune(game.bonus ? "final_seq_8" : tracks[(chapter - 1) % 6 + (chapter > 6 ? 1 : 0)]);
@@ -523,6 +525,7 @@ public class Main extends Activity {
 
   private void playPress(int owner, TouchControls.Action action) {
     if (screen != PLAY || game == null || renderProbe
+        || (game.done && action!=TouchControls.Action.PAUSE)
         || (game.dying() && action!=TouchControls.Action.PAUSE)
         || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
@@ -1085,6 +1088,21 @@ public class Main extends Activity {
       back(c);
     }
 
+    void drawCompletionOverlay(Canvas c) {
+      OrdinaryCompletionSequence s=game.completionScene;
+      // The original score overlays start in state6 phase3 (2e730).
+      // Fixed Android text placement is a display adapter, not native projection.
+      if(s.phase==3) {
+        label(c,t(211),H*.40f,26,white);
+        label(c,Integer.toString(s.scoreBeforeTimeBonus),H*.46f,22,white);
+      } else if(s.phase==4) {
+        label(c,t(211),H*.40f,26,white);
+        label(c,t(213)+"  +"+s.timeBonus,H*.46f,20,muted);
+      } else if(s.phase==5) {
+        label(c,t(214)+"  "+s.totalScore,H*.44f,24,white);
+      }
+    }
+
     void panels(Canvas c) {
       float y = H * .29f;
       switch (screen) {
@@ -1322,8 +1340,8 @@ public class Main extends Activity {
         if (screen == PLAY) {
           if(renderProbe) {
             // Freeze at the requested deterministic frame for screenshot audit.
-          } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
-            // The native opening and death/respawn phases all use the one-shot world scheduler.
+          } else if(game.completionActive() || game.runtimeCamera!=null && game.runtimeCamera.opening()) {
+            // These camera phases use fixed world callbacks, never render-frame time.
             game.visualClock+=dt;
           } else {
             game.advanceVisual(dt);
@@ -1335,7 +1353,7 @@ public class Main extends Activity {
             record();
             tune("game_end_1");
           }
-          if (game.done) {
+          if (game.done&&!game.completionActive()) {
             clearInput();
             screen = COMPLETE;
           }
@@ -1348,7 +1366,8 @@ public class Main extends Activity {
           }
         }
         if (screen == PLAY) {
-          if(game.runtimeCamera!=null && game.runtimeCamera.opening())drawOpeningOverlay(c);
+          if(game.completionActive())drawCompletionOverlay(c);
+          else if(game.runtimeCamera!=null && game.runtimeCamera.opening())drawOpeningOverlay(c);
           else{
             play(c);
             probePoints();
