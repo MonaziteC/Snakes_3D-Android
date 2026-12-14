@@ -71,6 +71,7 @@ final class Game {
   static final int TURN_NONE=0, TURN_HOLE=1, TURN_OUTSIDE=2;
   int lastTurnSuppression;
   int queueOwner=-1, secondOwner=-1;
+  private boolean queueTouchFinished,secondTouchFinished;
   final OriginalDeathFlow death=new OriginalDeathFlow();
   OriginalRespawnTimeline respawn;
   boolean respawnHidesSnake(){return death.bareExplosion() && (respawn==null||respawn.state!=5||respawn.phase==0);}
@@ -408,18 +409,33 @@ final class Game {
 
   void turn(int d,int owner) {
     if(dying())return;
-    if(queue==0){queue=d;queueOwner=owner;}
-    else{second=d;secondOwner=owner;}
+    if(queue==0){queue=d;queueOwner=owner;queueTouchFinished=false;}
+    else{second=d;secondOwner=owner;secondTouchFinished=false;}
     wait=false;
   }
 
-  void clearTurns(){queue=second=0;queueOwner=secondOwner=-1;}
+  void clearTurns(){
+    queue=second=0;queueOwner=secondOwner=-1;
+    queueTouchFinished=secondTouchFinished=false;
+  }
+
+  /** Final successful ACTION_UP commits pending pulses from this touch stream.
+   * The OS may reuse exactly the same pointer IDs for the next stream. */
+  void finishTouchTurns(){
+    if(queueOwner>=0)queueTouchFinished=true;
+    if(secondOwner>=0)secondTouchFinished=true;
+  }
 
   void cancelTouchTurns(){
-    if(secondOwner>=0){second=0;secondOwner=-1;}
-    if(queueOwner>=0){
-      queue=second;queueOwner=secondOwner;second=0;secondOwner=-1;
+    if(secondOwner>=0&&!secondTouchFinished){
+      second=0;secondOwner=-1;secondTouchFinished=false;
     }
+    if(queueOwner>=0&&!queueTouchFinished)shiftTurns();
+  }
+
+  private void shiftTurns(){
+    queue=second;queueOwner=secondOwner;queueTouchFinished=secondTouchFinished;
+    second=0;secondOwner=-1;secondTouchFinished=false;
   }
 
   void say(int id) {
@@ -713,8 +729,7 @@ final class Game {
         heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
         turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
       }else forcedTurnEvents++;
-      queue=second;queueOwner=secondOwner;
-      second=0;secondOwner=-1;
+      shiftTurns();
     }
     // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
     boolean useOriginalAperture = !training && doubleSided;
