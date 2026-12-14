@@ -135,7 +135,7 @@ final class SnakeWindingABTest {
     LiveCornerRing live=new LiveCornerRing(g);g.ringAudit=live;
     RuntimeCamera view=new RuntimeCamera(g,OriginalCamera.levelCameraByte(Files.readAllBytes(p.resolve("original/"+name+".dat"))),0);
     for(int k=0;k<134;k++)view.advanceWorldCamera(g,0);
-    int ticks=0;Result body=new Result(),tail=new Result(),clip=new Result(),nativeAB=new Result(),nativeClip=new Result();
+    int ticks=0;Result body=new Result(),tail=new Result(),clip=new Result(),nativeAB=new Result(),nativeClip=new Result(),nativeAA=new Result(),nativeAACrop=new Result();
     for(int turn:route.steps){
       int direction=TouchControls.worldHeading(g.heading,turn,face,g.dirs);
       int next=g.edgeProjectedNext(g.head,direction,g.heading),before=g.head;
@@ -154,6 +154,9 @@ final class SnakeWindingABTest {
         var nA=reconstructed(view,live,g,vp,false);
         var nB=reconstructed(view,live,g,vp,true);
         nativeAB.add(nA,nB,true,desc);
+        SnakeSoftwareRaster.multiSample=true;
+        nativeAA.add(reconstructed(view,live,g,vp,false),reconstructed(view,live,g,vp,true),true,desc);
+        SnakeSoftwareRaster.multiSample=false;
         if(name.equals("level-20")&&face==1&&SnakeSoftwareRaster.components(nA.owner)>1){
           System.out.println("SPLIT BEFORE "+desc+" "+SnakeSoftwareRaster.componentStats(nA.owner));
           System.out.println("SPLIT AFTER "+desc+" "+SnakeSoftwareRaster.componentStats(nB.owner));
@@ -184,6 +187,9 @@ final class SnakeWindingABTest {
         for(int k=0;k<16;k+=4)vp[k]+=.92f*vp[k+3];
         clip.add(SnakeSoftwareRaster.actual(scene,vp,false,false),SnakeSoftwareRaster.actual(scene,vp,true,true),true,desc);
         nativeClip.add(reconstructed(view,live,g,vp,false),reconstructed(view,live,g,vp,true),true,desc);
+        SnakeSoftwareRaster.multiSample=true;
+        nativeAACrop.add(reconstructed(view,live,g,vp,false),reconstructed(view,live,g,vp,true),true,desc);
+        SnakeSoftwareRaster.multiSample=false;
         yes(g.frac==baseline.frac&&g.currentQ==baseline.currentQ&&g.units==baseline.units
              &&g.head==baseline.head&&g.heading==baseline.heading,"render changes game");
         if(g.head!=before)break;
@@ -193,6 +199,7 @@ final class SnakeWindingABTest {
     yes(body.removed>0&&clip.guarded>0,"must exercise cull and clip guard");
     body.print(name+" "+face+" BODY");tail.print(name+" "+face+" TAIL added");clip.print(name+" "+face+" CROP+BODY+TAIL");
     nativeAB.print(name+" "+face+" RECONSTRUCTED NO RIBBON");nativeClip.print(name+" "+face+" NATIVE CROP NO RIBBON");
+    nativeAA.print(name+" "+face+" AA2×2");nativeAACrop.print(name+" "+face+" AA2×2 CROP");
   }
   static void flip(Path p,String name)throws Exception{
     boolean found=false;
