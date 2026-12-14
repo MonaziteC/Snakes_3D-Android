@@ -1,4 +1,0 @@
-# Native life pixel stages (isolated)
-Phase 4 renders the original alpha-masked life sprite at native per-pixel *spacing* (22008; 22478..22538; 227e4..22840), not a stretched dense sprite. A cached transparent layer is filled in the original 240×320 pixel canvas, clipped to it, and mapped once at the fixed RuntimeCamera fit without interpolating the individual dots. The Android Pause/health layer remains an adaptation.
-
-Exact phase 2 RGB444 masked blending is present only as a test oracle. ARM 22620..226e8 uses independently floored source and already-rendered destination LUT terms. A Canvas paint alpha cannot match it, nor can black be substituted for the destination. Wiring needs the actual world-color destination (e.g. a scoped GL pass against a verified RGB444 target), followed by exact pixel comparisons; no runtime phase2 blend is added here.

@@ -1,2 +1,0 @@
-DAT camera bytes: {6: 43, 1: 17}
-576 bounded ARM front-end executions; getter outputs and imported conversions modeled

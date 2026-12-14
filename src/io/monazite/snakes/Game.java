@@ -704,7 +704,7 @@ final class Game {
       score += (int) ceil(time) * 10;
       sound.play("level_complete2_1");
       if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null)
-        completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4);
+        completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4,limit);
     }
   }
 

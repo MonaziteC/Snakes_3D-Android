@@ -1,1 +1,0 @@
-Verified payload SHA256, 16 ARM opcodes, 257 table rows, 4096 angle outputs and 134 state snapshots.

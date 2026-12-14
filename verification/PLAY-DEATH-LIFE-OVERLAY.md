@@ -1,4 +1,0 @@
-# State10 life icons (partial, isolated)
-This candidate wires only the original phase 3 one-, two- and three-icon paths, using the source-proven center tables and native life sprite (56×17, anchor 28×8). The Android HUD maps those coordinates into the same 240×320 canvas fitted by RuntimeCamera, without adding HUD navigation or altering Game/camera state. The ordinary health/clock and Pause layers are unchanged. This is not a countdown.
-
-Native phase 2 uses a separate unimplemented tint. Native phase4 draws a centered *working* sprite animated by 22008, not a static PNG. The >=4 mixed/numeric layout and the palette/opacity fade are not wired in this commit. The Java fixture asserts original anchor locations; actual Android screenshot validation should sample state10 phase3 and log before/after phase, ensuring sprites remain inside the native canvas and phase3 moves the spent icon toward screen center. The emulator's rendering/driver remains an independent gate.
