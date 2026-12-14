@@ -43,11 +43,16 @@ final class OrdinaryCompletionSceneTest {
     while(g.completionActive())g.stepRound(.046874f,0,true);
     yes(g.completionScene.updates==expected&&g.completionScene.state==12);
     yes(g.time==left&&g.score==old+award&&g.head==p&&g.done);
-    yes(!slots.equals("[]")&&slots.equals(whiteSignature(g)));
+    yes(slots.equals(whiteSignature(g)));
   }
   public static void main(String[] args)throws Exception {
     finish(stage("level-03"),19.75f,249);
     finish(stage("level-03"),0,208);
+    Game withSlots=stage("level-10");
+    for(Game.Rule r:withSlots.rules)if(r.id==104)withSlots.activate(r,0);
+    for(int i=0;i<3;i++)withSlots.stepRound(.046874f,0,true);
+    yes(!whiteSignature(withSlots).equals("[]")); // known L10 live route, unlike L03
+    finish(withSlots,15,249);
     Game b=stage("bonus_01");b.time=0;b.checkCompletion();yes(b.done&&!b.completionActive());
     Game last=stage("level-36_boss6");last.progress=last.target;last.checkCompletion();
     yes(last.done&&!last.completionActive());
