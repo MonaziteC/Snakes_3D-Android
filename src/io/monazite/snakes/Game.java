@@ -213,7 +213,10 @@ final class Game {
     return idx(x, z, p / area);
   }
 
+  private int previousCommittedHead = -1;
+
   void reset() {
+    previousCommittedHead = -1;
     head = spawn;
     length = 1;
     units = 5;
@@ -409,6 +412,7 @@ final class Game {
     } else {
       if (power == 2) {
         effect(head,5);
+        previousCommittedHead = -1;
         head = (head + area) % (2 * area);
         effect(head,5);
         flip = .45f;
@@ -577,13 +581,21 @@ final class Game {
   }
 
   void move() {
+    int sourceHeading = heading;
     if (queue != 0) {
       heading = TouchControls.worldHeading(heading, queue, head / area, dirs);
       turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
       queue=second;queueOwner=secondOwner;
       second=0;secondOwner=-1;
     }
+    // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
+    boolean useOriginalAperture = !training && doubleSided;
+    boolean currentAperture = useOriginalAperture && gap(head);
+    if (currentAperture) heading = sourceHeading; // body +16 = committed +8
     int p = next(head, heading);
+    if (currentAperture && previousCommittedHead >= 0)
+      p = OriginalHoleStep.chooseStep(head, previousCommittedHead, p, area, true);
+    boolean naturalVertical = p / area != head / area;
     if (wall(p)) {
       boolean solid = solid(p);
       sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
@@ -593,6 +605,7 @@ final class Game {
         effect(p, 1);
         map[p] = 0;
       } else {
+        if (naturalVertical) return; // no in-plane substitute for this vertical attempt
         for (int k = 1; k <= dirs / 2; k++) {
           int d = heading + k;
           if (wall(next(head, d))) d = heading - k;
@@ -605,7 +618,7 @@ final class Game {
         if (wall(p)) return;
       }
     }
-    if (landing(head, p) != p) {
+    if (!useOriginalAperture && landing(head, p) != p) {
       effect(p,5);
       p = landing(head, p);
       effect(p,5);
@@ -620,6 +633,11 @@ final class Game {
       }
     if (length < goal) length++;
     System.arraycopy(body, 0, body, 1, length - 1);
+    previousCommittedHead = head;
+    if (naturalVertical) {
+      heading = OriginalHoleStep.onDestinationFace(heading, head / area, p / area, dirs);
+      flip = .45f; // existing visual transition; not an activated Tunnel item
+    }
     body[0] = head = p;
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
