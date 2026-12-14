@@ -1,0 +1,7 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+ package="io.monazite.snakes.deathtest" android:versionCode="1" android:versionName="1">
+  <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+  <application android:label="Snakes local death tests"/>
+  <instrumentation android:name=".DeathInstrumentation"
+    android:targetPackage="io.monazite.snakes" android:functionalTest="true"/>
+</manifest>
