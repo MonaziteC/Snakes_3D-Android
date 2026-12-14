@@ -534,6 +534,8 @@ final class Scene implements GLSurfaceView.Renderer {
         int p = g.idx(hx + dx, hz + dz, side);
         float x = dx - ox + g.gridRowOffset(hz + dz) - g.gridRowOffset(hz), z = dz * row - oz;
         int t = g.tile(p), c = pathColors[p];
+        // SIS 0x360a4/0x36ebc: hole bit rejects terrain on both faces.
+        // This guard is before both the floor and the vertical wall mesh.
         if (g.gap(p)) continue;
         if (t == 2) c = 0x22ff41;
         else if (t == 3) c = 0xff2410;

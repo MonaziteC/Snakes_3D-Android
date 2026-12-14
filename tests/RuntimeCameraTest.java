@@ -33,6 +33,13 @@ class RuntimeCameraTest {
       assert g.tile(g.idx(0,z,0))==7 && g.tile(g.idx(0,z,1))==7;
       assert g.gap(g.idx(0,z,0)) && g.gap(g.idx(0,z,1));
     }
+    if(name.equals("level-36_boss6")){
+      // Original CLevel 0x3bf6c..0x3bfcc copies the type-7 terrain-hole flag
+      // to the opposite face even when that face has a different base type.
+      int lower=g.idx(0,0,0),upper=g.idx(0,0,1);
+      assert g.tile(lower)==-1 && g.tile(upper)==7;
+      assert g.gap(lower) && g.gap(upper);
+    }
     float[] vp=new float[16],view=new float[16],pos=new float[3];
     assert c.opening()&&c.introTerrainFlag();
     for(int i=1;i<=133;i++){
