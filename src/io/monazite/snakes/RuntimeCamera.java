@@ -10,7 +10,7 @@ final class RuntimeCamera {
   final int level;
   int selection;
   float accumulator;
-  boolean initialized;
+  float geometryX,geometryZ;
   RuntimeCamera(Game g,int datCamera,int selected){
     level=OriginalCamera.selectMode(7,true,datCamera);
     selection=selected;
@@ -24,7 +24,7 @@ final class RuntimeCamera {
     terrain.columns=ts.columns;terrain.bend=ts.bend;
     sample(g);
     chain.begin(mode(selected),240,320,body,terrain);
-    initialized=true;
+    beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
   static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode==7&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
@@ -54,8 +54,9 @@ final class RuntimeCamera {
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.
+  void beginGeometry(Game g){geometryX=headX(g);geometryZ=headZ(g);}
   void world(Game g,float x,float y,float z,float[] out){
-    int qx=Math.round((headX(g)+x)*4096),qz=Math.round((headZ(g)+z)*4096),qy=Math.round(y*8192);
+    int qx=Math.round((geometryX+x)*4096),qz=Math.round((geometryZ+z)*4096),qy=Math.round(y*8192);
     int xx,yy;
     if(terrain.mode==7){
       int i=qx>>12; i=Math.max(-1,Math.min(terrain.width,i));

@@ -363,7 +363,8 @@ final class Scene implements GLSurfaceView.Renderer {
   void render(Game g) {
     count = lineCount = 0;
     renderedGame=g;
-    original=host.screen==Main.PLAY?g.runtimeCamera:null;
+    original=g.runtimeCamera;
+    if(original!=null)original.beginGeometry(g);
     introFill=original==null?1:original.fill();
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
