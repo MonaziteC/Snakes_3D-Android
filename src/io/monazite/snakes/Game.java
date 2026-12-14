@@ -422,6 +422,13 @@ final class Game {
     queueTouchFinished=secondTouchFinished=false;
   }
 
+  /** A non-final pointer can complete before another finger's stream is canceled. */
+  void finishTouchPointer(int owner){
+    if(owner<0)return;
+    if(queueOwner==owner)queueTouchFinished=true;
+    if(secondOwner==owner)secondTouchFinished=true;
+  }
+
   /** Final successful ACTION_UP commits pending pulses from this touch stream.
    * The OS may reuse exactly the same pointer IDs for the next stream. */
   void finishTouchTurns(){
