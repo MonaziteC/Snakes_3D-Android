@@ -34,7 +34,9 @@ final class Scene implements GLSurfaceView.Renderer {
   int[] pathColors=new int[0];
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
-  float renderDx(Game g,int p,int q){return curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
+  boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
+  float renderDx(Game g,int p,int q){return boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
+  float renderDz(Game g,int p,int q){return boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
 
   static final class Mesh {
     final int frames, verts;
@@ -293,8 +295,8 @@ final class Scene implements GLSurfaceView.Renderer {
       boolean known = i < g.length;
       float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
       float az = known ? g.dz(g.body[i - 1], g.body[i]) + (i == 1 ? oz : 0) : dz * left;
-      if(known && curve.curved() && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f) {
-        x=renderDx(g,g.body[i],g.head)-ox; z=g.dz(g.body[i],g.head)-oz;
+      if(known && ((boundedBoard()||curve.curved()) && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f || boundedBoard()&&abs(g.z(g.body[i-1])-g.z(g.body[i]))>g.n*.4f)) {
+        x=renderDx(g,g.body[i],g.head)-ox; z=renderDz(g,g.body[i],g.head)-oz;
         by=BoardGeometry.surface(g.body[i]/g.area,activeFace);
         bn=g.body[i]/g.area==activeFace?0:(float)PI;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
@@ -376,7 +378,8 @@ final class Scene implements GLSurfaceView.Renderer {
     boolean hex = g.dirs == 6;
     int prev = g.wait ? g.head : g.body[min(1, g.length - 1)];
     float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
-    if(curve.curved() && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
+    if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
+    if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
     float frameDt=cameraGame==g?max(0,min(.1f,time-lastClock)):0;
     cameraPeek=cameraGame==g?VisualMotion.approach(cameraPeek,g.peek,frameDt,14):g.peek;
     float camAngle = menu ? time * .14f : preview ? .8f + time * .22f : g.angle + cameraPeek;
@@ -449,7 +452,10 @@ final class Scene implements GLSurfaceView.Renderer {
     for (int dz = -radius; dz <= radius; dz++)
       for (int dx = -radius; dx <= radius; dx++) {
         if (g.training && (dx == -radius || dz == -radius)) continue;
-        if(curve.curved()&&(hx+dx<0||hx+dx>=g.n))continue;
+        if((boundedBoard()||curve.curved())&&(hx+dx<0||hx+dx>=g.n))continue;
+        if(boundedBoard()&&(hz+dz<0||hz+dz>=g.n))continue;
+        // Each periodic cell appears once. Tile vertices stay in the chosen chart.
+        if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
         int p = g.idx(hx + dx, hz + dz, side);
         float x = dx - ox + (hex ? (((hz + dz) & 1) - (hz & 1)) * .5f : 0), z = dz * row - oz;
         int t = g.tile(p), c = pathColors[p];
@@ -473,7 +479,7 @@ final class Scene implements GLSurfaceView.Renderer {
           if (p < 0 || p / g.area != side) continue;
           int t = g.tile(p);
           if (t == 8 || t == 9 || (!preview && p == g.head && t == 15)) continue;
-          float x = renderDx(g,p,g.head) - ox, z = g.dz(p, g.head) - oz;
+          float x = renderDx(g,p,g.head) - ox, z = renderDz(g,p,g.head) - oz;
           if (abs(x) > radius || abs(z) > radius) continue;
           float bob = (float) sin(time * 4 + j) * .085f;
           if (path.length > 1) {
@@ -503,7 +509,7 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     for (Game.Drop d : g.drops) {
       if (d.pos / g.area != side) continue;
-      float x = renderDx(g,d.pos,g.head) - ox, z = g.dz(d.pos, g.head) - oz;
+      float x = renderDx(g,d.pos,g.head) - ox, z = renderDz(g,d.pos,g.head) - oz;
       if (abs(x) > radius || abs(z) > radius) continue;
       tile(x, z, .016f, .32f, 0x000000, .6f, hex);
       pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time);
@@ -515,7 +521,7 @@ final class Scene implements GLSurfaceView.Renderer {
           g.isThief(i) ? "seeker" : "snake_seeker",
           renderDx(g,p,g.head) - ox,
           .15f,
-          g.dz(p, g.head) - oz,
+          renderDz(g,p,g.head) - oz,
           time,
           .58f,
           0xffc215,
@@ -529,7 +535,7 @@ final class Scene implements GLSurfaceView.Renderer {
         int kind=g.fxType[i];
         String[] names=FX_NAMES;
         float fade=1-VisualMotion.ease((age-.82f)/.18f);
-        mesh(names[kind],renderDx(g,p,g.head)-ox,.5f,g.dz(p,g.head)-oz,0,
+        mesh(names[kind],renderDx(g,p,g.head)-ox,.5f,renderDz(g,p,g.head)-oz,0,
             kind>=4?.5f:1,FX_COLORS[kind],age,false,fade);
       }
     }

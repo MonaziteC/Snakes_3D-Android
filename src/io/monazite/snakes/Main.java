@@ -29,6 +29,7 @@ public class Main extends Activity {
       CREDITS = 11,
       LANG = 12;
   volatile int screen, camera;
+  boolean renderProbe;
   int index,
       selection,
       chapter,
@@ -195,6 +196,21 @@ public class Main extends Activity {
     root.addView(gl);
     root.addView(hud);
     setContentView(root);
+    // Debug-signed test builds expose a deterministic frame selector for the
+    // emulator only. Normal launches and release builds ignore these extras.
+    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
+      String probe=getIntent().getStringExtra("probe_level");
+      if(probe!=null){
+        for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
+          camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
+          open(i);
+          int ticks=getIntent().getIntExtra("probe_ticks",-1);
+          renderProbe=ticks>=0;
+          if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+          break;
+        }
+      }
+    }
   }
 
   Game load(String name) {
@@ -905,7 +921,9 @@ public class Main extends Activity {
         bounds.clear();
         actions.clear();
         if (screen == PLAY) {
-          if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
+          if(renderProbe) {
+            // Freeze at the requested deterministic frame for screenshot audit.
+          } else if(game.runtimeCamera!=null && game.runtimeCamera.opening()) {
             game.visualClock+=dt;
             game.runtimeCamera.update(game,dt,camera);
           } else {

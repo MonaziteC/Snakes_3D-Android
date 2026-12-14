@@ -1,3 +1,7 @@
+# Snakes 3D · Android 0.12.0
+
+0.12 removes per-vertex wrapping from periodic terrain meshes, bounds nonperiodic cell traversal, preserves tile-edge continuity, corrects orthographic depth and moves the undistorted 240x320 original projection above the tall-screen controls. Adds CPU seam/projection tests and an Android API 35 emulator screenshot gate for level 3, all four manual camera modes, opening and curved level 17. The screenshot checks are coarse visibility tests, not pixel equality against S60; body pose, timing, flip and framebuffer integration remain adaptations. Private releases attach the screenshots and signed APK only after tests pass. Debug APK includes a deterministic emulator frame-selection extra.
+
 # Snakes 3D · Android 0.11.0 runtime integration preview
 
 0.11 integrates the recovered original camera chain, DAT-selected camera modes, 133-update opening, Q12 terrain columns and homogeneous GL projection into actual gameplay. The Android body producer, mapping of ticks to Game.HZ, GL depth/fog, wireframe-to-color blend and deformation timing are still adaptations; exact original pixels/trajectory are not claimed. Menu/select previews retain the previous camera. Build: `bash test.sh && bash build.sh`; APK: `build/Snakes-0.11.apk`. GitHub Actions builds main automatically.

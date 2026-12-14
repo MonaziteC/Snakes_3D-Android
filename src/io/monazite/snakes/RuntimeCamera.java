@@ -27,8 +27,8 @@ final class RuntimeCamera {
     beginGeometry(g);
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
-  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode==7&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
-  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];return g.z(g.head)+g.dz(p,g.head)*(1-g.frac);}
+  static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
+  static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
   void sample(Game g){
     float x=headX(g),z=headZ(g);
     int qx=Math.round(x*4096),qz=Math.round(z*4096);
@@ -56,6 +56,12 @@ final class RuntimeCamera {
   // half-original-world units, relative to the interpolated head.
   void beginGeometry(Game g){geometryX=headX(g);geometryZ=headZ(g);}
   void world(Game g,float x,float y,float z,float[] out){
+    // A tile is submitted in a single unwrapped coordinate chart. Wrapping
+    // each vertex would turn a short edge at the seam into a board-wide edge.
+    // In mode 2 the camera getter is centered at originX/originZ+2048.
+    if(terrain.mode==2){
+      out[0]=2*x;out[1]=2*y;out[2]=2*z;return;
+    }
     int qx=Math.round((geometryX+x)*4096),qz=Math.round((geometryZ+z)*4096),qy=Math.round(y*8192);
     int xx,yy;
     if(terrain.mode==7){
@@ -66,9 +72,7 @@ final class RuntimeCamera {
       int m5=lerp(c[a+5],c[b+5],f),m7=lerp(c[a+7],c[b+7],f);
       xx=m3+OriginalCameraTarget.mul(m1,qy);yy=m7+OriginalCameraTarget.mul(m5,qy);
     }else{
-      int p=qx-(terrain.centerX<<12);
-      if(terrain.mode==2)p=OriginalCameraTarget.wrapOnce(qx-terrain.originX,terrain.width<<12,(terrain.width/2)<<12);
-      xx=p<<1;yy=qy;
+      xx=(qx-(terrain.centerX<<12))<<1;yy=qy;
     }
     out[0]=xx/4096f;out[1]=yy/4096f;out[2]=terrain.zTranslation(qz)/4096f;
   }
@@ -78,13 +82,16 @@ final class RuntimeCamera {
   void matrices(float aspect,float[] vp,float[] view){
     int[] a=chain.final48,p=chain.camera.projection88,v=OriginalView.view108(chain.camera.view);
     float sx=Math.min(1f,.75f/aspect),sy=Math.min(1f,aspect/.75f);
+    // On tall Android displays keep the original canvas above the controls.
+    // Uniform pixel scale is preserved. This offset is Android layout policy.
+    float shiftY=(1-sy)*.8f;
     float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
     for(int i=0;i<4;i++){
       float X=a[i]/4096f,Y=a[4+i]/4096f,Z=a[8+i]/4096f,W=a[12+i]/4096f;
       vp[i*4]=sx*(2*px/240*X+(2*cx/240-1)*W);
-      vp[i*4+1]=sy*(-2*py/320*Y+(1-2*cy/320)*W);
+      vp[i*4+1]=sy*(-2*py/320*Y+(1-2*cy/320)*W)+shiftY*W;
       // Depth is monotonic in the original view-space Z (or W for perspective).
-      vp[i*4+2]=chain.camera.g100==0?v[8+i]/4096f/96f:.98f*W-(i==3?.25f:0);
+      vp[i*4+2]=chain.camera.mode==0?v[8+i]/4096f/96f:.98f*W-(i==3?.25f:0);
       vp[i*4+3]=W;
       for(int r=0;r<4;r++)view[i*4+r]=(r==2?-1:1)*v[r*4+i]/8192f;
     }

@@ -25,11 +25,26 @@ jobs:
           echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
       - run: bash test.sh
       - run: bash build.sh
+      - name: Enable KVM for Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run APK on Android emulator and capture real frames
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash tools/emulator_visual.sh
       - name: Publish signed APK to private repository release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           tag="android-preview-${GITHUB_RUN_ID}"
-          gh release create "$tag" build/Snakes-0.11.apk --target "$GITHUB_SHA" --title "Snakes Android 0.11 preview (build ${GITHUB_RUN_NUMBER})" --notes "Private test APK. Source: $GITHUB_SHA. Debug signing; uninstall an older differently signed build if necessary." --prerelease
-          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Snakes-0.11.apk" >> "$GITHUB_STEP_SUMMARY"
+          gh release create "$tag" build/Snakes-0.12.apk build/emulator-frames.zip --target "$GITHUB_SHA" --title "Snakes Android 0.12 preview (build ${GITHUB_RUN_NUMBER})" --notes "Private test APK. Source: $GITHUB_SHA. Debug signing; uninstall an older differently signed build if necessary." --prerelease
+          echo "APK: https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/Snakes-0.12.apk" >> "$GITHUB_STEP_SUMMARY"
