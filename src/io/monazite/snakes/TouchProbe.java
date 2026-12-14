@@ -12,7 +12,7 @@ final class TouchProbe {
   TouchProbe(Main.Hud hud){this.hud=hud;}
 
   private float[] point(float fx,float fy){
-    // Same projected 240x320 playfield as the gesture router.
+    // The interaction field deliberately exceeds the clipped render canvas.
     TouchControls.Field area=TouchControls.field(hud.W,hud.H,hud.H-108);
     return new float[]{(area.x+area.w*fx)*hud.unit,(area.y+area.h*fy)*hud.unit};
   }
@@ -46,28 +46,26 @@ final class TouchProbe {
       int[] p={11}, q={23}, both={11,23};
       if(test==5||test==6){
         boolean left=test==5;
-        float[] key=d.hud.controlCenter(left?TouchControls.Action.LEFT:TouchControls.Action.RIGHT);
-        need(key!=null,"visible steering bounds missing");
+        float[] key=d.point(left?.05f:.95f,.60f);
         d.send(MotionEvent.ACTION_DOWN,0,p,key);
-        need(!g.wait&&g.queue==(left?1:-1)&&g.queueOwner==11,"visible key did not steer on press");
+        need(!g.wait&&g.queue==(left?1:-1)&&g.queueOwner==11,"outer direct-touch area did not steer on press");
         d.send(MotionEvent.ACTION_UP,0,p,key);
-        need(g.second==0,"visible key repeated a turn on release");
-        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch visible_key=1");
+        need(g.second==0,"direct touch repeated a turn on release");
+        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1");
         return;
       }
       boolean hard=test==1, left=test==2||test==4;
-      float[] modifier=d.hud.controlCenter(hard?TouchControls.Action.HARD:TouchControls.Action.BOOST);
-      need(modifier!=null,"visible modifier missing");
+      float[] modifier=hard?d.point(.50f,.46f):d.point(.82f,.83f);
       float[] steer=d.point(left?.17f:.83f,.46f);
       d.send(MotionEvent.ACTION_DOWN,0,p,modifier);
       need(hard?host.controls.hard():g.boost,"first pointer did not hold its own action");
       d.send(MotionEvent.ACTION_POINTER_DOWN,1,both,modifier,steer);
-      need(g.queue==0,"touch-down was already counted as a turn");
+      need(g.queue==(hard?-2:left?1:-1)&&g.queueOwner==23,"touch-down did not steer with the first sampled modifier");
       if(hard){
         d.send(MotionEvent.ACTION_POINTER_UP,0,both,modifier,steer);
         need(!host.controls.hard(),"Hard stuck after its own finger lifted");
         d.send(MotionEvent.ACTION_UP,0,q,steer);
-        need(g.dirs==6&&g.queue==-2&&g.queueOwner==23,"Hard was not latched or pointer index changed owner");
+        need(g.dirs==6&&g.queue==-2&&g.queueOwner==23&&g.second==0,"Hard was not sampled on DOWN or duplicated on UP");
       }else{
         d.send(MotionEvent.ACTION_POINTER_UP,1,both,modifier,steer);
         need(g.boost&&g.queue==(left?1:-1)&&g.queueOwner==23,

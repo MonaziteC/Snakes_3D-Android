@@ -50,13 +50,10 @@ final class TouchControls {
     final float x,y,w,h;
     Field(float x,float y,float w,float h){this.x=x;this.y=y;this.w=w;this.h=h;}
   }
-  /** The playable image uses the 0.12 aspect-fitted 240x320 projection. */
+  /** Input spans the HUD-free touchscreen, independently of the native render scissor. */
   static Field field(float w,float h,float hudTop){
-    if(w<=0||h<=0)return null;
-    float fw=Math.min(w,h*.75f),fh=Math.min(h,w/.75f);
-    float top=(h-fh)*.1f;
-    float visibleH=Math.min(fh,hudTop-top);
-    return visibleH<=0?null:new Field((w-fw)*.5f,top,fw,visibleH);
+    if(w<=0||h<=0||hudTop<=0)return null;
+    return new Field(0,0,w,Math.min(h,hudTop));
   }
   static Action gesture(float x,float y,float w,float h,float hudTop,int dirs,boolean waiting){
     Field f=field(w,h,hudTop);
@@ -65,7 +62,7 @@ final class TouchControls {
     if(px<0||px>=1||py<0||py>=1)return null;
     if(py<.24f)
       return px<.34f?Action.LOOK_LEFT:px>=.66f?Action.LOOK_RIGHT:Action.CAMERA;
-    if(py>=.72f)
+    if(py>=.80f)
       return px<.34f?Action.SLOW:px>=.66f?Action.BOOST:Action.ACTIVATE;
     if(px<.42f)return Action.LEFT;
     if(px>=.58f)return Action.RIGHT;

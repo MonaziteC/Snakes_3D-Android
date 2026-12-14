@@ -41,9 +41,13 @@ final class TouchControlsTest {
     assert TouchControls.gesture(310,240,360,800,692,4,false)==TouchControls.Action.RIGHT;
     assert TouchControls.gesture(180,240,360,800,692,6,false)==TouchControls.Action.HARD;
     assert TouchControls.gesture(180,240,360,800,692,4,true)==TouchControls.Action.START;
-    assert TouchControls.gesture(50,450,360,800,692,4,false)==TouchControls.Action.SLOW;
-    assert TouchControls.gesture(310,450,360,800,692,4,false)==TouchControls.Action.BOOST;
-    assert TouchControls.gesture(180,450,360,800,692,4,false)==TouchControls.Action.ACTIVATE;
+    assert TouchControls.gesture(50,580,360,800,692,4,false)==TouchControls.Action.SLOW;
+    assert TouchControls.gesture(310,580,360,800,692,4,false)==TouchControls.Action.BOOST;
+    assert TouchControls.gesture(180,580,360,800,692,4,false)==TouchControls.Action.ACTIVATE;
+    // At this portrait size y=540 is outside the fitted raster (~514) but
+    // still within the steering band, and the status HUD starts at y=692.
+    assert TouchControls.gesture(45,540,360,800,692,4,false)==TouchControls.Action.LEFT;
+    assert TouchControls.gesture(315,540,360,800,692,4,false)==TouchControls.Action.RIGHT;
     assert TouchControls.gesture(310,730,360,800,692,4,false)==null;
     float[] x={2,2,2,10},y={1,5,9,5};
     assert TouchControls.moveFocus(x,y,0,0,1)==1;
