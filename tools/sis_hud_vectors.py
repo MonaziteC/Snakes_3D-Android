@@ -97,7 +97,7 @@ def trace(im,index,h):
 
 def generate(path):
     out=[]
-    for name,count,field in (("bigfatnumbers",10,"DIGITS"),("clock",9,"CLOCK")):
+    for name,count,field in (("bigfatnumbers",10,"DIGITS"),):
         im=Image.open(path/(name+".png")).convert("RGBA")
         specs,stats=zip(*(trace(im,i,im.height//count) for i in range(count)))
         print(field,im.width,im.height//count,tuple(map(sum,zip(*stats))),"encoded chars",sum(map(len,specs)))

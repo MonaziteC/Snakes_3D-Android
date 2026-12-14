@@ -52,6 +52,5 @@ final class OriginalHudVectorInkTest {
   }
   public static void main(String[] args)throws Exception{
     check("bigfatnumbers",OriginalHudVectorSource.DIGITS,15,14);
-    check("clock",OriginalHudVectorSource.CLOCK,22,22);
   }
 }

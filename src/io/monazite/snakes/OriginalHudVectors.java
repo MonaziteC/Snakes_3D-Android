@@ -7,7 +7,7 @@ import android.graphics.Path;
 /** Lazily decoded SIS-derived contour vectors. All scaling is at draw time. */
 final class OriginalHudVectors {
   private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
-  private final Frame[] digits=new Frame[10],clocks=new Frame[9];
+  private final Frame[] digits=new Frame[10];
   private final Path colon=new Path();
   OriginalHudVectors(){
     // The Android m:ss display used a typeface colon; native digit atlas has
@@ -52,12 +52,6 @@ final class OriginalHudVectors {
     if(digits[digit]==null)digits[digit]=new Frame(OriginalHudVectorSource.DIGITS[digit]);
     float s=Math.min(maxW/15,maxH/14);
     frame(c,digits[digit],x+(maxW-15*s)*.5f,y+(maxH-14*s)*.5f,s,tint,shade);
-  }
-  void clock(Canvas c,int frame,float x,float y,float size,int shade){
-    if(shade<0)return;
-    int i=Math.max(0,Math.min(clocks.length-1,frame));
-    if(clocks[i]==null)clocks[i]=new Frame(OriginalHudVectorSource.CLOCK[i]);
-    frame(c,clocks[i],x,y,size/22,0,shade);
   }
   void remainingLabel(Canvas c,int leftSeconds,float x,float centerY,float maxWidth,int tint){
     int secs=Math.max(0,leftSeconds), mins=secs/60;

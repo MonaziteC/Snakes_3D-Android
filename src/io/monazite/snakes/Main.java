@@ -869,6 +869,19 @@ public class Main extends Activity {
       finally{paint.setColorFilter(null);}
     }
 
+    private void originalClock(Canvas c,int frame,float x,float y,float size,int shade){
+      if(viewport==null||shade<0)return;
+      // Keep source texels aligned to physical pixels. Tint is still the native
+      // opening shade; frame index and the 22×22 source never change.
+      float extent=OriginalClockPlacement.extentPx(size*viewport.unit);
+      float used=extent/viewport.unit;
+      float sx=(OriginalClockPlacement.snapPx(viewport.left+x*viewport.unit,size*viewport.unit,extent)-viewport.left)/viewport.unit;
+      float sy=(OriginalClockPlacement.snapPx(viewport.top+y*viewport.unit,size*viewport.unit,extent)-viewport.top)/viewport.unit;
+      boolean aa=paint.isAntiAlias();paint.setAntiAlias(false);
+      try{openingSprite(c,"clock",Math.max(0,Math.min(8,frame)),9,sx,sy,used,used,shade);}
+      finally{paint.setAntiAlias(aa);}
+    }
+
     private OpeningHudPlacement cachedOpeningPlacement;
     private OpeningHudPlacement openingPlacement(){
       if(cachedOpeningPlacement==null||cachedOpeningPlacement.width!=W||cachedOpeningPlacement.height!=H)
@@ -892,7 +905,7 @@ public class Main extends Activity {
       }
       if(OriginalOpeningOverlay.clockVisible(phase,tick)){
         int shade=phase==1?seconds:15;
-        hudVectors.clock(c,OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),
+        originalClock(c,OriginalOpeningOverlay.clockFrame(phase,tick,game.limit),
             p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),shade);
       }
       c.save();
@@ -992,7 +1005,7 @@ public class Main extends Activity {
               10);
       hudVectors.remainingLabel(c,(int)ceil(game.time),p.playClockX+p.clockSize()+2,
           p.playClockY+p.clockSize()*.5f,46,game.time<10?0xffff7451:white);
-      hudVectors.clock(c,min(8,(int)(9*(1-game.time/game.limit))),
+      originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
           p.playClockX,p.playClockY,p.clockSize(),15);
       if(game.wait){
         float y=H*.48f;
