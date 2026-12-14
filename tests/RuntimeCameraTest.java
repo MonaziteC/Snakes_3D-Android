@@ -57,6 +57,19 @@ class RuntimeCameraTest {
     assert OriginalFrameBuffer.unpack444(prior[0])==0xddd;
     assert OriginalFrameBuffer.unpack444(prior[1])==0x123;
     c.beginGeometry(g);
+    if((name.equals("level-17")||name.equals("level-20"))&&g.rawMode==7){
+      // A cell straddling a column boundary must use one tangent frame, not
+      // two separate world-column samples at the left/right extremities.
+      float x=(float)Math.floor(c.geometryX)-c.geometryX,z=0;
+      float[] center=new float[3],left=new float[3],right=new float[3];
+      c.beginCell(x,z);c.world(g,x,0,z,center);
+      c.world(g,x-.375f,0,z,left);c.world(g,x+.375f,0,z,right);c.endCell();
+      int[] m=c.terrain.localMatrix(Math.round((c.geometryX+x)*4096));
+      assert Math.abs(center[0]-m[3]/4096f)<.0003f;
+      assert Math.abs(center[1]-m[7]/4096f)<.0003f;
+      for(int a=0;a<3;a++)assert Math.abs((left[a]+right[a])*0.5f-center[a])<.0003f : name+" rigid cell";
+      assert !c.matrixForCell;
+    }
     if(g.rawMode==2){
       // A tile edge straddling the former modulo seam must remain one edge.
       float[] a=new float[3],b=new float[3];float half=g.n/2f;

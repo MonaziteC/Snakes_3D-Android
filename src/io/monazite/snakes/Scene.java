@@ -541,11 +541,13 @@ final class Scene implements GLSurfaceView.Renderer {
         else if (t == 3) c = 0xff2410;
         // Reference footage: a single vivid surface per cell, separated by black gaps.
         // The color itself remains the decoded DAT RGB value.
+        if(original!=null)original.beginCell(x,z);
         tile(x,z,0,.405f,c,1,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
           prism(x,z,.405f,.01f,g.solid(p)?.73f:.51f,wall,hex);
         }
+        if(original!=null)original.endCell();
       }
     terrainWire=false;
     for (Game.Rule rule : g.rules)
@@ -563,7 +565,9 @@ final class Scene implements GLSurfaceView.Renderer {
           if (path.length > 1) {
             // Low raised lit cells match both the grid and the video silhouette.
             // Exact original channel height and endpoint timing are not recovered.
+            if(original!=null)original.beginCell(x,z);
             prism(x,z,.405f,.004f,.045f,pathColors[p],hex);
+            if(original!=null)original.endCell();
             if(k==rule.progress || (rule.progress==0 && k==path.length-1))
               mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
           } else {

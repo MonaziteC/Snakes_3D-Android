@@ -11,6 +11,10 @@ final class RuntimeCamera {
   int selection;
   float accumulator;
   float geometryX,geometryZ;
+  float cellX,cellZ;
+  int cellZTranslation;
+  final int[] cellMatrix=new int[16];
+  boolean matrixForCell;
   RuntimeCamera(Game g,int datCamera,int selected){
     level=OriginalCamera.selectMode(7,true,datCamera);
     selection=selected;
@@ -56,8 +60,25 @@ final class RuntimeCamera {
   }
   // Use identical Q12 terrain columns for mesh and camera. The Android mesh is in
   // half-original-world units, relative to the interpolated head.
-  void beginGeometry(Game g){geometryX=headX(g);geometryZ=headZ(g);}
+  void beginGeometry(Game g){geometryX=headX(g);geometryZ=headZ(g);endCell();}
+  // CLevel samples its column transform once at the cell center, then submits
+  // all local offsets through that same frame (0x36164/0x36f6c, 0x36224).
+  void beginCell(float x,float z){
+    if(terrain.mode!=7)return;
+    cellX=x;cellZ=z;
+    cellZTranslation=terrain.zTranslation(Math.round((geometryZ+z)*4096));
+    terrain.sampleColumn(Math.round((geometryX+x)*4096),cellMatrix);
+    matrixForCell=true;
+  }
+  void endCell(){matrixForCell=false;}
   void world(Game g,float x,float y,float z,float[] out){
+    if(matrixForCell){
+      int qx=Math.round((x-cellX)*8192),qy=Math.round(y*8192);
+      out[0]=(cellMatrix[3]+OriginalCameraTarget.mul(cellMatrix[0],qx)+OriginalCameraTarget.mul(cellMatrix[1],qy))/4096f;
+      out[1]=(cellMatrix[7]+OriginalCameraTarget.mul(cellMatrix[4],qx)+OriginalCameraTarget.mul(cellMatrix[5],qy))/4096f;
+      out[2]=(cellZTranslation+Math.round((z-cellZ)*8192))/4096f;
+      return;
+    }
     // A tile is submitted in a single unwrapped coordinate chart. Wrapping
     // each vertex would turn a short edge at the seam into a board-wide edge.
     // In mode 2 the camera getter is centered at originX/originZ+2048.
