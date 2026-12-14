@@ -150,10 +150,11 @@ final class RuntimeCamera {
    * and the intro feedback texture. This is canvas fitting, not a camera zoom. */
   static final class CanvasFit {
     final float sx,sy,shiftY;
-    CanvasFit(float aspect){
+    CanvasFit(float aspect){this(aspect,true);}
+    CanvasFit(float aspect,boolean originalFrame){
       sx=Math.min(1f,.75f/aspect);
       sy=Math.min(1f,aspect/.75f);
-      shiftY=(1-sy)*.8f;
+      shiftY=originalFrame ? (1-sy)*.8f : 0;
     }
     int[] pixels(int w,int h){
       int left=Math.max(0,(int)Math.floor((1-sx)*w*.5f));
@@ -164,6 +165,9 @@ final class RuntimeCamera {
     }
   }
   static CanvasFit canvasFit(float aspect){return new CanvasFit(aspect);}
+  // Preserve the original maximum in each constrained axis, but leave the
+  // rest of the actual raster visible rather than clipping to the 4:3 box.
+  static CanvasFit worldCanvas(float aspect){return new CanvasFit(aspect,false);}
 
   /** Algebraic GL clip transform of the original screen projection. No CPU perspective divide;
    * GLES clips polygons in homogeneous coordinates. Fit the original 240x320 canvas, no stretch. */

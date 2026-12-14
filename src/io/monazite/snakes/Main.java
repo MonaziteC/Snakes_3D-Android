@@ -211,6 +211,12 @@ public class Main extends Activity {
 
   public void onCreate(Bundle state) {
     super.onCreate(state);
+    if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
+    if(android.os.Build.VERSION.SDK_INT>=28){
+      WindowManager.LayoutParams attributes=getWindow().getAttributes();
+      attributes.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+      getWindow().setAttributes(attributes);
+    }
     immersive();
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     prefs = getSharedPreferences("snakes", 0);
@@ -259,7 +265,24 @@ public class Main extends Activity {
     gl.setFocusable(false);
     root.addView(gl,new FrameLayout.LayoutParams(-1,-1));
     root.addView(hud,new FrameLayout.LayoutParams(-1,-1));
+    root.setOnApplyWindowInsetsListener((v,insets)->{
+      int l=insets.getSystemWindowInsetLeft(),t=insets.getSystemWindowInsetTop();
+      int r=insets.getSystemWindowInsetRight(),b=insets.getSystemWindowInsetBottom();
+      if(android.os.Build.VERSION.SDK_INT>=30){
+        android.graphics.Insets p=insets.getInsets(android.view.WindowInsets.Type.systemBars()
+            | android.view.WindowInsets.Type.displayCutout()
+            | android.view.WindowInsets.Type.mandatorySystemGestures());
+        l=p.left;t=p.top;r=p.right;b=p.bottom;
+      } else if(android.os.Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){
+        android.view.DisplayCutout p=insets.getDisplayCutout();
+        l=max(l,p.getSafeInsetLeft());t=max(t,p.getSafeInsetTop());
+        r=max(r,p.getSafeInsetRight());b=max(b,p.getSafeInsetBottom());
+      }
+      synchronized(Main.this){hud.updateSafeInsets(l,t,r,b);}
+      return insets;
+    });
     setContentView(root);
+    root.requestApplyInsets();
     // Debug-signed test builds expose a deterministic frame selector for the
     // emulator only. Normal launches and release builds ignore these extras.
     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
@@ -618,6 +641,15 @@ public class Main extends Activity {
     int layoutScreen=-1, focus=-1, focusScreen=-1;
     boolean keyFocus;
     String lastProbePoints;
+    int safeLeft,safeTop,safeRight,safeBottom;
+    GameViewport viewport;
+    private void updateSafeInsets(int left,int top,int right,int bottom){
+      if(safeLeft==left&&safeTop==top&&safeRight==right&&safeBottom==bottom)return;
+      safeLeft=left;safeTop=top;safeRight=right;safeBottom=bottom;
+      clearInput();
+      viewport=null;
+      invalidate();
+    }
     private void probePoints(){
       if(frameProbeGame!=game||screen!=PLAY||!hasWindowFocus())return;
       TouchControls.Field area=TouchControls.field(W,H,H-108);
@@ -636,8 +668,8 @@ public class Main extends Activity {
     }
 
     private String coord(TouchControls.Field area,float x,float y,int[] origin){
-      return (origin[0]+Math.round((area.x+area.w*x)*unit))
-          +","+(origin[1]+Math.round((area.y+area.h*y)*unit));
+      return (origin[0]+viewport.left+Math.round((area.x+area.w*x)*unit))
+          +","+(origin[1]+viewport.top+Math.round((area.y+area.h*y)*unit));
     }
 
     private void probeRoute(String phase,int pointer,TouchControls.Action action,float x,float y){
@@ -889,10 +921,24 @@ public class Main extends Activity {
       c.drawText(value,OriginalOpeningOverlay.X_TITLE,baseline,paint);
     }
 
+    float shadeHeight=-1;
+    LinearGradient cachedStatusShade;
+    private LinearGradient bottomStatusShade(float height){
+      if(height!=shadeHeight||cachedStatusShade==null){
+        cachedStatusShade=new LinearGradient(0,height-108,0,height,0x00000816,0xbe000816,Shader.TileMode.CLAMP);
+        shadeHeight=height;
+      }
+      return cachedStatusShade;
+    }
+
     void play(Canvas c) {
       if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
       float top=H-108;
-      rect(c, 0, top, W, 108, 0, 0xb0000814);
+      // Keep the world visible beneath the bottom status, without a hard panel edge.
+      paint.setColor(Color.WHITE);
+      paint.setShader(bottomStatusShade(H));
+      c.drawRect(0,top,W,H,paint);
+      paint.setShader(null);
       text(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
       numbers(c, game.score, C - 59, top+19, 7, 17);
       text(c, "×" + game.multi, W - 82, top+30, 17, cyan, 38);
@@ -1233,11 +1279,18 @@ public class Main extends Activity {
         long now = System.nanoTime();
         float dt = last == 0 ? 0 : min(.09f, (now - last) * 1e-9f);
         last = now;
-        unit = min(getWidth() / 360f, getHeight() / 610f);
-        W = getWidth() / unit;
-        H = getHeight() / unit;
-        C = W / 2;
-        c.scale(unit, unit);
+        if(viewport==null||viewport.pixelWidth!=getWidth()||viewport.pixelHeight!=getHeight()){
+          if(viewport!=null)clearInput();
+          viewport=GameViewport.create(getWidth(),getHeight(),safeLeft,safeTop,safeRight,safeBottom);
+        }
+        if(viewport==null)return;
+        unit=viewport.unit;
+        W=viewport.width;
+        H=viewport.height;
+        C=W/2;
+        c.translate(viewport.left,viewport.top);
+        c.scale(unit,unit);
+        c.clipRect(0,0,W,H);
         bounds.clear();
         actions.clear();
         playBindings.clear();
@@ -1316,8 +1369,8 @@ public class Main extends Activity {
           invalidate();return true;
         }
         int i=e.getActionIndex(),id=e.getPointerId(i);
-        if(unit<=0) return true;
-        float x=e.getX(i)/unit,y=e.getY(i)/unit;
+        if(viewport==null) return true;
+        float x=viewport.x(e.getX(i)),y=viewport.y(e.getY(i));
         if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
           if (layoutScreen!=screen&&screen!=PLAY){
             probeRoute("stale-layout",id,null,x,y);
@@ -1344,7 +1397,7 @@ public class Main extends Activity {
         }else if(kind==MotionEvent.ACTION_MOVE){
           for(int j=0;j<e.getPointerCount();j++){
             PlayTouch touch=playTouches.get(e.getPointerId(j));
-            if(touch!=null)touch.track(e.getX(j)/unit,e.getY(j)/unit);
+            if(touch!=null)touch.track(viewport.x(e.getX(j)),viewport.y(e.getY(j)));
           }
         }else if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_POINTER_UP){
           releaseInput(id);

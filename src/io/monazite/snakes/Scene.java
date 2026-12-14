@@ -155,9 +155,8 @@ final class Scene implements GLSurfaceView.Renderer {
     if(historyTex!=0){historyName[0]=historyTex;glDeleteTextures(1,historyName,0);}
     historyTex=0;historyTick=-1;historyCamera=null;
     if(w>0&&h>0){
-      originalCanvas=RuntimeCamera.canvasFit(w/(float)h);
-      int[] rect=originalCanvas.pixels(w,h);
-      historyX=rect[0];historyY=rect[1];historyW=rect[2];historyH=rect[3];
+      originalCanvas=RuntimeCamera.worldCanvas(w/(float)h);
+      historyX=0;historyY=0;historyW=w;historyH=h;
     }
   }
 
@@ -811,13 +810,8 @@ final class Scene implements GLSurfaceView.Renderer {
       if(!opening||tick<historyTick)historyTick=-1;
       boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
       if(historyUsed) drawHistory(tick!=historyTick);
-      boolean clipPlay=host.screen==Main.PLAY&&cam!=null&&historyW>0&&historyH>0;
-      if(clipPlay){
-        glScissor(historyX,historyY,historyW,historyH);
-        glEnable(GL_SCISSOR_TEST);
-      }
-      try{render(g);}
-      finally{if(clipPlay)glDisable(GL_SCISSOR_TEST);}
+      // Projection keeps square pixels while the full target reveals more world.
+      render(g);
       if(opening)captureHistory(tick);
         if(host.frameProbeGame==g && ((host.screen==Main.PLAY&&original!=null)||host.screen==Main.SELECT)){
           // Compare the post-render state of this exact game, not a UI label.
