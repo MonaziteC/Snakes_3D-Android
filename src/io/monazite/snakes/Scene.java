@@ -878,7 +878,7 @@ final class Scene implements GLSurfaceView.Renderer {
       original.beginGeometryAt(g.x(boardOrigin),g.z(boardOrigin));
     }else if(original!=null){
       if(curveWall)original.beginCurvedWallGeometry(g,presentationFrac);
-      else original.beginGeometry(g,presentationFrac,elapsed>=0);
+      else original.beginPlayGeometry(g,presentationFrac,elapsed>=0);
     }
     final boolean deathWire=deathTerrainBeforeWorld(g);
     final boolean wireBoard=!selectionPreview&&original!=null

@@ -1,7 +1,7 @@
 package io.monazite.snakes;
 
 /** Bounded Android presentation only, never determines a movement/trigger.
- * Bound is for the committed plain wrapped square leg; never forecast a new cell.
+ * Stay on the committed leg, never forecast a new cell.
  */
 final class OriginalSegmentPresentation {
   private Game owner;
@@ -16,7 +16,7 @@ final class OriginalSegmentPresentation {
   private static boolean eligible(Game g,boolean curved){
     boolean shortLeg=g!=null&&g.length==1&&(curved?g.rawMode==7:g.rawMode==2)
         &&RuntimeCamera.shortLeg(g)>=0;
-    if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||(curved?g.rawMode!=7:g.rawMode!=2||g.dirs!=4)
+    if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||(curved?g.rawMode!=7:g.rawMode!=2||(!shortLeg&&g.dirs!=4))
         ||(!shortLeg&&(g.ticks<g.presentationHardWallTick||g.ticks-g.presentationHardWallTick>9))
         ||g.wait||g.training||g.launching||g.dying()||g.done||g.over||g.ending
         ||g.respawn!=null||g.flip>0||(g.length<2&&!shortLeg)||g.time<=.19f||g.frac<0||g.frac>=1)return false;
@@ -31,8 +31,13 @@ final class OriginalSegmentPresentation {
       boolean neighbors=false;
       for(int d=0;d<g.dirs;d++)if(g.next(p,d)==h){neighbors=true;break;}
       if(!neighbors||Math.abs(g.gridX(p)-g.gridX(h))>1||Math.abs(g.gridZ(p)-g.gridZ(h))>1)return false;
-    }else if(Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))!=1)return false;
-    for(int foe:g.foes)if(foe>=0)return false; // seekers can hit before the next Q update
+    }else if(!shortLeg&&Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))!=1)return false;
+    for(int foe:g.foes)if(foe>=0){
+      // A distant hunter cannot reach the head in the next seeker step.
+      // Near contact use the committed fraction, still interpolating the leg.
+      if(!shortLeg||curved||foe==h)return false;
+      for(int d=0;d<g.dirs;d++)if(g.next(foe,d)==h)return false;
+    }
     return true;
   }
   static int nextQFloor(int currentQ) {

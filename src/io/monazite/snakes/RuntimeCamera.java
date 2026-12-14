@@ -13,7 +13,7 @@ final class RuntimeCamera {
   float accumulator;
   private boolean renderYawActive;
   private int renderYaw, renderHeading;
-  private int[] curvedWallView;
+  private int[] curvedView;
   float geometryX,geometryZ;
   float cellX,cellZ;
   int cellZTranslation;
@@ -40,7 +40,7 @@ final class RuntimeCamera {
   }
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
   static int shortLeg(Game g){
-    if(g.length!=1||g.units!=4||(g.rawMode!=7&&(g.rawMode!=2||g.dirs!=4))||g.bonus||g.training||g.ending
+    if(g.length!=1||g.units!=4||(g.rawMode!=7&&g.rawMode!=2)||g.bonus||g.training||g.ending
         ||g.wait||g.launching||g.dying()||g.done||g.over||g.respawn!=null||g.flip>0
         ||g.runtimeCamera==null||g.runtimeCamera.opening())return -1;
     int p=g.presentationLegFrom,h=g.head;
@@ -50,7 +50,12 @@ final class RuntimeCamera {
     // For a same-face flat leg body X/Z are the chart origins; follow angles
     // and the original 0/10 view dispatch stay unchanged.
     if(mode!=6&&mode!=7&&!(g.rawMode==2&&(mode==0||mode==10)))return -1;
-    if(g.rawMode!=7)return Math.abs(g.gridX(p)-g.gridX(h))+Math.abs(g.gridZ(p)-g.gridZ(h))==1?p:-1;
+    if(g.rawMode==2){
+      // The shortest body no longer stores body[1]. Use the actual committed
+      // neighbour, including staggered diagonals and periodic chart seams.
+      for(int d=0;d<g.dirs;d++)if(g.next(p,d)==h)return p;
+      return -1;
+    }
     // A live short snake has no body[1]. Reuse only the ordinary leg that
     // Game.move actually committed; curve rebases the view at this same pose.
     if(g.runtimeCamera.chain.camera.view.f1b4!=0||g.peek!=0||g.time<=.19f
@@ -172,18 +177,30 @@ final class RuntimeCamera {
     beginGeometryAt(headX(g,fraction),headZ(g,fraction));
   }
 
-  void beginGeometryAt(float x,float z){curvedWallView=null;geometryX=x;geometryZ=z;endCell();}
+  void beginGeometryAt(float x,float z){curvedView=null;geometryX=x;geometryZ=z;endCell();}
   void beginCurvedWallGeometry(Game g,float fraction){
     beginGeometry(g,fraction,false);
-    if(!OriginalSegmentPresentation.curveEligible(g))return;
+    if(OriginalSegmentPresentation.curveEligible(g))anchorCurvedView(g);
+  }
+  void beginPlayGeometry(Game g,float fraction,boolean present){
+    beginGeometry(g,fraction,present);
+    // World callbacks and the HUD camera accumulator can differ by a tick.
+    // Curved boards use absolute coordinates, so even an unpredicted move
+    // needs the view origin of this frame. Keep the fixed-step angles intact.
+    if(terrain.mode==7&&!opening()&&!g.wait&&!g.training&&!g.launching&&!g.ending
+        &&!g.dying()&&!g.done&&!g.over&&g.respawn==null&&g.flip==0
+        &&precedingFace(g)==face(g))anchorCurvedView(g);
+  }
+  private void anchorCurvedView(Game g){
     int x=Math.round(geometryX*4096), z=Math.round(geometryZ*4096);
-    int[] basis=terrain.localMatrix(x);
+    terrain.sampleColumn(x,cellMatrix);
+    int[] basis=cellMatrix;
     // Native getter's homogeneous origin: terrain matrix * (0,bodyY,z,1).
     int y=bodyY(g),zz=terrain.zTranslation(z);
     int tx=-columnOrigin(basis,0,y,zz),ty=-columnOrigin(basis,4,y,zz),tz=-columnOrigin(basis,8,y,zz);
     OriginalView.Fields f=chain.camera.view;
     if(tx!=f.f168||ty!=f.f16c||tz!=f.f170)
-      curvedWallView=OriginalView.view108(f,f.f180,tx,ty,tz);
+      curvedView=OriginalView.view108(f,f.f180,tx,ty,tz);
   }
   private static int columnOrigin(int[] m,int i,int y,int z){
     return m[i+3]+(int)(((long)m[i+1]*y+(long)m[i+2]*z)>>12);
@@ -255,8 +272,8 @@ final class RuntimeCamera {
   void matrices(float aspect,float[] vp,float[] view){matrices(canvasFit(aspect),vp,view);}
   void matrices(CanvasFit fit,float[] vp,float[] view){
     int[] p=chain.camera.projection88;
-    int[] v=curvedWallView!=null?curvedWallView:renderYawActive?OriginalView.view108(chain.camera.view,renderYaw):OriginalView.view108(chain.camera.view);
-    int[] a=curvedWallView!=null||renderYawActive?OriginalView.compose(v,chain.matrixC8):chain.final48;
+    int[] v=curvedView!=null?curvedView:renderYawActive?OriginalView.view108(chain.camera.view,renderYaw):OriginalView.view108(chain.camera.view);
+    int[] a=curvedView!=null||renderYawActive?OriginalView.compose(v,chain.matrixC8):chain.final48;
     float sx=fit.sx,sy=fit.sy,shiftY=fit.shiftY;
     float px=p[0]/4096f,py=p[5]/4096f,cx=p[3]/4096f,cy=p[7]/4096f;
     for(int i=0;i<4;i++){
