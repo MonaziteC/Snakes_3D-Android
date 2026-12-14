@@ -401,7 +401,7 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   // Thin ribbons for the original edge pairs, independent of hardware line-width support.
-  void ridges(int[] edges) {
+  void ridges(int[] edges, int color) {
     for (int j = 0; j < edges.length; j += 2) {
       int a = edges[j] * 3, b = edges[j + 1] * 3;
       float x = part[a],
@@ -412,19 +412,21 @@ final class Scene implements GLSurfaceView.Renderer {
           t = part[b + 2];
       float dx = u - x, dz = t - z, scale = .016f / (float) sqrt(dx * dx + dz * dz + .000001f);
       float ex = dz * scale, ez = -dx * scale;
-      v(x - ex, y, z - ez, 0xffffff, 1);
-      v(x + ex, y, z + ez, 0xffffff, 1);
-      v(u + ex, w, t + ez, 0xffffff, 1);
-      v(u + ex, w, t + ez, 0xffffff, 1);
-      v(u - ex, w, t - ez, 0xffffff, 1);
-      v(x - ex, y, z - ez, 0xffffff, 1);
+      v(x - ex, y, z - ez, color, 1);
+      v(x + ex, y, z + ez, color, 1);
+      v(u + ex, w, t + ez, color, 1);
+      v(u + ex, w, t + ez, color, 1);
+      v(u - ex, w, t - ez, color, 1);
+      v(x - ex, y, z - ez, color, 1);
     }
   }
 
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
 
   void snake(Game g, float ox, float oz) {
-    int color = g.shield > 0 ? 0x37efff : 0xff130d;
+    boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.active(g);
+    int color = OriginalOpeningMaterial.faceColor(introMaterial, g.shield > 0);
+    int edgeColor = OriginalOpeningMaterial.edgeColor(introMaterial);
     int targetFace=g.face(g.head);
     int sourceFace=RuntimeCamera.precedingFace(g);
     boolean crossing=nativeFaceWorld&&targetFace!=sourceFace;
@@ -438,7 +440,7 @@ final class Scene implements GLSurfaceView.Renderer {
     float headTilt=crossing?OriginalSnakeHeadPose.tilt(sourceFace,targetFace,RuntimeCamera.faceStepQ12(g)):0f;
     section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, headY, headTilt);
     faceSet(SnakeMesh.HEAD_F, color);
-    ridges(SnakeMesh.HEAD_EDGE);
+    ridges(SnakeMesh.HEAD_EDGE, edgeColor);
     float left = (g.units - 1) * .25f, by = headY, bn = headTilt;
     float oppositeTilt=crossing?OriginalSnakeHeadPose.localBodyTilt(true):(float)PI;
     for (int i = 1; left > .001f; i++) {
@@ -484,13 +486,13 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
         faceSet(SnakeMesh.BODY_F, color);
-        ridges(SnakeMesh.RING_EDGE);
+        ridges(SnakeMesh.RING_EDGE, edgeColor);
         System.arraycopy(part, 15, part, 0, 15);
       }
     }
     section(SnakeMesh.TAIL, 0, x, z, dx, dz, by, bn);
     faceSet(SnakeMesh.TAIL_F, color);
-    ridges(TAIL_EDGE);
+    ridges(TAIL_EDGE, edgeColor);
   }
 
   void pickup(int style, float x, float y, float z, float time, int energyTick) {
