@@ -30,7 +30,7 @@ final class Scene implements GLSurfaceView.Renderer {
   boolean selectionPreview;
   final float[] previewExtents=new float[4];
   Game renderedGame;
-  boolean terrainWire;
+  boolean terrainWire, nativeTerrainPass;
   int historyProgram, historyPos, historySampler, historyDecay, historyTex;
   int historyX, historyY, historyW, historyH, historyTick=-1;
   RuntimeCamera historyCamera;
@@ -47,8 +47,14 @@ final class Scene implements GLSurfaceView.Renderer {
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
   boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
-  float renderDx(Game g,int p,int q){return selectionPreview||boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
-  float renderDz(Game g,int p,int q){return selectionPreview||boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
+  float renderDx(Game g,int p,int q){
+    if(original!=null)return TerrainChart.relativeX(g,p,q,!selectionPreview&&original.terrain.mode==2);
+    return selectionPreview||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);
+  }
+  float renderDz(Game g,int p,int q){
+    if(original!=null)return TerrainChart.relativeZ(g,p,q,!selectionPreview&&original.terrain.mode==2);
+    return selectionPreview?g.z(p)-g.z(q):g.dz(p,q);
+  }
 
   static final class Mesh {
     final int frames, verts;
@@ -205,7 +211,11 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void project(float x,float y,float z){
-    float h=BoardGeometry.y(y,drawFace,activeFace);
+    // While crossing the plane, keep the selected skin at native Y=0,
+    // even when the logical destination face has already changed.
+    float h=nativeTerrainPass&&!selectionPreview
+        ? y*BoardGeometry.normal(drawFace,activeFace)
+        : BoardGeometry.y(y,drawFace,activeFace);
     if(original!=null)original.world(renderedGame,x,h,z,projected);
     else curve.project(x,h,z,projected);
   }
@@ -614,9 +624,12 @@ final class Scene implements GLSurfaceView.Renderer {
           pathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
       }
     }
+    int terrainFace=original!=null&&!selectionPreview?TerrainChart.visibleFace(g):activeFace;
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
-    side = drawFace = layer==0 ? activeFace : 1-activeFace;
+    side = drawFace = layer==0 ? terrainFace : 1-terrainFace;
     terrainWire=wireBoard;
+    if(TerrainChart.paintsTerrainLayer(layer,original!=null)){
+    nativeTerrainPass=original!=null;
     for (int dz = selectionPreview?-hz:-radius; dz <= (selectionPreview?g.n-1-hz:radius); dz++)
       for (int dx = selectionPreview?-hx:-radius; dx <= (selectionPreview?g.n-1-hx:radius); dx++) {
         if (g.training && (dx == -radius || dz == -radius)) continue;
@@ -625,7 +638,8 @@ final class Scene implements GLSurfaceView.Renderer {
         // Each periodic cell appears once. Tile vertices stay in the chosen chart.
         if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
         int p = g.idx(hx + dx, hz + dz, side);
-        float x = dx - ox + g.gridRowOffset(hz + dz) - g.gridRowOffset(hz), z = dz * row - oz;
+        float x = original==null ? dx-ox+g.gridRowOffset(hz+dz)-g.gridRowOffset(hz) : renderDx(g,p,boardOrigin)-ox;
+        float z = original==null ? dz*row-oz : renderDz(g,p,boardOrigin)-oz;
         int t = g.tile(p), c = pathColors[p];
         // SIS 0x360a4/0x36ebc: hole bit rejects terrain on both faces.
         // This guard is before both the floor and the vertical wall mesh.
@@ -647,11 +661,15 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         if(original!=null)original.endCell();
       }
+    nativeTerrainPass=false;
+    }
     terrainWire=false;
     for (Game.Rule rule : g.rules)
       if (rule.on && rule.point >= 0) {
         int j = rule.point;
         int[] path = g.routes[j];
+        // A multi-cell route is map material, not an opposite-face CPickup.
+        if(original!=null&&layer!=0&&path.length>1)continue;
         for (int k = rule.progress; k < path.length; k++) {
           int p = path[k];
           if (p < 0 || p / g.area != side) continue;
