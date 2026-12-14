@@ -151,7 +151,34 @@ final class SnakeWindingABTest {
         var b=SnakeSoftwareRaster.actual(scene,vp,true,false);
         var c=SnakeSoftwareRaster.actual(scene,vp,true,true);
         body.add(a,b,true,desc);tail.add(b,c,true,desc);
-        nativeAB.add(reconstructed(view,live,g,vp,false),reconstructed(view,live,g,vp,true),true,desc);
+        var nA=reconstructed(view,live,g,vp,false);
+        var nB=reconstructed(view,live,g,vp,true);
+        nativeAB.add(nA,nB,true,desc);
+        if(name.equals("level-20")&&face==1&&SnakeSoftwareRaster.components(nA.owner)>1){
+          System.out.println("SPLIT BEFORE "+desc+" "+SnakeSoftwareRaster.componentStats(nA.owner));
+          System.out.println("SPLIT AFTER "+desc+" "+SnakeSoftwareRaster.componentStats(nB.owner));
+          SnakeSoftwareRaster.multiSample=true;
+          var aa=reconstructed(view,live,g,vp,true);
+          SnakeSoftwareRaster.multiSample=false;
+          System.out.println("SPLIT 2x2 "+desc+" "+SnakeSoftwareRaster.componentStats(aa.owner));
+          yes(SnakeSoftwareRaster.components(aa.owner)==1,"expected tail-tip sampling isolate");
+          yes(Arrays.equals(nA.owner,nB.owner),"winding must not be the cause of this specific split");
+          int phase=Math.round(g.frac*16384)&4095;
+          var ph=live.physicalHead(phase);
+          System.out.printf("Q12 head original=%s android=(%d,%d,%d) delta=(%d,%d,%d)%n",Arrays.toString(ph.position),Math.round(RuntimeCamera.headX(g)*4096),RuntimeCamera.bodyY(g),Math.round(RuntimeCamera.headZ(g)*4096),ph.position[0]-Math.round(RuntimeCamera.headX(g)*4096),ph.position[1]-RuntimeCamera.bodyY(g),ph.position[2]-Math.round(RuntimeCamera.headZ(g)*4096));
+          yes(Math.abs(ph.position[0]-Math.round(RuntimeCamera.headX(g)*4096))<=3&&Math.abs(ph.position[2]-Math.round(RuntimeCamera.headZ(g)*4096))<=3&&ph.position[1]==RuntimeCamera.bodyY(g),"mapped physical head coordinates diverged");
+          for(int lag=0;lag<live.count()&&lag<g.units-1;lag+=2){
+            var ring=lag==0?ph:live.atLag(lag,phase);
+            var pts=nativeMesh(view,ring,SnakeMesh.RING);
+            int ax=9999,bx=-9999,ay=9999,by=-9999;
+            for(int[] pos:pts){
+              var v=SnakeSoftwareRaster.project(vp,new float[]{pos[0]/4096f,pos[1]/4096f,pos[2]/4096f},0);
+              int x=(int)v.x(),y=(int)v.y();ax=Math.min(ax,x);bx=Math.max(bx,x);ay=Math.min(ay,y);by=Math.max(by,y);
+            }
+            System.out.printf(" lag=%d native %s yaw%d world rim0=%s screen=(%d,%d..%d,%d)%n",
+             lag,Arrays.toString(ring.position),ring.angle[1],Arrays.toString(pts[0]),ax,ay,bx,by);
+          }
+        }
         // A translated viewport probes actual model triangles crossing crop edges.
         // Perspective W and clip lines remain unchanged.
         for(int k=0;k<16;k+=4)vp[k]+=.92f*vp[k+3];
