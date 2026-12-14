@@ -86,7 +86,8 @@ public class Main extends Activity {
           tickWorldAndOpening(dt);
           presentationWorldStamp=dispatchNs;
           presentationGame=game;presentationCamera=game.runtimeCamera;
-          if (!worldActive()) stopWorldClock();
+          if (advanceOrdinaryCampaign()) syncWorldClock();
+          else if (!worldActive()) stopWorldClock();
           hud.invalidate();
         })) postWorldTick();
       }
@@ -98,6 +99,18 @@ public class Main extends Activity {
     boolean alreadyDying=game.dying(),alreadyDone=game.done;
     game.stepRound(dt,camera,multiTouchProbe==0);
     if((!alreadyDying&&game.dying())||(!alreadyDone&&game.done))clearInput();
+  }
+
+  private boolean advanceOrdinaryCampaign() {
+    Game g=game;
+    // State 6 ends at 29f20..29f4c and enters state 12 without reading input.
+    // Keep the authored state-13 tutorial / optional bonus policy in next().
+    // Pause, practice and the unported bonus/final flows never consume this gate.
+    if(screen!=PLAY||!running||practice||renderProbe||g==null||g.over||g.dying()
+       ||!g.done||g.bonus||g.training||g.ending||g.completionScene==null
+       ||g.completionScene.state!=OrdinaryCompletionSequence.NEXT||index+1>=order.length)return false;
+    next();
+    return true;
   }
 
   // Set only on a debuggable, explicitly selected emulator game.
