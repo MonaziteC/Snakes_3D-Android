@@ -30,7 +30,7 @@ final class Scene implements GLSurfaceView.Renderer {
   boolean selectionPreview;
   final float[] previewExtents=new float[4];
   Game renderedGame;
-  boolean terrainWire;
+  boolean terrainWire, nativeFaceWorld;
   int historyProgram, historyPos, historySampler, historyDecay, historyTex;
   int historyX, historyY, historyW, historyH, historyTick=-1;
   RuntimeCamera historyCamera;
@@ -206,6 +206,9 @@ final class Scene implements GLSurfaceView.Renderer {
 
   void project(float x,float y,float z){
     float h=BoardGeometry.y(y,drawFace,activeFace);
+    // Keep native terrain's active plane at zero; its outward Y is negative
+    // on the underside. The menu preview intentionally keeps its old frame.
+    if(nativeFaceWorld)h*=RuntimeCamera.faceNormal(activeFace);
     if(original!=null)original.world(renderedGame,x,h,z,projected);
     else curve.project(x,h,z,projected);
   }
@@ -339,7 +342,7 @@ final class Scene implements GLSurfaceView.Renderer {
   void section(int[] model, int offset, float x, float z, float dx, float dz, float baseY, float tilt) {
     for (int i = 0; i < model.length; i += 3) {
       float side = model[i] / 32768f, f = model[i + 2] / 32768f;
-      float h=.165f-model[i+1]/32768f;
+      float h=(nativeFaceWorld?0f:.165f)-model[i+1]/32768f;
       float along=f*(float)cos(tilt)+h*(float)sin(tilt);
       part[offset+i]=x+along*dx-side*dz;
       part[offset+i+1]=baseY+h*(float)cos(tilt)-f*(float)sin(tilt);
@@ -395,22 +398,27 @@ final class Scene implements GLSurfaceView.Renderer {
   void snake(Game g, float ox, float oz) {
     int color = g.shield > 0 ? 0x37efff : 0xff130d;
     float dx = (float) cos(g.angle), dz = (float) sin(g.angle), x = 0, z = 0;
-    section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, 0, 0);
+    // Body+128 is centered at ±4096 Q12 on the respective native face.
+    // Keep Android mesh scale/shape adaptation, but move its ring origin
+    // with the same physical position supplied to the original camera.
+    float datum=nativeFaceWorld?.5f:0f;
+    float headY=nativeFaceWorld?RuntimeCamera.localHeadY(g):0f;
+    section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, headY, 0);
     faceSet(SnakeMesh.HEAD_F, color);
     ridges(SnakeMesh.HEAD_EDGE);
-    float left = (g.units - 1) * .25f, by = 0, bn = 0;
+    float left = (g.units - 1) * .25f, by = headY, bn = 0;
     for (int i = 1; left > .001f; i++) {
       boolean known = i < g.length;
       float ax = known ? g.dx(g.body[i - 1], g.body[i]) + (i == 1 ? ox : 0) : dx * left;
       float az = known ? g.dz(g.body[i - 1], g.body[i]) + (i == 1 ? oz : 0) : dz * left;
       if(known && ((boundedBoard()||curve.curved()) && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f || boundedBoard()&&abs(g.z(g.body[i-1])-g.z(g.body[i]))>g.n*.4f)) {
         x=renderDx(g,g.body[i],g.head)-ox; z=renderDz(g,g.body[i],g.head)-oz;
-        by=BoardGeometry.surface(g.body[i]/g.area,activeFace);
+        by=datum+BoardGeometry.surface(g.body[i]/g.area,activeFace);
         bn=g.body[i]/g.area==activeFace?0:(float)PI;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
         left-=min(left,1f); continue;
       }
-      float endY = known ? BoardGeometry.surface(g.body[i]/g.area,activeFace) : by;
+      float endY = known ? datum+BoardGeometry.surface(g.body[i]/g.area,activeFace) : by;
       float endN = known ? (g.body[i]/g.area==activeFace?0:(float)PI) : bn;
       float startY=by, startN=bn;
       float horizontal = (float) sqrt(ax * ax + az * az);
@@ -528,6 +536,7 @@ final class Scene implements GLSurfaceView.Renderer {
     selectionPreview=host.screen==Main.SELECT;
     final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.head/g.area):g.head;
     original=g.runtimeCamera;
+    nativeFaceWorld=!selectionPreview&&original!=null;
     if(selectionPreview){
       if(selectionGame!=g){selectionGame=g;selectionGeometry=new RuntimeCamera(g,g.levelCamera,0,true);}
       original=selectionGeometry;

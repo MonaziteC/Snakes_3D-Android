@@ -36,13 +36,33 @@ final class RuntimeCamera {
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
   static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
   static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
+  static int face(Game g){return g.head/g.area;}
+  static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.body[1]/g.area;}
+  static int faceNormal(int face){return face==0?-1:1;}
+  static int restingY(int face){return faceNormal(face)*4096;}
+  static float localHeadY(Game g){return faceNormal(face(g))*bodyY(g)/8192f;}
+  static int restingPitch(int face){return face==0?2048:0;}
+  static int faceStepQ12(Game g){return Math.max(0,Math.min(4096,Math.round(g.frac*4096)));}
+  static int bodyY(Game g){
+    int next=restingY(face(g)),previous=restingY(precedingFace(g));
+    return previous+OriginalCameraTarget.mul(next-previous,faceStepQ12(g));
+  }
+  static int bodyPitch(Game g){
+    int next=face(g),prev=precedingFace(g);
+    if(next==prev)return restingPitch(next);
+    // ARM 41ef0..41f0c: upward crosses pitch 1024, downward crosses 3072.
+    // Android interpolates the matching half turn over its own body stride;
+    // this does not purport to reconstruct the native 88-byte ring timing.
+    return (restingPitch(prev)-(faceStepQ12(g)>>1))&4095;
+  }
+
   void sample(Game g){
     float x=headX(g),z=headZ(g);
     int qx=Math.round(x*4096),qz=Math.round(z*4096);
     terrain.originX=qx;terrain.originZ=qz-2048;
-    body.position[0]=qx;body.position[1]=0;body.position[2]=qz;
+    body.position[0]=qx;body.position[1]=bodyY(g);body.position[2]=qz;
     // Rotation about Y maps Android +X heading to original positive camera Z.
-    body.angles[0]=0;body.angles[1]=Math.round((g.angle+g.peek)*2048f/(float)Math.PI)-1024;body.angles[2]=0;
+    body.angles[0]=bodyPitch(g);body.angles[1]=Math.round((g.angle+g.peek)*2048f/(float)Math.PI)-1024;body.angles[2]=0;
   }
   boolean opening(){return chain.intro.active();}
   int introTick(){return chain.intro.totalUpdates();}
