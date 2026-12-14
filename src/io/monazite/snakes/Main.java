@@ -924,7 +924,7 @@ public class Main extends Activity {
           openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
         }
         if(seconds>=0){
-          int value=OriginalOpeningOverlay.openingSeconds(phase,tick,game.limit);
+          int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);
           for(int n=2;n>=0;n--){
             hudVectors.digit(c,value%10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
             value/=10;

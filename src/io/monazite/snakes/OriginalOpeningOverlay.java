@@ -28,6 +28,13 @@ final class OriginalOpeningOverlay {
   static int openingSeconds(int phase,int tick,int levelLimit) {
     return !clockVisible(phase,tick) ? -1 : phase==1 && tick<80 ? 0 : levelLimit;
   }
+  /** Android-only number animation: native 2d9c4–2d9f4 gates the same interval
+   * but displays 0 until tick 80. Leave native dial and Game.time untouched. */
+  static int displaySeconds(int phase,int tick,int levelLimit) {
+    int original=openingSeconds(phase,tick,levelLimit);
+    if(original<0||phase!=1||tick>=80)return original;
+    return (int)((long)levelLimit*(tick-48)/32);
+  }
   static int clockFrame(int phase,int tick,int levelLimit) {
     int eighth=levelLimit>>>3;
     if(eighth==0)return 0;
