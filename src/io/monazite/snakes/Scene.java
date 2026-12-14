@@ -785,7 +785,7 @@ final class Scene implements GLSurfaceView.Renderer {
                   0xffd432,
                   0);
             } else if (t == 35) mesh("1up", x, .68f + bob, z, time * 2, .45f, 0xffff22, 0);
-            else pickup(s, x, bob, z, time, g.ticks);
+            else pickup(s, x, bob, z, time, g.pickupVisualAge(rule));
           }
         }
       }
@@ -794,7 +794,7 @@ final class Scene implements GLSurfaceView.Renderer {
       float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;
       if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
       if(d.type!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
-      pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time, g.ticks);
+      pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time, g.pickupVisualAge(d));
     }
     for (int i = 0; i < g.foes.size(); i++) {
       int p = g.foes.get(i);
