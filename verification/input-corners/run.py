@@ -1,4 +1,4 @@
-import pathlib,tempfile,subprocess,re
+import pathlib,tempfile,subprocess,re,sys
 base=pathlib.Path(__file__).resolve().parents[2]
 s=(base/'src/io/monazite/snakes/Main.java').read_text()
 def part(sig):
@@ -52,5 +52,12 @@ with tempfile.TemporaryDirectory(prefix='snakes-serial-route-') as td:
  tests=(base/'tests/OriginalTurnRouteTraceTest.java')
  (p/'WindowSerialTest.java').write_text((base/'verification/input-corners/WindowSerialTest.java').read_text())
  j=['java','-m','jdk.compiler/com.sun.tools.javac.Main']
- subprocess.run(j+['-cp',app,'-d',td,str(p/'Main.java'),str(p/'WindowSerialTest.java'),str(tests)],check=True)
- subprocess.run(['java','-Xmx256m','-ea','-cp',td+':'+app,'io.monazite.snakes.WindowSerialTest'],cwd=base,check=True)
+ extra=[]
+ serial='io.monazite.snakes.WindowSerialTest'
+ args=[]
+ if '--repeat' in sys.argv or '--legacy-two-slots' in sys.argv:
+  extra=[str(base/'verification/input-corners/RepeatedSideTest.java')]
+  serial='io.monazite.snakes.RepeatedSideTest'
+  if '--legacy-two-slots' in sys.argv:args=['old']
+ subprocess.run(j+['-cp',app,'-d',td,str(p/'Main.java'),str(p/'WindowSerialTest.java'),str(tests)]+extra,check=True)
+ subprocess.run(['java','-Xmx256m','-ea','-cp',td+':'+app,serial]+args,cwd=base,check=True)
