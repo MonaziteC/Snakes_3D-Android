@@ -632,10 +632,12 @@ final class Game {
     }
   }
 
-  void move() {
+  void move() { move(true); }
+
+  private void move(boolean consumeTurn) {
     if(dying())return;
     int sourceHeading = heading;
-    if (queue != 0) {
+    if (consumeTurn && queue != 0) {
       heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
       turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
       queue=second;queueOwner=secondOwner;
@@ -895,10 +897,14 @@ final class Game {
     // SIS +284 accumulates Q/4 per microstep; 43a20 crosses a segment at
     // 4096 and 42b94 subtracts 16384 per cell, not 65536.
     speed = (4 * (currentQ >> 2)) * HZ / 16384f;
-    // Preserve the port's initial frac=1 launch commit, then four original microsteps.
+    // SIS 267fc..26814 handles player input once; later cell commits in
+    // the same outer round preserve the heading selected by the prior cell.
+    boolean consumeTurn = true;
+    // Keep the port's launch/pose convention separate from input accounting.
     if (frac >= 1) {
       frac -= 1;
-      move();
+      move(consumeTurn);
+      consumeTurn = false;
     }
     for (int i = 0; i < 4 && !wait && !over && !done && !dying(); ++i) {
       int oldSegment = (int)(frac * 4);
@@ -910,7 +916,8 @@ final class Game {
         segment(); // 43a48 returns to 427cc for each threshold crossed.
         if (j==3) {
           frac -= 1;
-          move();
+          move(consumeTurn);
+          consumeTurn = false;
         }
       }
     }
