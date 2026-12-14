@@ -503,24 +503,42 @@ public class Main extends Activity {
         || (game.dying() && action!=TouchControls.Action.PAUSE)
         || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
+    boolean accepted=false;
     switch (action) {
       case BOOST: case SLOW:
         game.wait = false;
         // Hold arbitration is event-driven; do not re-arm after Game exhausts fuel.
-        if (controls.press(owner, action)) applyHolds(oldSpeed,oldLook);
+        if (controls.press(owner, action)) {
+          applyHolds(oldSpeed,oldLook);
+          accepted=(game.bonus||game.fuel>0)&&oldSpeed!=controls.speed();
+        }
         break;
-      case HARD: case LOOK_LEFT: case LOOK_RIGHT:
-        if (controls.press(owner, action)) applyHolds(oldSpeed,oldLook);
+      case HARD: case LOOK_LEFT: case LOOK_RIGHT: {
+        boolean oldHard=controls.hard();
+        if (controls.press(owner, action)) {
+          applyHolds(oldSpeed,oldLook);
+          accepted=action==TouchControls.Action.HARD ? !oldHard : oldLook!=controls.look();
+        }
         break;
-      case LEFT: game.turn(1,owner); break;
-      case RIGHT: game.turn(-1,owner); break;
-      case HARD_LEFT: game.turn(game.dirs == 6 ? 2 : 1,owner); break;
-      case HARD_RIGHT: game.turn(game.dirs == 6 ? -2 : -1,owner); break;
-      case ACTIVATE: game.wait = false; game.use(); break;
-      case CAMERA: cyclePlayCamera(); break;
-      case START: game.wait = false; hud.last=0; break;
-      case PAUSE: pauseGame(); break;
+      }
+      case LEFT: case RIGHT: case HARD_LEFT: case HARD_RIGHT: {
+        int magnitude=game.dirs==6&&(action==TouchControls.Action.HARD_LEFT
+            ||action==TouchControls.Action.HARD_RIGHT)?2:1;
+        int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
+            ?magnitude:-magnitude;
+        int before=game.queue==0?0:game.second;
+        int beforeOwner=game.queue==0?Integer.MIN_VALUE:game.secondOwner;
+        game.turn(relative,owner);
+        accepted=before!=relative||beforeOwner!=owner;
+        break;
+      }
+      case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
+      case CAMERA: cyclePlayCamera(); accepted=true; break;
+      case START: accepted=game.wait; game.wait = false; hud.last=0; break;
+      case PAUSE: pauseGame(); accepted=true; break;
     }
+    if(accepted && owner>=0 && !game.over && !game.done)
+      hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
     syncWorldClock();
     hud.invalidate();
   }
