@@ -981,8 +981,7 @@ public class Main extends Activity {
       c.drawRect(0,top,W,H,paint);
       paint.setShader(null);
       text(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
-      control(c, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H),
-          GameViewport.PAUSE_WIDTH, GameViewport.PAUSE_HEIGHT, false, TouchControls.Action.PAUSE);
+      drawPlayPause(c);
       OpeningHudPlacement p=openingPlacement();
       float barY=p.playBarY,barW=p.barWidth(),barH=p.barHeight();
       PlayScorePlacement score=new PlayScorePlacement(W,barY+barH);
@@ -1102,7 +1101,13 @@ public class Main extends Activity {
       back(c);
     }
 
+    private void drawPlayPause(Canvas c) {
+      control(c, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H),
+          GameViewport.PAUSE_WIDTH, GameViewport.PAUSE_HEIGHT, false, TouchControls.Action.PAUSE);
+    }
+
     void drawCompletionOverlay(Canvas c) {
+      drawPlayPause(c);
       OrdinaryCompletionSequence s=game.completionScene;
       // The original score overlays start in state6 phase3 (2e730).
       // Fixed Android text placement is a display adapter, not native projection.
