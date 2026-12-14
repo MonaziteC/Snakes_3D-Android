@@ -534,7 +534,7 @@ public class Main extends Activity {
   private void clearInput() {
     controls.clear();
     if (hud != null) { hud.menuTouches.clear(); hud.playTouches.clear(); }
-    if (game != null) { game.boost=false; game.brake=false; game.peek=0; game.clearTurns(); }
+    if (game != null) { game.completionInput.clearHeld(); game.boost=false; game.brake=false; game.peek=0; game.clearTurns(); }
   }
 
   private void applyHolds(TouchControls.Action oldSpeed,TouchControls.Action oldLook) {
@@ -554,6 +554,7 @@ public class Main extends Activity {
         || (game.done && action!=TouchControls.Action.PAUSE)
         || (game.dying() && action!=TouchControls.Action.PAUSE)
         || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+    game.completionInput.press(owner,action);
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
     boolean accepted=false;
     switch (action) {
@@ -596,6 +597,7 @@ public class Main extends Activity {
   }
 
   private void releaseInput(int owner) {
+    if(game!=null)game.completionInput.release(owner);
     TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
     if (controls.release(owner) && game != null) applyHolds(oldSpeed,oldLook);
   }
@@ -1513,7 +1515,7 @@ public class Main extends Activity {
           TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
           controls.releaseTouch();
           menuTouches.clear();playTouches.clear();
-          if(game!=null){game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);}
+          if(game!=null){game.completionInput.cancelTouches();game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);}
           invalidate();return true;
         }
         int i=e.getActionIndex(),id=e.getPointerId(i);
@@ -1559,6 +1561,9 @@ public class Main extends Activity {
                 playPress(id,touch.tapTurn);
             }else if(!TouchControls.delayedSideHold(touch.action)&&!touch.dragged)playPress(id,touch.action);
           }
+          // One-shot actions may be dispatched on UP, after the earlier releaseInput.
+          // Close only the observational owner here; gameplay gesture state is unchanged.
+          if(game!=null)game.completionInput.release(id);
           if(playTouchStream&&screen==PLAY&&game!=null){
             if(kind==MotionEvent.ACTION_UP)game.finishTouchTurns();
             else game.finishTouchPointer(id);
