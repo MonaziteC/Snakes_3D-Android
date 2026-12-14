@@ -197,14 +197,18 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void v(float x, float y, float z, int c, float l) {
+    project(x,y,z);
+    emitWorld(projected[0],projected[1],projected[2],c,l);
+  }
+
+  void emitWorld(float x,float y,float z,int c,float l) {
     if (count + 6 > data.length) {
       data = Arrays.copyOf(data, data.length * 2);
       buf = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
-    project(x,y,z);
-    data[count++] = projected[0];
-    data[count++] = projected[1];
-    data[count++] = projected[2];
+    data[count++] = x;
+    data[count++] = y;
+    data[count++] = z;
     data[count++] = min(1, ((c >> 16) & 255) * (l / 255));
     data[count++] = min(1, ((c >> 8) & 255) * (l / 255));
     data[count++] = min(1, (c & 255) * (l / 255));
@@ -365,8 +369,25 @@ final class Scene implements GLSurfaceView.Renderer {
 
   // Q12 constructor coordinates, scaled by 1/4 and two world units per board cell.
   final float[] part = new float[45];
+  final float[] snakePartWorld=new float[45], snakePartBasis=new float[60];
+  boolean rigidSnakeColumns;
+
+  void snakeVertex(int i,float dx,float dy,float dz,int rgb,float light) {
+    if(!rigidSnakeColumns){
+      v(part[i]+dx,part[i+1]+dy,part[i+2]+dz,rgb,light);
+      return;
+    }
+    // Ribbons keep their old width/style; offsets are expressed in the same
+    // ring tangent as the endpoint rather than re-sampling an adjacent column.
+    int a=(i/3)*4;
+    emitWorld(snakePartWorld[i]+snakePartBasis[a]*dx+snakePartBasis[a+1]*dy,
+        snakePartWorld[i+1]+snakePartBasis[a+2]*dx+snakePartBasis[a+3]*dy,
+        snakePartWorld[i+2]+2f*dz,rgb,light);
+  }
 
   void section(int[] model, int offset, float x, float z, float dx, float dz, float baseY, float tilt) {
+    if(rigidSnakeColumns)original.beginCell(x,z);
+    int faceSign=nativeFaceWorld?RuntimeCamera.faceNormal(activeFace):1;
     for (int i = 0; i < model.length; i += 3) {
       float side = model[i] / 32768f, f = model[i + 2] / 32768f;
       float h=(nativeFaceWorld?0f:.165f)-model[i+1]/32768f;
@@ -374,7 +395,16 @@ final class Scene implements GLSurfaceView.Renderer {
       part[offset+i]=x+along*dx-side*dz;
       part[offset+i+1]=baseY+h*(float)cos(tilt)-f*(float)sin(tilt);
       part[offset+i+2]=z+along*dz+side*dx;
+      if(rigidSnakeColumns) {
+        int p=offset+i,b=(p/3)*4;
+        project(part[p],part[p+1],part[p+2]);
+        snakePartWorld[p]=projected[0];snakePartWorld[p+1]=projected[1];snakePartWorld[p+2]=projected[2];
+        int[] m=original.cellMatrix;
+        snakePartBasis[b]=m[0]/2048f;snakePartBasis[b+1]=faceSign*m[1]/2048f;
+        snakePartBasis[b+2]=m[4]/2048f;snakePartBasis[b+3]=faceSign*m[5]/2048f;
+      }
     }
+    if(rigidSnakeColumns)original.endCell();
   }
 
   void faceSet(int[] faces, int color) {
@@ -394,7 +424,7 @@ final class Scene implements GLSurfaceView.Renderer {
                   / (float) sqrt(nx * nx + ny * ny + nz * nz + .00000001f);
       for (int k = j; k < j + 3; k++) {
         int i = 3 * faces[k];
-        v(part[i], part[i + 1], part[i + 2], color, lit);
+        snakeVertex(i,0,0,0,color,lit);
       }
     }
   }
@@ -404,25 +434,25 @@ final class Scene implements GLSurfaceView.Renderer {
     for (int j = 0; j < edges.length; j += 2) {
       int a = edges[j] * 3, b = edges[j + 1] * 3;
       float x = part[a],
-          y = part[a + 1] + .018f,
           z = part[a + 2],
           u = part[b],
-          w = part[b + 1] + .018f,
           t = part[b + 2];
       float dx = u - x, dz = t - z, scale = .016f / (float) sqrt(dx * dx + dz * dz + .000001f);
       float ex = dz * scale, ez = -dx * scale;
-      v(x - ex, y, z - ez, 0xffffff, 1);
-      v(x + ex, y, z + ez, 0xffffff, 1);
-      v(u + ex, w, t + ez, 0xffffff, 1);
-      v(u + ex, w, t + ez, 0xffffff, 1);
-      v(u - ex, w, t - ez, 0xffffff, 1);
-      v(x - ex, y, z - ez, 0xffffff, 1);
+      snakeVertex(a,-ex,.018f,-ez,0xffffff,1);
+      snakeVertex(a,ex,.018f,ez,0xffffff,1);
+      snakeVertex(b,ex,.018f,ez,0xffffff,1);
+      snakeVertex(b,ex,.018f,ez,0xffffff,1);
+      snakeVertex(b,-ex,.018f,-ez,0xffffff,1);
+      snakeVertex(a,-ex,.018f,-ez,0xffffff,1);
     }
   }
 
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
 
   void snake(Game g, float ox, float oz) {
+    // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
+    rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
     int color = g.shield > 0 ? 0x37efff : 0xff130d;
     int targetFace=g.face(g.head);
     int sourceFace=RuntimeCamera.precedingFace(g);
@@ -496,11 +526,16 @@ final class Scene implements GLSurfaceView.Renderer {
         faceSet(SnakeMesh.BODY_F, color);
         if(visibleRing||!nativeFaceWorld)ridges(SnakeMesh.RING_EDGE);
         System.arraycopy(part, 15, part, 0, 15);
+        if(rigidSnakeColumns){
+          System.arraycopy(snakePartWorld,15,snakePartWorld,0,15);
+          System.arraycopy(snakePartBasis,20,snakePartBasis,0,20);
+        }
       }
     }
     section(SnakeMesh.TAIL, 0, x, z, dx, dz, by, bn);
     faceSet(SnakeMesh.TAIL_F, color);
     ridges(TAIL_EDGE);
+    rigidSnakeColumns=false;
   }
 
   void pickup(int style, float x, float y, float z, float time, int energyTick) {
