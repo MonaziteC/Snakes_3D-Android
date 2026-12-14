@@ -17,9 +17,9 @@ final class TerrainChart {
     return y<0?0:1;
   }
   static int visibleFace(Game game) {
-    int head=game.head/game.area;
+    int head=game.face(game.head);
     if(!game.doubleSided||game.wait||game.length<2)return head;
-    int from=game.body[1]/game.area;
+    int from=game.face(game.body[1]);
     int fraction=Math.max(0,Math.min(4096,Math.round(game.frac*4096)));
     return visibleFace(from,head,fraction);
   }
@@ -33,11 +33,11 @@ final class TerrainChart {
     return d;
   }
   static float relativeX(Game g,int p,int origin,boolean periodic){
-    int row=p%g.area/g.n,start=origin%g.area/g.n;
-    return indexDelta(p%g.n,origin%g.n,g.n,periodic)+g.gridRowOffset(row)-g.gridRowOffset(start);
+    int row=g.gridZ(p),start=g.gridZ(origin);
+    return indexDelta(g.gridX(p),g.gridX(origin),g.n,periodic)+g.gridRowOffset(row)-g.gridRowOffset(start);
   }
   static float relativeZ(Game g,int p,int origin,boolean periodic){
-    return indexDelta(p%g.area/g.n,origin%g.area/g.n,g.n,periodic)*g.gridRowSpacing();
+    return indexDelta(g.gridZ(p),g.gridZ(origin),g.n,periodic)*g.gridRowSpacing();
   }
   private TerrainChart(){}
 }

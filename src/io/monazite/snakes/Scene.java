@@ -46,6 +46,7 @@ final class Scene implements GLSurfaceView.Renderer {
   int[] pathColors=new int[0];
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
   final float[] projected = new float[3];
+  static boolean edgeMapCellExists(Game g,int x,int z){return x>=0&&x<g.n&&z>=0&&z<g.n;}
   boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
   float renderDx(Game g,int p,int q){
     if(original!=null)return TerrainChart.relativeX(g,p,q,!selectionPreview&&original.terrain.mode==2);
@@ -423,13 +424,13 @@ final class Scene implements GLSurfaceView.Renderer {
       float az = known ? g.dz(g.body[i - 1], g.body[i]) + (i == 1 ? oz : 0) : dz * left;
       if(known && ((boundedBoard()||curve.curved()) && abs(g.x(g.body[i-1])-g.x(g.body[i]))>g.n/2f || boundedBoard()&&abs(g.z(g.body[i-1])-g.z(g.body[i]))>g.n*.4f)) {
         x=renderDx(g,g.body[i],g.head)-ox; z=renderDz(g,g.body[i],g.head)-oz;
-        by=datum+BoardGeometry.surface(g.body[i]/g.area,activeFace);
-        bn=g.body[i]/g.area==activeFace?0:(float)PI;
+        by=datum+BoardGeometry.surface(g.face(g.body[i]),activeFace);
+        bn=g.face(g.body[i])==activeFace?0:(float)PI;
         section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
         left-=min(left,1f); continue;
       }
-      float endY = known ? datum+BoardGeometry.surface(g.body[i]/g.area,activeFace) : by;
-      float endN = known ? (g.body[i]/g.area==activeFace?0:(float)PI) : bn;
+      float endY = known ? datum+BoardGeometry.surface(g.face(g.body[i]),activeFace) : by;
+      float endN = known ? (g.face(g.body[i])==activeFace?0:(float)PI) : bn;
       float startY=by, startN=bn;
       float horizontal = (float) sqrt(ax * ax + az * az);
       float span = max(horizontal, abs(endY-startY));
@@ -544,7 +545,7 @@ final class Scene implements GLSurfaceView.Renderer {
     countProbeMap=host.frameProbeGame==g;
     probeHole=probeHoleFaces=probeWallHard=probeWallSoft=probeEnergy=probeMax=probeChannel=0;
     selectionPreview=host.screen==Main.SELECT;
-    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.head/g.area):g.head;
+    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.face(g.head)):g.head;
     original=g.runtimeCamera;
     nativeFaceWorld=!selectionPreview&&original!=null;
     if(selectionPreview){
@@ -557,7 +558,7 @@ final class Scene implements GLSurfaceView.Renderer {
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
     float time = g.visualClock, asp = width / (float) height;
-    int side = g.head / g.area;
+    int side = g.face(g.head);
     activeFace = drawFace = side;
     curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
     boolean hex = g.dirs == 6;
@@ -620,7 +621,7 @@ final class Scene implements GLSurfaceView.Renderer {
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
     if(!selectionPreview&&original!=null){original.matrices(originalCanvas,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
-    int hx = boardOrigin % g.n, hz = boardOrigin % g.area / g.n;
+    int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);
     float row = g.gridRowSpacing();
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
     if(pathColors.length!=g.colors.length)pathColors=new int[g.colors.length];
@@ -646,6 +647,7 @@ final class Scene implements GLSurfaceView.Renderer {
         if(boundedBoard()&&(hz+dz<0||hz+dz>=g.n))continue;
         // Each periodic cell appears once. Tile vertices stay in the chosen chart.
         if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
+        if(g.edgeMode()&&!edgeMapCellExists(g,hx+dx,hz+dz))continue;
         int p = g.idx(hx + dx, hz + dz, side);
         float x = original==null ? dx-ox+g.gridRowOffset(hz+dz)-g.gridRowOffset(hz) : renderDx(g,p,boardOrigin)-ox;
         float z = original==null ? dz*row-oz : renderDz(g,p,boardOrigin)-oz;
@@ -735,7 +737,7 @@ final class Scene implements GLSurfaceView.Renderer {
     for (int i = 0; i < g.fx.length; i++)
       if (g.fxTime[i] > 0) {
         int p = g.fx[i];
-        if(p<0 || p/g.area!=side) continue;
+        if(p<0 || g.face(p)!=side) continue;
         float age = VisualMotion.clamp(1 - g.fxTime[i] / g.fxDuration[i]);
         int kind=g.fxType[i];
         String[] names=FX_NAMES;

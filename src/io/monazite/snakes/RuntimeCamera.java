@@ -36,8 +36,8 @@ final class RuntimeCamera {
   int mode(int selected){return selected<=0?level:MODES[(selected-1)%4];}
   static float headX(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-g.frac);}
   static float headZ(Game g){int p=g.wait?g.head:g.body[Math.min(1,g.length-1)];float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-g.frac);}
-  static int face(Game g){return g.head/g.area;}
-  static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.body[1]/g.area;}
+  static int face(Game g){return g.face(g.head);}
+  static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.face(g.body[1]);}
   static int faceNormal(int face){return face==0?-1:1;}
   static int restingY(int face){return faceNormal(face)*4096;}
   static float localHeadY(Game g){return faceNormal(face(g))*bodyY(g)/8192f;}
