@@ -7,6 +7,7 @@ java -ea -cp build/tests io.monazite.snakes.TouchControlsTest
 java -ea -cp build/tests io.monazite.snakes.ScreenTurnTest
 java -ea -cp build/tests io.monazite.snakes.OpeningStartTest
 java -ea -cp build/tests io.monazite.snakes.OriginalOpeningOverlayTest
+java -ea -cp build/tests io.monazite.snakes.OriginalFlipProjectionTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathFlowTest
 java -ea -cp build/tests io.monazite.snakes.OriginalRespawnTimelineTest
 java -ea -cp build/tests io.monazite.snakes.OriginalDeathLifeLayoutTest

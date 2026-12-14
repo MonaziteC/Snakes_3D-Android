@@ -9,6 +9,7 @@ final class RuntimeCamera {
   final OriginalCameraTarget.Body body=new OriginalCameraTarget.Body();
   final int level;
   int selection;
+  private float visualRawYaw;
   float accumulator;
   float geometryX,geometryZ;
   float cellX,cellZ;
@@ -28,6 +29,7 @@ final class RuntimeCamera {
     OriginalTerrainMatrices.update(ts);
     terrain.columns=ts.columns;terrain.bend=ts.bend;
     if(!geometryOnly){
+      visualRawYaw=rawYawRadians(g);
       sample(g);
       chain.begin(mode(selected),240,320,body,terrain);
     }
@@ -56,13 +58,25 @@ final class RuntimeCamera {
     return (restingPitch(prev)-(faceStepQ12(g)>>1))&4095;
   }
 
+  // 41f48..4200c raw headings. Game uses world headings (face0 is half-turned);
+  // 42d20 changes faces while keeping the raw heading. Preserve the camera yaw
+  // through the crossing rather than smoothing the world-frame half-turn twice.
+  private static final int[] SNAKE_YAW_S={-1024,0,1024,2048};
+  private static final int[] SNAKE_YAW_H={-1024,-341,341,1024,1707,-1707};
+  static int rawYawQ12(Game g) {
+    int[] yaw=g.dirs==6?SNAKE_YAW_H:SNAKE_YAW_S;
+    int i=Math.floorMod(g.heading+(face(g)==0?yaw.length/2:0),yaw.length);
+    return yaw[i];
+  }
+  static float rawYawRadians(Game g) {return rawYawQ12(g)*(float)Math.PI/2048f;}
   void sample(Game g){
     float x=headX(g),z=headZ(g);
     int qx=Math.round(x*4096),qz=Math.round(z*4096);
     terrain.originX=qx;terrain.originZ=qz-2048;
     body.position[0]=qx;body.position[1]=bodyY(g);body.position[2]=qz;
-    // Rotation about Y maps Android +X heading to original positive camera Z.
-    body.angles[0]=bodyPitch(g);body.angles[1]=Math.round((g.angle+g.peek)*2048f/(float)Math.PI)-1024;body.angles[2]=0;
+    body.angles[0]=bodyPitch(g);
+    body.angles[1]=Math.round((visualRawYaw+g.peek)*2048f/(float)Math.PI);
+    body.angles[2]=0;
   }
   boolean opening(){return chain.intro.active();}
   int introTick(){return chain.intro.totalUpdates();}
@@ -76,6 +90,9 @@ final class RuntimeCamera {
     }
   }
   void advanceWorldCamera(Game g,int selected){
+    // Smooth actual raw-direction changes at the existing visual rate. An
+    // aperture/edge changes pitch only, because rawYawQ12 is unchanged.
+    visualRawYaw=VisualMotion.angle(visualRawYaw,rawYawRadians(g),1f/Game.HZ,15);
     sample(g);int m=mode(selected);
     if(opening())chain.advance(m,true,240,320,body,terrain);
     else {
