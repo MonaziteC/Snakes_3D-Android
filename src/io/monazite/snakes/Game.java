@@ -241,6 +241,13 @@ final class Game {
   }
 
   /** Disabled by default; used only by the isolated native occupancy study. */
+  static final class WhiteDraw {
+    final int cell,type,scaleQ12,rgb444;
+    final long generation;
+    WhiteDraw(int cell,int type,int scaleQ12,int rgb444,long generation){
+      this.cell=cell;this.type=type;this.scaleQ12=scaleQ12;this.rgb444=rgb444;this.generation=generation;
+    }
+  }
   interface PickupObserver {
     void reset();
     void rule(Rule r,boolean on);
@@ -248,10 +255,14 @@ final class Game {
     void removed(Drop d);
     void touch(int from,int to);
     default boolean permitPickup(Rule r,int cell){return true;}
+    default WhiteDraw[] whiteDrawSnapshot(){return null;}
+    default boolean nativeWhiteSwitch(Rule r){return false;}
     void beginWorld();
     void endWorld();
   }
   private PickupObserver pickupObserver;
+  WhiteDraw[] whiteDrawSnapshot(){return pickupObserver==null?null:pickupObserver.whiteDrawSnapshot();}
+  boolean nativeWhiteSwitch(Rule r){return pickupObserver!=null&&pickupObserver.nativeWhiteSwitch(r);}
   void setPickupObserverForTest(PickupObserver observer) {
     pickupObserver=observer;
     if(observer!=null)observer.reset();

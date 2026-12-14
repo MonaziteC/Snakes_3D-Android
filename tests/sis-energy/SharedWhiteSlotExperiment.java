@@ -12,16 +12,18 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
     final Object owner;
     final int type, cell;
     final long generation;
-    int q12, timer=-1;
+    int q12, timer=-1, rgb444;
     Item(Object owner,int type,int cell,int q12,long generation) {
-      this.owner=owner;this.type=type;this.cell=cell;this.q12=q12;this.generation=generation;
+      this.owner=owner;this.type=type;this.cell=cell;this.q12=q12;this.generation=generation;this.rgb444=type==SWITCH?0x0f0:0x00f;
     }
   }
   static final class Route {
     final int[] authored;
     boolean active;
-    int next,dir=1;
-    Route(int[] input){authored=input.clone();}
+    int next,dir=1,historyAt=-1;
+    final int[] history=new int[8];
+    Route(int[] input){authored=input.clone();clearHistory();}
+    void clearHistory(){java.util.Arrays.fill(history,-1);historyAt=-1;}
   }
   final Game game;
   final java.util.function.Predicate<Game.Rule> verifiedWhite;
@@ -81,6 +83,15 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
     int p=r.authored[r.next];
     flags.put(p,r.next==0||r.next==r.authored.length-1?0x100000:0x200000);
     claim(p,rule,PATH,512);
+    if(r.historyAt<0){r.historyAt=0;r.history[0]=p;}
+    r.historyAt=(r.historyAt+1)&7;
+    r.history[r.historyAt]=p;
+    for(int i=0;i<8;i++){
+      int from=r.history[(r.historyAt-i)&7];
+      if(from<0||!flags.containsKey(from))continue;
+      Item it=slots.get(from);
+      if(it!=null&&it.type==PATH)it.rgb444=OriginalWhitePlatePose.pathTint(i);
+    }
     r.next+=r.dir;
     if(r.next==r.authored.length){r.next=r.authored.length-2;r.dir=-1;}
     else if(r.next<0){r.next=1;r.dir=1;}
@@ -97,7 +108,7 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
   }
   public void reset() {
     slots.clear();flags.clear();removed.clear();lastTouched=null;additions=removals=0;
-    for(Route r:paths.values())r.active=false;
+    for(Route r:paths.values()){r.active=false;r.clearHistory();}
     for(Game.Drop d:game.drops)added(d);
     for(Game.Rule q:game.rules)if(q.on)rule(q,true);
   }
@@ -127,6 +138,13 @@ final class SharedWhiteSlotExperiment implements Game.PickupObserver {
   }
   // Render-side clients can read a snapshot, not create/consume. This is only
   // an experimental export; the production Scene does not use it.
+  public boolean nativeWhiteSwitch(Game.Rule q){return verifiedWhite.test(q);}
+  public Game.WhiteDraw[] whiteDrawSnapshot(){
+    ArrayList<Game.WhiteDraw> out=new ArrayList<>();
+    for(Item it:slots.values())if((it.type==PATH||it.type==SWITCH)&&it.q12>0)
+      out.add(new Game.WhiteDraw(it.cell,it.type,it.q12,it.rgb444,it.generation));
+    return out.toArray(new Game.WhiteDraw[0]);
+  }
   static final class DrawState {
     final int cell,type,scaleQ12;
     final long generation;
