@@ -613,7 +613,8 @@ final class Scene implements GLSurfaceView.Renderer {
     Matrix.multiplyMM(vp,0,proj,0,view,0);
   }
 
-  void render(Game g) {
+  // Runs under the activity lock. Only this renderer thread owns the prepared arrays.
+  void prepare(Game g) {
     count = lineCount = 0;
     renderedGame=g;
     countProbeMap=host.frameProbeGame==g;
@@ -831,12 +832,17 @@ final class Scene implements GLSurfaceView.Renderer {
             g.death.meshPhase(),false,g.death.flashStrength());
     }
     if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
+    preparedFog=selectionPreview?660:original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho);
+  }
+
+  private float preparedFog;
+  private void submit(){
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
     glUniformMatrix4fv(mat, 1, false, vp, 0);
     glUniformMatrix4fv(modelView,1,false,view,0);
-    glUniform1f(fog, selectionPreview?660:original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
+    glUniform1f(fog, preparedFog);
     glEnableVertexAttribArray(vertex);
     glEnableVertexAttribArray(rgb);
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
@@ -851,21 +857,29 @@ final class Scene implements GLSurfaceView.Renderer {
     }
   }
 
+  // Prior pixels cannot cross camera/spawn identity, resize, end of opening or rewind.
+  static int historyForFrame(boolean sameCamera,boolean opening,int nextTick,int previousTick){
+    return sameCamera&&opening&&nextTick>=previousTick?previousTick:-1;
+  }
+
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    final int tick;
+    final boolean opening,historyUsed,historyDecay;
+    String probeState=null;
     synchronized (host) {
       Game g=host.game;
       RuntimeCamera cam=g==null?null:g.runtimeCamera;
-      if(historyCamera!=cam){historyCamera=cam;historyTick=-1;}
+      boolean sameCamera=historyCamera==cam;
+      historyCamera=cam;
       if(g==null||width<=0||height<=0){historyTick=-1;return;}
-      int tick=cam==null?-1:cam.introTick();
-      boolean opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
-      if(!opening||tick<historyTick)historyTick=-1;
-      boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
-      if(historyUsed) drawHistory(tick!=historyTick);
+      tick=cam==null?-1:cam.introTick();
+      opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
+      historyTick=historyForFrame(sameCamera,opening,tick,historyTick);
+      historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
+      historyDecay=tick!=historyTick;
       // Projection keeps square pixels while the full target reveals more world.
-      render(g);
-      if(opening)captureHistory(tick);
+      prepare(g);
         if(host.frameProbeGame==g && ((host.screen==Main.PLAY&&original!=null)||host.screen==Main.SELECT)){
           // Compare the post-render state of this exact game, not a UI label.
           String state="case="+host.frameProbeCase+" camera="+(original==null?0:original.chain.camera.mode)
@@ -879,11 +893,17 @@ final class Scene implements GLSurfaceView.Renderer {
               +" grid="+g.n+" terrain="+g.rawMode+" holes="+probeHole+" hole_faces="+probeHoleFaces
               +" soft="+probeWallSoft+" hard="+probeWallHard+" small="+probeEnergy+" large="+probeMax
               +" channel="+probeChannel;
-          if(!state.equals(lastProbeFrame)){
-            lastProbeFrame=state;
-            android.util.Log.i("SnakesProbe",state);
-          }
+          if(!state.equals(lastProbeFrame))probeState=state;
         }
+    }
+    // No Game, host, or RuntimeCamera dereferences after the lock.
+    // The GL thread owns these vertex buffers and prior-frame history.
+    if(historyUsed)drawHistory(historyDecay);
+    submit();
+    if(opening)captureHistory(tick);
+    if(probeState!=null){
+      lastProbeFrame=probeState;
+      android.util.Log.i("SnakesProbe",probeState);
     }
   }
 }
