@@ -36,6 +36,17 @@ public class Main extends Activity {
   private final android.os.Handler worldHandler = new android.os.Handler(android.os.Looper.getMainLooper());
   private Runnable pendingWorldTick;
   private long previousWorldNs;
+  // Debug-only experiment; no new controls or default behavior.
+  boolean smoothSegmentPreview;
+  private long presentationWorldStamp;
+  private Game presentationGame;
+  private RuntimeCamera presentationCamera;
+
+  long presentationElapsed(Game g){
+    if(!smoothSegmentPreview||screen!=PLAY||!running||presentationWorldStamp==0||g!=presentationGame
+        ||g.runtimeCamera!=presentationCamera)return -1;
+    return Math.max(0,System.nanoTime()-presentationWorldStamp);
+  }
 
   private boolean worldActive() {
     return running && screen == PLAY && game != null && !renderProbe
@@ -47,6 +58,7 @@ public class Main extends Activity {
     if (pendingWorldTick != null) worldHandler.removeCallbacks(pendingWorldTick);
     pendingWorldTick = null;
     worldClock.pause();
+    presentationWorldStamp=0;
   }
 
   private void syncWorldClock() {
@@ -73,6 +85,10 @@ public class Main extends Activity {
           previousWorldNs = dispatchNs;
           postWorldTick(); // the native callback re-arms before world update
           tickWorldAndOpening(dt);
+          if(smoothSegmentPreview){
+            presentationWorldStamp=dispatchNs;
+            presentationGame=game;presentationCamera=game.runtimeCamera;
+          }
           if (!worldActive()) stopWorldClock();
           hud.invalidate();
         })) postWorldTick();
@@ -286,6 +302,7 @@ public class Main extends Activity {
     // Debug-signed test builds expose a deterministic frame selector for the
     // emulator only. Normal launches and release builds ignore these extras.
     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
+      smoothSegmentPreview=getIntent().getBooleanExtra("probe_smooth_committed_segment",false);
       String probe=getIntent().getStringExtra("probe_level");
       if(probe!=null){
         for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
