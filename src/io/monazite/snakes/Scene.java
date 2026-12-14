@@ -27,6 +27,7 @@ final class Scene implements GLSurfaceView.Renderer {
   RuntimeCamera.CanvasFit originalCanvas;
   RuntimeCamera original, selectionGeometry;
   Game selectionGame;
+  int selectionFace;
   boolean selectionPreview;
   final float[] previewExtents=new float[4];
   Game renderedGame;
@@ -647,7 +648,10 @@ final class Scene implements GLSurfaceView.Renderer {
     countProbeMap=host.frameProbeGame==g;
     probeHole=probeHoleFaces=probeWallHard=probeWallSoft=probeEnergy=probeMax=probeChannel=0;
     selectionPreview=host.screen==Main.SELECT;
-    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,g.face(g.head)):g.head;
+    int entryFace=g.face(g.head);
+    if(selectionPreview&&selectionGame!=g)selectionFace=SelectionMapFace.choose(g,entryFace);
+    int mapFace=selectionPreview?selectionFace:entryFace;
+    final int boardOrigin=selectionPreview?g.idx(g.n/2,g.n/2,mapFace):g.head;
     original=g.runtimeCamera;
     nativeFaceWorld=!selectionPreview&&original!=null;
     if(selectionPreview){
@@ -660,7 +664,7 @@ final class Scene implements GLSurfaceView.Renderer {
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
     float time = g.visualClock, asp = width / (float) height;
-    int side = g.face(g.head);
+    int side=mapFace;
     activeFace = drawFace = side;
     curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
     boolean hex = g.dirs == 6;
