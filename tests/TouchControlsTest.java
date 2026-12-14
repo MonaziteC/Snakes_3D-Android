@@ -41,8 +41,8 @@ final class TouchControlsTest {
     assert TouchControls.gesture(310,240,360,800,692,4,false)==TouchControls.Action.RIGHT;
     assert TouchControls.gesture(180,240,360,800,692,6,false)==TouchControls.Action.HARD;
     assert TouchControls.gesture(180,240,360,800,692,4,true)==TouchControls.Action.START;
-    assert TouchControls.gesture(50,580,360,800,692,4,false)==TouchControls.Action.SLOW;
-    assert TouchControls.gesture(310,580,360,800,692,4,false)==TouchControls.Action.BOOST;
+    assert TouchControls.gesture(36,580,360,800,692,4,false)==TouchControls.Action.SLOW;
+    assert TouchControls.gesture(324,580,360,800,692,4,false)==TouchControls.Action.BOOST;
     assert TouchControls.gesture(180,580,360,800,692,4,false)==TouchControls.Action.ACTIVATE;
     // At this portrait size y=540 is outside the fitted raster (~514) but
     // still within the steering band, and the status HUD starts at y=692.

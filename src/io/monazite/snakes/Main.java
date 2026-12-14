@@ -656,7 +656,7 @@ public class Main extends Activity {
     }
     void activateSideHold(int id,PlayTouch touch){
       synchronized(Main.this){
-        if(touch==null||playTouches.get(id)!=touch||touch.heldStarted||touch.tapTurn==null
+        if(touch==null||playTouches.get(id)!=touch||touch.heldStarted||!TouchControls.delayedSideHold(touch.action)
             ||screen!=PLAY||game!=touch.target||game.dying()||renderProbe
             ||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
         touch.heldStarted=true;
@@ -665,9 +665,9 @@ public class Main extends Activity {
     }
     void startPlayTouch(int id,TouchControls.Action action,float x,float y,long eventMs){
       TouchControls.Action tap=TouchControls.sideTap(action);
-      if(tap!=null){
+      if(TouchControls.delayedSideHold(action)){
         if(game.dying()||renderProbe||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
-        PlayTouch touch=new PlayTouch(action,x,y,eventMs,controls.snapshotTurn(tap,game.dirs,false));
+        PlayTouch touch=new PlayTouch(action,x,y,eventMs,tap==null?null:controls.snapshotTurn(tap,game.dirs,false));
         playTouches.put(id,touch);
         postDelayed(()->activateSideHold(id,touch),TouchControls.SIDE_HOLD_MS);
       }else if(TouchControls.heldAction(action)||action==TouchControls.Action.LEFT||action==TouchControls.Action.RIGHT)
@@ -1538,7 +1538,7 @@ public class Main extends Activity {
               boolean inside=x>=0&&x<W&&y>=0&&y<Math.min(H,H-108);
               if(TouchControls.shortSideRelease(e.getEventTime()-touch.downMs,touch.dragged,touch.heldStarted,inside))
                 playPress(id,touch.tapTurn);
-            }else if(!touch.dragged)playPress(id,touch.action);
+            }else if(!TouchControls.delayedSideHold(touch.action)&&!touch.dragged)playPress(id,touch.action);
           }
           if(playTouchStream&&screen==PLAY&&game!=null){
             if(kind==MotionEvent.ACTION_UP)game.finishTouchTurns();

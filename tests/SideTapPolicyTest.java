@@ -15,7 +15,7 @@ final class SideTapPolicyTest {
    g.heading=1;g.units=32;g.fill=false;g.invulnerable=0;
    for(boolean left:new boolean[]{true,false}){
     float xpos=left?40:360;
-    for(float ypos:new float[]{50,540}){
+    for(float ypos:new float[]{50}){
       var a=TouchControls.gesture(xpos,ypos,400,740,632,g.dirs,false);
       yes(TouchControls.sideTap(a)==(left?TouchControls.Action.LEFT:TouchControls.Action.RIGHT),"mirrored short side action");
       yes(TouchControls.shortSideRelease(0,false,false,true),"initial short");
@@ -51,16 +51,14 @@ final class SideTapPolicyTest {
    g.wait=false;g.head=g.body[0]=from;g.length=1;g.goal=1;g.heading=heading;
    g.fuel=0;g.drops.clear();g.foes.clear();
    final GameViewport vp=GameViewport.create(918,2048,11,43,23,72);
-   final float x=vp.width*(sign>0?.10f:.90f),y=(vp.height-108)*.89f;
-   final TouchControls.Action held=TouchControls.gesture(x,y,vp.width,vp.height,vp.height-108,g.dirs,false);
-   yes(held==(sign>0?TouchControls.Action.SLOW:TouchControls.Action.BOOST),"side-band hold still available");
-   yes(g.queue==0,"reserved-band DOWN must not queue a turn");
-   final TouchControls.Action shortAction=TouchControls.sideTap(held);
-   yes((sign>0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT)==shortAction,"short route mirror");
-   yes(TouchControls.shortSideRelease(92,false,false,true),"92ms released tap, no fuel");
+   final float x=vp.width*(sign>0?.22f:.78f),y=(vp.height-108)*.89f;
+   final TouchControls.Action direct=TouchControls.gesture(x,y,vp.width,vp.height,vp.height-108,g.dirs,false);
+   yes(direct==(sign>0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT),"inner lower lane is immediate");
+   final TouchControls.Action held=TouchControls.gesture(vp.width*(sign>0?.08f:.92f),y,vp.width,vp.height,vp.height-108,g.dirs,false);
+   yes(held==(sign>0?TouchControls.Action.SLOW:TouchControls.Action.BOOST)&&TouchControls.delayedSideHold(held)&&TouchControls.sideTap(held)==null,"speed corner never steers");
    g.turn(sign,23);g.move();
-   yes(g.turnEvents==1&&g.heading==chosen&&g.head==to,"short release did not produce actual next cell on L26");
-   System.out.printf("L26_SIDE_SHORT_RELEASE_NEXT_CELL_PASS face%d sign=%d durationMs=92 fuel=0%n",face,sign);
+   yes(g.turnEvents==1&&g.heading==chosen&&g.head==to,"lower route did not produce actual next cell on L26");
+   System.out.printf("L26_LOWER_DIRECT_NEXT_CELL_PASS face%d sign=%d fuel=0%n",face,sign);
  }
  public static void main(String[] args)throws Exception{
   Path p=Path.of(args.length==0?"assets":args[0]);if(!Files.isDirectory(p.resolve("maps")))p=p.resolve("assets");

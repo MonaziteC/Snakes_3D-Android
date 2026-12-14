@@ -39,14 +39,14 @@ final class OriginalTurnRouteTraceTest {
   check(route(g,60,300,11,keys)==1&&route(g,340,300,23,keys)==-1&&route(g,60,300,29,keys)==1);
   trace("rapid L→R→L replaces pending tail",g);check(g.queueOwner==11&&g.secondOwner==29&&g.second==1);
   g.clearTurns();keys.clear();
-  check(route(g,340,560,11,keys)==0&&keys.speed()==TouchControls.Action.BOOST);
+  check(route(g,365,560,11,keys)==0&&keys.speed()==TouchControls.Action.BOOST);
   check(route(g,60,300,23,keys)==1&&g.queueOwner==23);keys.release(11);check(g.queueOwner==23);
 
   GameViewport vp=GameViewport.create(1080,2400,12,59,22,90);
   check(TouchControls.gesture(vp.x(11),vp.y(600),vp.width,vp.height,vp.height-108,4,false)==null);
   check(TouchControls.gesture(vp.x(12),vp.y(58),vp.width,vp.height,vp.height-108,4,false)==null);
   check(TouchControls.gesture(vp.x(12),vp.y(600),vp.width,vp.height,vp.height-108,4,false)==TouchControls.Action.LEFT);
-  check(TouchControls.gesture(vp.width*.85f,vp.height-109,vp.width,vp.height,vp.height-108,4,false)==TouchControls.Action.BOOST);
+  check(TouchControls.gesture(vp.width*.91f,vp.height-109,vp.width,vp.height,vp.height-108,4,false)==TouchControls.Action.BOOST);
   check(TouchControls.gesture(vp.width*.85f,vp.height-108,vp.width,vp.height,vp.height-108,4,false)==null);
   System.out.println("safe inset excluded, bottom field changes from speed to bar");
 

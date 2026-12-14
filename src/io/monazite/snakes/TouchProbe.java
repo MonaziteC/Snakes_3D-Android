@@ -54,7 +54,7 @@ final class TouchProbe {
         d.send(MotionEvent.ACTION_UP,0,p,key);
         need(g.second==0,"direct touch repeated a turn on release");
         g.clearTurns();
-        for(float band:new float[]{.10f,.86f}){
+        for(float band:new float[]{.10f}){
           float[] side=d.point(left?.15f:.85f,band);
           d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,side);
           need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"brief side DOWN already activated hold");
@@ -65,11 +65,20 @@ final class TouchProbe {
           d.eventDelta+=40;d.send(MotionEvent.ACTION_CANCEL,0,p,side);
           need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"cancelled side tap executed");
         }
+        float[] lower=d.point(left?.22f:.78f,.86f), corner=d.point(left?.08f:.92f,.86f);
+        d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,lower);
+        need(g.queue==(left?1:-1)&&g.second==0,"lower inner steering was not immediate");
+        d.eventDelta+=30;d.send(MotionEvent.ACTION_UP,0,p,corner);
+        need(g.queue==(left?1:-1)&&g.second==0,"dragged release became a speed/second turn");
+        g.clearTurns();
+        d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,corner);
+        d.eventDelta+=79;d.send(MotionEvent.ACTION_UP,0,p,corner);
+        need(g.queue==0&&g.second==0&&!g.boost&&!g.brake,"short speed corner fired an action");
         Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1 side_tap=1 side_cancel=1");
         return;
       }
       boolean hard=test==1, left=test==2||test==4;
-      float[] modifier=hard?d.point(.50f,.46f):d.point(.82f,.83f);
+      float[] modifier=hard?d.point(.50f,.46f):d.point(.92f,.83f);
       float[] steer=d.point(left?.17f:.83f,.46f);
       d.send(MotionEvent.ACTION_DOWN,0,p,modifier);
       if(!hard){
@@ -93,8 +102,9 @@ final class TouchProbe {
           // Cancel must drop touch-owned pending input but preserve a separately queued key.
           g.turn(-1,TouchControls.keyOwner(22));
           d.send(MotionEvent.ACTION_CANCEL,0,p,modifier);
-          need(!g.boost&&!g.brake&&g.peek==0&&g.queue==-1&&g.queueOwner==TouchControls.keyOwner(22),
-              "CANCEL left a hold/touch turn or erased a keyboard turn");
+          need(!g.boost&&!g.brake&&g.peek==0&&g.queue==(left?1:-1)&&g.queueOwner==23
+               &&g.second==-1&&g.secondOwner==TouchControls.keyOwner(22),
+              "CANCEL left a hold or erased a completed turn");
         }else{
           d.send(MotionEvent.ACTION_UP,0,p,modifier);
           need(!g.boost&&g.queue==(left?1:-1),"own release altered another completed turn");
