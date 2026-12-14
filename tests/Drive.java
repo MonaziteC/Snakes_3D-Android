@@ -7,8 +7,9 @@ import java.util.*;
 public class Drive {
   static int turn(Game g, int policy) {
     final boolean finite = g.edgeMode();
+    final boolean originals=!g.training&&g.doubleSided;
     final int positions=2*g.area+(finite?2*(g.n+2)*(g.n+2):0);
-    final int states=finite?2:1;  // same-coordinate cross suppresses immediately flipping back
+    final int states=originals?2:1;  // same-coordinate cross suppresses immediately flipping back
     final int n = positions * g.dirs * states;
     int[] queue = new int[n], first = new int[n];
     boolean[] seen = new boolean[n],
@@ -27,7 +28,7 @@ public class Drive {
           target[path[path.length - 1]] = true;
         if (g.tile(p) != 8 && g.tile(p) != 9) target[p] = true;
       }
-    int crossed=finite&&g.length>1&&g.face(g.body[1])!=g.face(g.head)?1:0;
+    int crossed=originals&&g.length>1&&g.face(g.body[1])!=g.face(g.head)?1:0;
     int start = (g.head * g.dirs + g.heading) * states + crossed, end = 1;
     queue[0] = start;
     seen[start] = true;
@@ -37,16 +38,16 @@ public class Drive {
     for (int i = 0; i < end; i++) {
       int cur = queue[i], p = cur / states / g.dirs;
       int heading=cur / states % g.dirs;
-      boolean aperture=finite&&g.gap(p);
+      boolean aperture=originals&&g.gap(p);
       if (i > 0 && target[p]) return first[cur];
       for (int t : dirs) {
-        if(finite&&(aperture||!g.onMap(p))&&t!=0)continue;
+        if((aperture||(finite&&!g.onMap(p)))&&t!=0)continue;
         int d = (heading + g.dirs + (g.face(p)==1 ? t : -t)) % g.dirs;
         int next = finite?g.edgeProjectedNext(p,d,heading):g.next(p,d);
         if(aperture&&cur%states==0)next=g.coordinate(g.gridX(p),g.gridZ(p),1-g.face(p));
         if (g.solid(next) || ((policy & 4) != 0 && g.wall(next))) continue;
         int flip=0;
-        if(finite){
+        if(originals){
           if(g.face(next)!=g.face(p)){
             d=OriginalHoleStep.onDestinationFace(d,g.face(p),g.face(next),g.dirs);
             flip=1;
