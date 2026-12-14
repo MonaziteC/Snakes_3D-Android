@@ -72,9 +72,9 @@ class RuntimeCameraTest {
       float[] center=new float[3],left=new float[3],right=new float[3];
       c.beginCell(x,z);c.world(g,x,0,z,center);
       c.world(g,x-.375f,0,z,left);c.world(g,x+.375f,0,z,right);c.endCell();
-      int[] m=c.terrain.localMatrix(Math.round((c.geometryX+x)*4096));
-      assert Math.abs(center[0]-m[3]/4096f)<.0003f;
-      assert Math.abs(center[1]-m[7]/4096f)<.0003f;
+      int[] cellRef=c.terrain.localMatrix(Math.round((c.geometryX+x)*4096));
+      assert Math.abs(center[0]-cellRef[3]/4096f)<.0003f;
+      assert Math.abs(center[1]-cellRef[7]/4096f)<.0003f;
       for(int a=0;a<3;a++)assert Math.abs((left[a]+right[a])*0.5f-center[a])<.0003f : name+" rigid cell";
       assert !c.matrixForCell;
     }
