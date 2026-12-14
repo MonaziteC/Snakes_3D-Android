@@ -12,7 +12,7 @@ final class Game {
   }
 
   static final class Rule {
-    int id, point, initial, amount, hits, progress;
+    int id, point, initial, amount, hits, progress, pickupBorn;
     char mode;
     String to;
     boolean on;
@@ -32,13 +32,18 @@ final class Game {
   int[] override;
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
+  // Native state 5 advances CLevel pickups even while the stage HUD/controls
+  // are held. It is a fixed callback clock, not a render or per-snake clock.
+  private int pickupWorldUpdates;
+  int pickupVisualAge(Rule r) {return pickupWorldUpdates-r.pickupBorn+1;}
+  int pickupVisualAge(Drop d) {return pickupWorldUpdates-d.pickupBorn+1;}
   boolean fill, timedOut;
   static final float HZ = 1000000f / 46874f;
   static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
   final ArrayList<Drop> drops = new ArrayList<>();
 
   static class Drop {
-    int pos, type, ttl;
+    int pos, type, ttl, pickupBorn;
   }
 
   int[] style, body = new int[256], colors, fx = new int[32], fxType = new int[32];
@@ -308,6 +313,7 @@ final class Game {
     r.progress = 0;
     r.on = true;
     r.deadline = clock + r.amount;
+    r.pickupBorn = pickupWorldUpdates;
     if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
   }
 
@@ -553,6 +559,7 @@ final class Game {
         d.type = type;
         d.pos = selected;
         d.ttl = pools[i + 3] * 20;
+        d.pickupBorn = pickupWorldUpdates;
         drops.add(d);
       }
     }
@@ -884,11 +891,16 @@ final class Game {
       worldTick(dt);
       if(respawn!=null&&respawn.resetSnake) {
         // State 5 initialization precedes its 100 and 33 callbacks.
+        pickupWorldUpdates++; // original state-5 phase-0 CLevel update at 29448.
         runtimeCamera=new RuntimeCamera(this,levelCamera,selected);
-      }else if(opening)c.advanceWorldCamera(this,selected);
+      }else if(opening) {
+        pickupWorldUpdates++;
+        c.advanceWorldCamera(this,selected);
+      }
       if(respawn==null&&!over&&c!=null&&!c.opening()&&allowStart)
         startAfterOpening(true);
     }else if(opening) {
+      pickupWorldUpdates++;
       c.advanceWorldCamera(this,selected);
       if(!c.opening()&&allowStart)startAfterOpening(true);
     }else worldTick(dt);
@@ -898,6 +910,7 @@ final class Game {
     if(respawn!=null){advanceRespawn();return;}
     if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
+    pickupWorldUpdates++;
     clock += dt;
     if (launching) {
       launching = false;
