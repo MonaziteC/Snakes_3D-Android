@@ -35,7 +35,9 @@ final class LiveCornerRing implements Game.RingAudit {
     while(d< -2048)d+=4096;
     point=a;euler=new int[]{pitch,old,0};
     delta=new int[]{(b[0]-a[0])>>2,0,(b[2]-a[2])>>2};da=new int[]{0,d>>2,0};
-    if(history.isEmpty())history.add(r(a,euler,delta,da));
+    // 42ba4/42bc4 re-seat newest position/angle from exact target, then 421cc/421f0 replace deltas.
+    var committed=r(a,euler,delta,da).flags(0x8800);
+    if(history.isEmpty())history.add(committed);else history.set(history.size()-1,committed);
     k=0;corner=null;
     if(oldHeading!=heading&&history.size()>=3){
       int h=history.size()-1;
@@ -52,7 +54,7 @@ final class LiveCornerRing implements Game.RingAudit {
       for(int i=0;i<3;i++)history.set(h-i,out[i]);
     }
     point=add(point,delta);euler=add(euler,da);
-    history.add(r(point,euler,delta,da));
+    history.add(r(point,euler,delta,da).flags(0x8000));
     if(history.size()>64)history.remove(0);
   }
   NativeCornerRecords.Ring atLag(int lag,int phase){
