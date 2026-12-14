@@ -73,11 +73,11 @@ final class TouchControls {
   // release is a turn. No central system/control or outside region is widened.
   static final long SIDE_HOLD_MS=160;
   static Action sideTap(Action a){
-    return switch(a){
-      case LOOK_LEFT,SLOW -> Action.LEFT;
-      case LOOK_RIGHT,BOOST -> Action.RIGHT;
-      default -> null;
-    };
+    switch(a){
+      case LOOK_LEFT: case SLOW: return Action.LEFT;
+      case LOOK_RIGHT: case BOOST: return Action.RIGHT;
+      default: return null;
+    }
   }
   static boolean shortSideRelease(long elapsed,boolean dragged,boolean heldStarted,boolean insideField){
     return elapsed>=0&&elapsed<SIDE_HOLD_MS&&!dragged&&!heldStarted&&insideField;
