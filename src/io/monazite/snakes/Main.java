@@ -255,7 +255,7 @@ public class Main extends Activity {
     track = "menu_1";
     gl = new GLSurfaceView(this);
     gl.setEGLContextClientVersion(2);
-    gl.setEGLConfigChooser(8, 8, 8, 8, 16, 0);
+    gl.setEGLConfigChooser(OriginalSnakeRibConfig::choose);
     gl.setPreserveEGLContextOnPause(true);
     gl.setRenderer(new Scene(this));
     gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -1457,3 +1457,4 @@ public class Main extends Activity {
     @Override public boolean performClick(){return super.performClick();}
   }
 }
+

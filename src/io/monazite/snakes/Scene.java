@@ -39,6 +39,11 @@ final class Scene implements GLSurfaceView.Renderer {
   float[] lines=new float[65536];
   FloatBuffer lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   int lineCount;
+  float[] ribData=new float[768];
+  FloatBuffer ribBuf=ByteBuffer.allocateDirect(ribData.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+  int ribCount, ribBias, worldBeforeSnake;
+  boolean ribStencil;
+
   Game cameraGame;
   float lastClock, cameraDistance, cameraBack, cameraAhead, cameraOrtho, cameraPeek;
   int previousScreen=-1;
@@ -107,8 +112,12 @@ final class Scene implements GLSurfaceView.Renderer {
         program,
         shader(
             GL_VERTEX_SHADER,
-            "uniform mat4 m, mv; uniform float f; attribute vec3 p,c; varying lowp vec3 shade; void"
-                + " main(){gl_Position=m*vec4(p,1.);float"
+            "uniform mat4 m, mv; uniform float f; uniform int ribBias; attribute vec3 p,c; varying lowp vec3 shade; void"
+                + " main(){gl_Position=m*vec4(p,1.);"
+                + " if(ribBias==1 && gl_Position.w>.13) {float w=gl_Position.w;"
+                + " float nearW=max(.13,w-.999755859375);gl_Position.z-=.25*(w/nearW-1.);}"
+                + " if(ribBias==2)gl_Position.z-=.01041412;"
+                + " float"
                 + " fade=smoothstep(f*.5,f,-(mv*vec4(p,1.)).z);shade=mix(c,vec3(0.),fade);}"));
     glAttachShader(
         program,
@@ -120,6 +129,10 @@ final class Scene implements GLSurfaceView.Renderer {
     glUseProgram(program);
     mat = glGetUniformLocation(program, "m");
     fog = glGetUniformLocation(program, "f");
+    ribBias=glGetUniformLocation(program,"ribBias");
+    int[] stencilBits=new int[1];
+    glGetIntegerv(GL_STENCIL_BITS,stencilBits,0);
+    ribStencil=stencilBits[0]>0;
     modelView = glGetUniformLocation(program,"mv");
     vertex = glGetAttribLocation(program, "p");
     rgb = glGetAttribLocation(program, "c");
@@ -452,6 +465,31 @@ final class Scene implements GLSurfaceView.Renderer {
     }
   }
 
+  void snakeRibVertex(int vertex,int color) {
+    int i=vertex*3;
+    if(ribCount+6>ribData.length) {
+      ribData=Arrays.copyOf(ribData,ribData.length*2);
+      ribBuf=ByteBuffer.allocateDirect(ribData.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+    }
+    if(rigidSnakeColumns)System.arraycopy(snakePartWorld,i,ribData,ribCount,3);
+    else {
+      project(part[i],part[i+1],part[i+2]);
+      System.arraycopy(projected,0,ribData,ribCount,3);
+    }
+    ribData[ribCount+3]=((color>>16)&255)/255f;
+    ribData[ribCount+4]=((color>>8)&255)/255f;
+    ribData[ribCount+5]=(color&255)/255f;
+    ribCount+=6;
+  }
+
+  void drawRibs() {
+    ribBuf.position(0);
+    glVertexAttribPointer(vertex,3,GL_FLOAT,false,24,ribBuf);
+    ribBuf.position(3);
+    glVertexAttribPointer(rgb,3,GL_FLOAT,false,24,ribBuf);
+    glDrawArrays(GL_LINES,0,ribCount/6);
+  }
+
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
 
   void snake(Game g, float ox, float oz) {
@@ -530,7 +568,14 @@ final class Scene implements GLSurfaceView.Renderer {
         }
         section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
         faceSet(SnakeMesh.BODY_F, color);
-        if(visibleRing||!nativeFaceWorld)ridges(SnakeMesh.RING_EDGE, edgeColor);
+        if(visibleRing||!nativeFaceWorld) {
+          if(nativeFaceWorld&&ribStencil) {
+            // 3f828: previous vertex table +5 selects 7–8 and 8–9 only.
+            for(int ribVertex:OriginalSnakeRib.TRANSVERSE)snakeRibVertex(ribVertex,edgeColor);
+            // 3f84c joins rings, and keeps the existing longitudinal appearance.
+            ridges(OriginalSnakeRib.LONGITUDINAL,edgeColor);
+          }else ridges(SnakeMesh.RING_EDGE,edgeColor);
+        }
         System.arraycopy(part, 15, part, 0, 15);
         if(rigidSnakeColumns){
           System.arraycopy(snakePartWorld,15,snakePartWorld,0,15);
@@ -614,7 +659,7 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void render(Game g) {
-    count = lineCount = 0;
+    count = lineCount = ribCount = 0;
     renderedGame=g;
     countProbeMap=host.frameProbeGame==g;
     probeHole=probeHoleFaces=probeWallHard=probeWallSoft=probeEnergy=probeMax=probeChannel=0;
@@ -822,6 +867,7 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     }
     drawFace = activeFace;
+    worldBeforeSnake=count/6;
     if(!preview){
       if(!g.respawnHidesSnake())snake(g,ox,oz);
       else if(g.death.flashStrength()>0)
@@ -842,7 +888,37 @@ final class Scene implements GLSurfaceView.Renderer {
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
     buf.position(3);
     glVertexAttribPointer(rgb, 3, GL_FLOAT, false, 24, buf);
-    glDrawArrays(GL_TRIANGLES, 0, count / 6);
+    if(ribCount>0) {
+      // Test the *unbiased* real endpoints against the scene before snake
+      // surfaces write depth. A wall/floor-covered sample cannot be revealed
+      // by the small native-style bias in the subsequent snake-only pass.
+      glDrawArrays(GL_TRIANGLES,0,worldBeforeSnake);
+      ribBuf.clear();ribBuf.put(ribData,0,ribCount);
+      glEnable(GL_STENCIL_TEST);
+      glStencilMask(1);
+      glStencilFunc(GL_ALWAYS,1,1);
+      glStencilOp(GL_KEEP,GL_KEEP,GL_REPLACE);
+      glColorMask(false,false,false,false);
+      glDepthMask(false);
+      drawRibs();
+      glColorMask(true,true,true,true);
+      glDepthMask(true);
+      glDisable(GL_STENCIL_TEST);
+      buf.position(0);
+      glVertexAttribPointer(vertex,3,GL_FLOAT,false,24,buf);
+      buf.position(3);
+      glVertexAttribPointer(rgb,3,GL_FLOAT,false,24,buf);
+      glDrawArrays(GL_TRIANGLES,worldBeforeSnake,count/6-worldBeforeSnake);
+      glEnable(GL_STENCIL_TEST);
+      glStencilFunc(GL_EQUAL,1,1);
+      glStencilOp(GL_KEEP,GL_KEEP,GL_KEEP);
+      glDepthMask(false);
+      glUniform1i(ribBias,original.chain.camera.mode==0?2:1);
+      drawRibs();
+      glUniform1i(ribBias,0);
+      glDepthMask(true);
+      glDisable(GL_STENCIL_TEST);
+    }else glDrawArrays(GL_TRIANGLES,0,count/6);
     if(lineCount>0){
       lineBuf.clear();lineBuf.put(lines,0,lineCount);lineBuf.position(0);
       glVertexAttribPointer(vertex,3,GL_FLOAT,false,24,lineBuf);
@@ -852,7 +928,7 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   public void onDrawFrame(GL10 gl) {
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | (ribStencil?GL_STENCIL_BUFFER_BIT:0));
     synchronized (host) {
       Game g=host.game;
       RuntimeCamera cam=g==null?null:g.runtimeCamera;
