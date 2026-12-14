@@ -487,7 +487,7 @@ final class Scene implements GLSurfaceView.Renderer {
   void snake(Game g, float ox, float oz,float presentationFrac) {
     // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
     rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
-    boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.active(g);
+    boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.snakeOutline(g);
     int color = OriginalOpeningMaterial.faceColor(introMaterial, g.shield > 0);
     int edgeColor = OriginalOpeningMaterial.edgeColor(introMaterial);
     int targetFace=g.face(g.head);
@@ -698,7 +698,7 @@ final class Scene implements GLSurfaceView.Renderer {
       if(curveWall)original.beginCurvedWallGeometry(g,presentationFrac);
       else original.beginGeometry(g,presentationFrac,elapsed>=0);
     }
-    final boolean wireBoard=!selectionPreview&&original!=null&&original.introTerrainFlag();
+    final boolean wireBoard=!selectionPreview&&original!=null&&OriginalOpeningMaterial.terrainOutline(g,original.introTerrainFlag());
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
