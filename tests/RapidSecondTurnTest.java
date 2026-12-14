@@ -19,7 +19,7 @@ final class RapidSecondTurnTest {
   catch(NoSuchMethodException baseline){}
  }
  static void pulse(Game g,int sign,boolean side,int owner,long held){
-  float x=sign==1?60:340, y=side?540:300;
+  float x=sign==1?60:340, y=side?85:300;
   TouchControls.Action hit=TouchControls.gesture(x,y,400,740,632,g.dirs,false);
   if(side){need(TouchControls.shortSideRelease(held,false,false,true),"short release");hit=TouchControls.sideTap(hit);}
   need(hit==(sign==1?TouchControls.Action.LEFT:TouchControls.Action.RIGHT),"route mismatch");

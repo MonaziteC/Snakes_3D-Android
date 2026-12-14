@@ -62,20 +62,30 @@ final class TouchControls {
     if(px<0||px>=1||py<0||py>=1)return null;
     if(py<.24f)
       return px<.34f?Action.LOOK_LEFT:px>=.66f?Action.LOOK_RIGHT:Action.CAMERA;
-    if(py>=.80f)
-      return px<.34f?Action.SLOW:px>=.66f?Action.BOOST:Action.ACTIVATE;
+    if(py>=.80f){
+      // Reserve only mirrored lower outside corners for time-ambiguous speed
+      // holds; lower-side steering is otherwise as immediate as the center.
+      if(px<SPEED_CORNER_WIDTH)return Action.SLOW;
+      if(px>=1f-SPEED_CORNER_WIDTH)return Action.BOOST;
+      if(px<.34f)return Action.LEFT;
+      if(px>=.66f)return Action.RIGHT;
+      return Action.ACTIVATE;
+    }
     if(px<.42f)return Action.LEFT;
     if(px>=.58f)return Action.RIGHT;
     return waiting&&dirs!=6?Action.START:dirs==6?Action.HARD:null;
   }
 
-  // The side gesture keeps its original hold action; its brief stationary
-  // release is a turn. No central system/control or outside region is widened.
+  static final float SPEED_CORNER_WIDTH=.14f;
+  // Upper look retains its short-tap alternate; speed corners never emit turn.
+  static boolean delayedSideHold(Action a){
+    return a==Action.SLOW||a==Action.BOOST||a==Action.LOOK_LEFT||a==Action.LOOK_RIGHT;
+  }
   static final long SIDE_HOLD_MS=160;
   static Action sideTap(Action a){
     switch(a){
-      case LOOK_LEFT: case SLOW: return Action.LEFT;
-      case LOOK_RIGHT: case BOOST: return Action.RIGHT;
+      case LOOK_LEFT: return Action.LEFT;
+      case LOOK_RIGHT: return Action.RIGHT;
       default: return null;
     }
   }
