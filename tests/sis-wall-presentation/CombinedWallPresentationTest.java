@@ -120,5 +120,6 @@ final class CombinedWallPresentationTest {
  public static void main(String[] args)throws Exception {
   Path p=Path.of(args.length==0?"assets":args[0]);if(!Files.isDirectory(p.resolve("maps")))p=p.resolve("assets");
   compare(p,"level-01",true);compare(p,"level-03",false);curveIsNotFlat(p);
+  hardWallNegative(p,"level-18_boss3",0);hardWallNegative(p,"level-26",0);
  }
 }
