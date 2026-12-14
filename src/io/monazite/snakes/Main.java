@@ -1519,6 +1519,8 @@ public class Main extends Activity {
                 playPress(id,touch.tapTurn);
             }else if(!touch.dragged)playPress(id,touch.action);
           }
+          if(kind==MotionEvent.ACTION_UP&&playTouchStream&&screen==PLAY&&game!=null)
+            game.finishTouchTurns();
           MenuTouch click=menuTouches.remove(id);
           if(click!=null&&screen==click.screen&&click.bounds.contains(x,y)){
             sound("select2_1");click.action.run();performClick();
