@@ -99,6 +99,7 @@ final class RuntimeCamera {
       if(selection!=selected)OriginalCameraTarget.reset(chain.camera,true,m);
       // SIS state10 updates gfx+436 by +17 before 24ee0; palette is separate.
       if(g.respawn!=null&&g.respawn.state!=5)chain.camera.view.f1b4=g.respawn.yawOffset;
+      else if(g.completionScene!=null)chain.camera.view.f1b4=g.completionScene.yawQ12;
       chain.final48=OriginalCameraTarget.completeView(chain.camera,true,m,true,240,320,body,terrain,chain.matrixC8);
     }
     selection=selected;
