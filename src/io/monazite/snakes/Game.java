@@ -47,6 +47,7 @@ final class Game {
   byte[] map;
   // Movement history is independent of the number of occupied body cells.
   int previousHead;
+  final SnakeTrail trail = new SnakeTrail();
   int head,
       length,
       goal = 4,
@@ -249,6 +250,8 @@ final class Game {
       body[length++] = tail;
     }
 
+    trail.reset(head);
+    if (length > 1) trail.seed(body[1]);
     angle = heading * stepAngle();
     frac = 1;
     flip = peek = 0;
@@ -427,6 +430,7 @@ final class Game {
       }
       length = 1;
       body[0] = previousHead = head;
+      trail.reset(head);
       invulnerable = 1;
     }
     power = 0;
@@ -623,6 +627,7 @@ final class Game {
     System.arraycopy(body, 0, body, 1, length - 1);
     previousHead = head;
     body[0] = head = p;
+    trail.record(head);
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
     else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);

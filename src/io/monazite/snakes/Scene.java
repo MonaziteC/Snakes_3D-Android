@@ -283,63 +283,34 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   static final int[] TAIL_EDGE = {2, 7, 4, 9};
+  final SnakeTrail.Pose snakePose = new SnakeTrail.Pose();
 
-  void snake(Game g, float ox, float oz) {
+  void snake(Game g) {
     int color = g.shield > 0 ? 0x37efff : 0xff130d;
-    float dx = (float) cos(g.angle), dz = (float) sin(g.angle), x = 0, z = 0;
+    float dx = (float) cos(g.angle), dz = (float) sin(g.angle);
     section(SnakeMesh.HEAD, 0, 0, 0, dx, dz, 0, 0);
     faceSet(SnakeMesh.HEAD_F, color);
     ridges(SnakeMesh.HEAD_EDGE);
-    float left = (g.units - 1) * .25f, by = 0, bn = 0;
-    for (int i = 1; left > .001f; i++) {
-      // A one-cell snake still has a real last movement segment.
-      boolean lastStep = i == 1 && !g.wait && g.previousHead != g.head;
-      boolean known = lastStep || i < g.length;
-      int from = known ? g.body[i - 1] : g.head;
-      int to = lastStep ? g.previousHead : known ? g.body[i] : g.head;
-      float ax = known ? g.dx(from, to) + (i == 1 ? ox : 0) : dx * left;
-      float az = known ? g.dz(from, to) + (i == 1 ? oz : 0) : dz * left;
-      if(known && ((boundedBoard()||curve.curved()) && abs(g.x(from)-g.x(to))>g.n/2f || boundedBoard()&&abs(g.z(from)-g.z(to))>g.n*.4f)) {
-        x=renderDx(g,to,g.head)-ox; z=renderDz(g,to,g.head)-oz;
-        by=BoardGeometry.surface(to/g.area,activeFace);
-        bn=to/g.area==activeFace?0:(float)PI;
-        section(SnakeMesh.RING,0,x,z,dx,dz,by,bn);
-        left-=min(left,1f); continue;
-      }
-      float endY = known ? BoardGeometry.surface(to/g.area,activeFace) : by;
-      float endN = known ? (to/g.area==activeFace?0:(float)PI) : bn;
-      float startY=by, startN=bn;
-      float horizontal = (float) sqrt(ax * ax + az * az);
-      float span = max(horizontal, abs(endY-startY));
-      if (span < .0001f) continue;
-      if (horizontal > .0001f) { dx = ax / horizontal; dz = az / horizontal; }
-      float travelled=0;
-      float distance = min(span, left);
-      while (distance > .0001f) {
-        float step = min(.5f, distance);
-        x -= ax * step / span;
-        z -= az * step / span;
-        travelled += step;
-        by=startY+(endY-startY)*travelled/span;
-        bn=startN+(endN-startN)*travelled/span;
-        left -= step;
-        distance -= step;
-        float tx = dx, tz = dz;
-        if (distance < .0001f && left > .001f && i + 1 < g.length) {
-          float mx = dx + g.dx(g.body[i], g.body[i + 1]), mz = dz + g.dz(g.body[i], g.body[i + 1]);
-          float len = (float) sqrt(mx * mx + mz * mz);
-          if (len > .01f) {
-            tx = mx / len;
-            tz = mz / len;
-          }
-        }
-        section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
-        faceSet(SnakeMesh.BODY_F, color);
-        ridges(SnakeMesh.RING_EDGE);
-        System.arraycopy(part, 15, part, 0, 15);
-      }
+
+    // A stable head-relative arc-length lattice: never restart spacing at a cell edge.
+    g.trail.prepare(g);
+    float length = max(0, (g.units - 1) * .25f);
+    int rings = SnakeTrail.ringCount(length);
+    for (int i = 1; i <= rings; i++) {
+      g.trail.pose(min(length, i * SnakeTrail.RING_SPACING), snakePose);
+      section(SnakeMesh.RING, 15, snakePose.x, snakePose.z,
+          snakePose.dx, snakePose.dz, snakePose.y, snakePose.tilt);
+      faceSet(SnakeMesh.BODY_F, color);
+      ridges(SnakeMesh.RING_EDGE);
+      System.arraycopy(part, 15, part, 0, 15);
     }
-    section(SnakeMesh.TAIL, 0, x, z, dx, dz, by, bn);
+    if (rings == 0) {
+      snakePose.x = snakePose.z = snakePose.y = snakePose.tilt = 0;
+      snakePose.dx = dx; snakePose.dz = dz;
+    }
+    // The tail cap must share exactly the final ring's orientation and center.
+    section(SnakeMesh.TAIL, 0, snakePose.x, snakePose.z,
+        snakePose.dx, snakePose.dz, snakePose.y, snakePose.tilt);
     faceSet(SnakeMesh.TAIL_F, color);
     ridges(TAIL_EDGE);
   }
@@ -541,7 +512,7 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     }
     drawFace = activeFace;
-    if (!preview) snake(g, ox, oz);
+    if (!preview) snake(g);
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
