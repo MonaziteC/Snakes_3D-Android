@@ -97,6 +97,20 @@ final class SnakeSoftwareRaster {
     }
     return holes;
   }
+  static int components(byte[] pix) {
+    boolean[] done=new boolean[pix.length];int[] q=new int[pix.length];int count=0;
+    for(int i=0;i<pix.length;i++)if(pix[i]!=0&&!done[i]){
+      int s=0,e=1;q[0]=i;done[i]=true;count++;
+      while(s<e){
+        int u=q[s++],x=u%W,y=u/W;
+        for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){
+          int a=x+dx,b=y+dy;if(a<0||a>=W||b<0||b>=H)continue;
+          int p=b*W+a;if(pix[p]==0||done[p])continue;done[p]=true;q[e++]=p;
+        }
+      }
+    }
+    return count;
+  }
   static SnakeSoftwareRaster actual(Scene source,float[] vp,boolean enable,boolean tail){
     SnakeSoftwareRaster s=new SnakeSoftwareRaster();
     var list=source.presentationRasterAudit;
