@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.turnchain">
+ <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+ <application android:label="Snakes internal turn-chain test" android:debuggable="true"/>
+ <instrumentation android:name="io.monazite.snakes.tests.TurnChainInstrumentation" android:targetPackage="io.monazite.snakes"
+     android:label="Snakes turn-chain test"/>
+</manifest>
