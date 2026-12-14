@@ -2,7 +2,7 @@ package io.monazite.snakes;
 final class OriginalFloorSurface {
   static final int REGULAR_PANEL_Q12=2662, TRANSIENT_PANEL_Q12=2867;
   static final class Mesh {
-    final int[] xz;
+    final int[] xz,uniqueXZ,vertexId;
     final int brightFrom;
     Mesh(boolean hex) {
       int[] rim=BoardGeometry.terrainRim(hex),in=new int[rim.length];
@@ -19,6 +19,16 @@ final class OriginalFloorSurface {
         p=put(p,rim,i,in,j,in,i);
       }
       for(int i=2;i+2<rim.length;i+=2)p=put(p,in,0,in,i,in,i+2);
+      uniqueXZ=new int[2*rim.length];
+      System.arraycopy(rim,0,uniqueXZ,0,rim.length);
+      System.arraycopy(in,0,uniqueXZ,rim.length,in.length);
+      vertexId=new int[xz.length/2];
+      for(int i=0;i<xz.length;i+=2) {
+        int j=0;
+        while(j<uniqueXZ.length&&(uniqueXZ[j]!=xz[i]||uniqueXZ[j+1]!=xz[i+1]))j+=2;
+        if(j==uniqueXZ.length)throw new AssertionError("terrain mesh index");
+        vertexId[i/2]=j/2;
+      }
     }
     private int put(int p,int[] a,int ia,int[] b,int ib,int[] c,int ic){
       xz[p++]=a[ia];xz[p++]=a[ia+1];xz[p++]=b[ib];xz[p++]=b[ib+1];

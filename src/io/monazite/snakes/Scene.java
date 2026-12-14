@@ -45,7 +45,10 @@ final class Scene implements GLSurfaceView.Renderer {
   final float[] orthoProj=new float[16];
   int[] pathColors=new int[0];
   BoardGeometry.Curve curve = new BoardGeometry.Curve(2,32,1,0);
-  final float[] projected = new float[3];
+  final float[] projected = new float[3], projectedFloor = new float[36];
+  float submitFog;
+  Game curveGame;
+  int curveFace=-1;
   boolean boundedBoard(){return original!=null&&original.terrain.mode!=2;}
   float renderDx(Game g,int p,int q){return selectionPreview||boundedBoard()||curve.curved()?g.x(p)-g.x(q):g.dx(p,q);}
   float renderDz(Game g,int p,int q){return selectionPreview||boundedBoard()?g.z(p)-g.z(q):g.dz(p,q);}
@@ -191,14 +194,15 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void v(float x, float y, float z, int c, float l) {
-    if (count + 6 > data.length) {
-      data = Arrays.copyOf(data, data.length * 2);
-      buf = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
-    }
     project(x,y,z);
-    data[count++] = projected[0];
-    data[count++] = projected[1];
-    data[count++] = projected[2];
+    emitVertex(projected[0],projected[1],projected[2],c,l);
+  }
+
+  void emitVertex(float x,float y,float z,int c,float l) {
+    if(count+6>data.length)data=Arrays.copyOf(data,data.length*2);
+    data[count++] = x;
+    data[count++] = y;
+    data[count++] = z;
     data[count++] = min(1, ((c >> 16) & 255) * (l / 255));
     data[count++] = min(1, ((c >> 8) & 255) * (l / 255));
     data[count++] = min(1, (c & 255) * (l / 255));
@@ -210,7 +214,7 @@ final class Scene implements GLSurfaceView.Renderer {
     else curve.project(x,h,z,projected);
   }
   void lineV(float x,float y,float z){
-    if(lineCount+6>lines.length){lines=Arrays.copyOf(lines,lines.length*2);lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();}
+    if(lineCount+6>lines.length)lines=Arrays.copyOf(lines,lines.length*2);
     project(x,y+.007f,z);
     lines[lineCount++]=projected[0];lines[lineCount++]=projected[1];lines[lineCount++]=projected[2];
     // Port wire geometry is still approximate; only the terrain flag and RGB444
@@ -282,9 +286,15 @@ final class Scene implements GLSurfaceView.Renderer {
     if(terrainWire){terrainRing(x,z,0,c,hex);return;}
     OriginalFloorSurface.Mesh m=OriginalFloorSurface.ordinary(hex);
     int dark=OriginalFloorSurface.darkRgb(c);
-    for(int i=0;i<m.xz.length;i+=2)
-      v(x+BoardGeometry.halfWorld(m.xz[i]),0,z+BoardGeometry.halfWorld(m.xz[i+1]),
-        i<m.brightFrom?dark:c,1);
+    for(int i=0;i<m.uniqueXZ.length;i+=2){
+      project(x+BoardGeometry.halfWorld(m.uniqueXZ[i]),0,z+BoardGeometry.halfWorld(m.uniqueXZ[i+1]));
+      int o=(i/2)*3;
+      projectedFloor[o]=projected[0];projectedFloor[o+1]=projected[1];projectedFloor[o+2]=projected[2];
+    }
+    for(int i=0;i<m.vertexId.length;i++){
+      int o=3*m.vertexId[i];
+      emitVertex(projectedFloor[o],projectedFloor[o+1],projectedFloor[o+2],2*i<m.brightFrom?dark:c,1);
+    }
   }
 
   void terrainWall(float x,float z,int c,boolean hex,boolean hard) {
@@ -520,7 +530,7 @@ final class Scene implements GLSurfaceView.Renderer {
     Matrix.multiplyMM(vp,0,proj,0,view,0);
   }
 
-  void render(Game g) {
+  void buildFrame(Game g) {
     count = lineCount = 0;
     renderedGame=g;
     countProbeMap=host.frameProbeGame==g;
@@ -540,7 +550,10 @@ final class Scene implements GLSurfaceView.Renderer {
     float time = g.visualClock, asp = width / (float) height;
     int side = g.head / g.area;
     activeFace = drawFace = side;
-    curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
+    if(curveGame!=g||curveFace!=side){
+      curveGame=g;curveFace=side;
+      curve=new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
+    }
     boolean hex = g.dirs == 6;
     int prev = g.wait ? g.head : g.body[min(1, g.length - 1)];
     float ox = g.dx(prev, g.head) * (1 - g.frac), oz = g.dz(prev, g.head) * (1 - g.frac);
@@ -720,12 +733,18 @@ final class Scene implements GLSurfaceView.Renderer {
     drawFace = activeFace;
     if (!preview) snake(g, ox, oz);
     if(selectionPreview)fitSelectionPreview(g,boardOrigin,asp);
+    submitFog=selectionPreview?660:original!=null?64:preview?42:VisualMotion.mix(17,25,cameraOrtho);
+  }
+
+  // All these buffers and uniforms are GL-thread-owned. No game state is read here.
+  void submitFrame(){
+    if(buf.capacity()<count)buf=ByteBuffer.allocateDirect(data.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     buf.clear();
     buf.put(data, 0, count);
     buf.position(0);
     glUniformMatrix4fv(mat, 1, false, vp, 0);
     glUniformMatrix4fv(modelView,1,false,view,0);
-    glUniform1f(fog, selectionPreview?660:original!=null?64:preview ? 42 : VisualMotion.mix(17,25,cameraOrtho));
+    glUniform1f(fog,submitFog);
     glEnableVertexAttribArray(vertex);
     glEnableVertexAttribArray(rgb);
     glVertexAttribPointer(vertex, 3, GL_FLOAT, false, 24, buf);
@@ -733,6 +752,7 @@ final class Scene implements GLSurfaceView.Renderer {
     glVertexAttribPointer(rgb, 3, GL_FLOAT, false, 24, buf);
     glDrawArrays(GL_TRIANGLES, 0, count / 6);
     if(lineCount>0){
+      if(lineBuf.capacity()<lineCount)lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
       lineBuf.clear();lineBuf.put(lines,0,lineCount);lineBuf.position(0);
       glVertexAttribPointer(vertex,3,GL_FLOAT,false,24,lineBuf);
       lineBuf.position(3);glVertexAttribPointer(rgb,3,GL_FLOAT,false,24,lineBuf);
@@ -742,24 +762,20 @@ final class Scene implements GLSurfaceView.Renderer {
 
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    final int tick;
+    final boolean opening,historyUsed,clipPlay;
+    String probeState=null;
     synchronized (host) {
       Game g=host.game;
       RuntimeCamera cam=g==null?null:g.runtimeCamera;
       if(historyCamera!=cam){historyCamera=cam;historyTick=-1;}
       if(g==null||width<=0||height<=0){historyTick=-1;return;}
-      int tick=cam==null?-1:cam.introTick();
-      boolean opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
+      tick=cam==null?-1:cam.introTick();
+      opening=cam!=null&&cam.opening()&&historyW>0&&historyH>0;
       if(!opening||tick<historyTick)historyTick=-1;
-      boolean historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
-      if(historyUsed) drawHistory(tick!=historyTick);
-      boolean clipPlay=host.screen==Main.PLAY&&cam!=null&&historyW>0&&historyH>0;
-      if(clipPlay){
-        glScissor(historyX,historyY,historyW,historyH);
-        glEnable(GL_SCISSOR_TEST);
-      }
-      try{render(g);}
-      finally{if(clipPlay)glDisable(GL_SCISSOR_TEST);}
-      if(opening)captureHistory(tick);
+      historyUsed=opening&&cam.introFramebufferMode()==2&&historyTick>=0;
+      clipPlay=host.screen==Main.PLAY&&cam!=null&&historyW>0&&historyH>0;
+      buildFrame(g);
         if(host.frameProbeGame==g && ((host.screen==Main.PLAY&&original!=null)||host.screen==Main.SELECT)){
           // Compare the post-render state of this exact game, not a UI label.
           String state="case="+host.frameProbeCase+" camera="+(original==null?0:original.chain.camera.mode)
@@ -773,11 +789,20 @@ final class Scene implements GLSurfaceView.Renderer {
               +" grid="+g.n+" terrain="+g.rawMode+" holes="+probeHole+" hole_faces="+probeHoleFaces
               +" soft="+probeWallSoft+" hard="+probeWallHard+" small="+probeEnergy+" large="+probeMax
               +" channel="+probeChannel;
-          if(!state.equals(lastProbeFrame)){
-            lastProbeFrame=state;
-            android.util.Log.i("SnakesProbe",state);
-          }
+          probeState=state;
         }
+    }
+    if(historyUsed)drawHistory(tick!=historyTick);
+    if(clipPlay){
+      glScissor(historyX,historyY,historyW,historyH);
+      glEnable(GL_SCISSOR_TEST);
+    }
+    try{submitFrame();}
+    finally{if(clipPlay)glDisable(GL_SCISSOR_TEST);}
+    if(opening)captureHistory(tick);
+    if(probeState!=null&&!probeState.equals(lastProbeFrame)){
+      lastProbeFrame=probeState;
+      android.util.Log.i("SnakesProbe",probeState);
     }
   }
 }

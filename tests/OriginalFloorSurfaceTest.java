@@ -23,9 +23,41 @@ final class OriginalFloorSurfaceTest {
       return new Game(map,script,name,id->{});
     }
   }
+  static void checkIndexedEmission(boolean hex){
+    OriginalFloorSurface.Mesh m=OriginalFloorSurface.ordinary(hex);
+    int n=hex?6:4;
+    assert m.uniqueXZ.length==4*n;
+    assert m.vertexId.length==(hex?48:30);
+    for(int i=0;i<m.vertexId.length;i++){
+      int v=m.vertexId[i]*2;
+      assert m.xz[2*i]==m.uniqueXZ[v]&&m.xz[2*i+1]==m.uniqueXZ[v+1];
+    }
+  }
+  static void checkProjectedBytes(Game g,boolean hex) {
+    RuntimeCamera camera=new RuntimeCamera(g,g.levelCamera,0,true);
+    camera.beginGeometryAt(g.x(g.head),g.z(g.head));
+    float x=.375f,z=-.125f;
+    camera.beginCell(x,z);
+    OriginalFloorSurface.Mesh m=OriginalFloorSurface.ordinary(hex);
+    float[] unique=new float[m.uniqueXZ.length*3/2],p=new float[3];
+    for(int i=0;i<m.uniqueXZ.length;i+=2) {
+      camera.world(g,x+BoardGeometry.halfWorld(m.uniqueXZ[i]),0,z+BoardGeometry.halfWorld(m.uniqueXZ[i+1]),p);
+      System.arraycopy(p,0,unique,(i/2)*3,3);
+    }
+    for(int i=0;i<m.xz.length;i+=2){
+      camera.world(g,x+BoardGeometry.halfWorld(m.xz[i]),0,z+BoardGeometry.halfWorld(m.xz[i+1]),p);
+      for(int k=0;k<3;k++)assert Float.floatToRawIntBits(p[k])==Float.floatToRawIntBits(unique[m.vertexId[i/2]*3+k]);
+    }
+    camera.endCell();
+  }
   public static void main(String[] args)throws Exception {
+    checkIndexedEmission(false);checkIndexedEmission(true);
     Game show=load("level-03");
     assert show.dirs==4&&show.rawMode==2;
+    checkProjectedBytes(show,false);
+    Game curve=load("level-20");
+    assert curve.rawMode==7&&curve.dirs==6;
+    checkProjectedBytes(curve,true);
     int[][] colors={{0x00bb22,0x005511},{0x009944,0x004422}};
     OriginalFloorSurface.Mesh tile=OriginalFloorSurface.ordinary(false);
     for(int row=0;row<2;row++)for(int x=7;x<12;x++){
