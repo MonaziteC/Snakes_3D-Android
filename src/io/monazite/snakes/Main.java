@@ -634,16 +634,33 @@ public class Main extends Activity {
       final Game target;
       final TouchControls.Action action;
       final float x,y;
-      boolean dragged;
-      PlayTouch(TouchControls.Action action,float x,float y){
-        this.target=game;this.action=action;this.x=x;this.y=y;
+      final long downMs;
+      final TouchControls.Action tapTurn;
+      boolean dragged,heldStarted;
+      PlayTouch(TouchControls.Action action,float x,float y,long eventMs,TouchControls.Action tapTurn){
+        this.target=game;this.action=action;this.x=x;this.y=y;this.downMs=eventMs;this.tapTurn=tapTurn;
       }
       void track(float nx,float ny){dragged|=(nx-x)*(nx-x)+(ny-y)*(ny-y)>36*36;}
     }
-    void startPlayTouch(int id,TouchControls.Action action,float x,float y){
-      if(TouchControls.heldAction(action)||action==TouchControls.Action.LEFT||action==TouchControls.Action.RIGHT)
+    void activateSideHold(int id,PlayTouch touch){
+      synchronized(Main.this){
+        if(touch==null||playTouches.get(id)!=touch||touch.heldStarted||touch.tapTurn==null
+            ||screen!=PLAY||game!=touch.target||game.dying()||renderProbe
+            ||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
+        touch.heldStarted=true;
+        playPress(id,touch.action);
+      }
+    }
+    void startPlayTouch(int id,TouchControls.Action action,float x,float y,long eventMs){
+      TouchControls.Action tap=TouchControls.sideTap(action);
+      if(tap!=null){
+        if(game.dying()||renderProbe||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
+        PlayTouch touch=new PlayTouch(action,x,y,eventMs,controls.snapshotTurn(tap,game.dirs,false));
+        playTouches.put(id,touch);
+        postDelayed(()->activateSideHold(id,touch),TouchControls.SIDE_HOLD_MS);
+      }else if(TouchControls.heldAction(action)||action==TouchControls.Action.LEFT||action==TouchControls.Action.RIGHT)
         playPress(id,controls.snapshotTurn(action,game.dirs,false));
-      else playTouches.put(id,new PlayTouch(action,x,y));
+      else playTouches.put(id,new PlayTouch(action,x,y,eventMs,null));
     }
     int layoutScreen=-1, focus=-1, focusScreen=-1;
     boolean keyFocus;
@@ -1473,7 +1490,7 @@ public class Main extends Activity {
             if(screen==PLAY){
               TouchControls.Action action=playBindings.get(j);
               probeRoute("down-control",id,action,x,y);
-              if(action!=null)startPlayTouch(id,action,x,y);
+              if(action!=null)startPlayTouch(id,action,x,y,e.getEventTime());
             }else if(kind==MotionEvent.ACTION_DOWN){
               keyFocus=false;
               menuTouches.put(id,new MenuTouch(rect,screen,actions.get(j)));
@@ -1483,7 +1500,7 @@ public class Main extends Activity {
           if(screen==PLAY){
             TouchControls.Action action=TouchControls.gesture(x,y,W,H,H-108,game.dirs,game.wait);
             probeRoute("down-playfield",id,action,x,y);
-            if(action!=null)startPlayTouch(id,action,x,y);
+            if(action!=null)startPlayTouch(id,action,x,y,e.getEventTime());
           }
         }else if(kind==MotionEvent.ACTION_MOVE){
           for(int j=0;j<e.getPointerCount();j++){
@@ -1496,7 +1513,11 @@ public class Main extends Activity {
           probeRoute("up",id,touch==null?null:touch.action,x,y);
           if(touch!=null&&screen==PLAY&&touch.target==game){
             touch.track(x,y);
-            if(!touch.dragged)playPress(id,touch.action);
+            if(touch.tapTurn!=null){
+              boolean inside=x>=0&&x<W&&y>=0&&y<Math.min(H,H-108);
+              if(TouchControls.shortSideRelease(e.getEventTime()-touch.downMs,touch.dragged,touch.heldStarted,inside))
+                playPress(id,touch.tapTurn);
+            }else if(!touch.dragged)playPress(id,touch.action);
           }
           MenuTouch click=menuTouches.remove(id);
           if(click!=null&&screen==click.screen&&click.bounds.contains(x,y)){

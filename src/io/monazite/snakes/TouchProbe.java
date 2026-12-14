@@ -9,12 +9,14 @@ import android.view.MotionEvent;
 final class TouchProbe {
   final Main.Hud hud;
   final long down=SystemClock.uptimeMillis();
+  long eventDelta;
   TouchProbe(Main.Hud hud){this.hud=hud;}
 
   private float[] point(float fx,float fy){
     // The interaction field deliberately exceeds the clipped render canvas.
     TouchControls.Field area=TouchControls.field(hud.W,hud.H,hud.H-108);
-    return new float[]{(area.x+area.w*fx)*hud.unit,(area.y+area.h*fy)*hud.unit};
+    return new float[]{hud.viewport.left+(area.x+area.w*fx)*hud.unit,
+        hud.viewport.top+(area.y+area.h*fy)*hud.unit};
   }
 
   private void send(int action,int index,int[] ids,float[]... locations){
@@ -28,7 +30,7 @@ final class TouchProbe {
       coords[i].x=locations[i][0]+origin[0]; coords[i].y=locations[i][1]+origin[1];
       coords[i].pressure=1; coords[i].size=1;
     }
-    MotionEvent event=MotionEvent.obtain(down,SystemClock.uptimeMillis(),
+    MotionEvent event=MotionEvent.obtain(down,down+eventDelta,
         action|(index<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),
         ids.length,props,coords,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
     try { need(((Main)hud.getContext()).dispatchTouchEvent(event),"Activity did not accept action "+action); }
@@ -51,13 +53,30 @@ final class TouchProbe {
         need(!g.wait&&g.queue==(left?1:-1)&&g.queueOwner==11,"outer direct-touch area did not steer on press");
         d.send(MotionEvent.ACTION_UP,0,p,key);
         need(g.second==0,"direct touch repeated a turn on release");
-        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1");
+        g.clearTurns();
+        for(float band:new float[]{.10f,.86f}){
+          float[] side=d.point(left?.15f:.85f,band);
+          d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,side);
+          need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"brief side DOWN already activated hold");
+          d.eventDelta+=79;d.send(MotionEvent.ACTION_UP,0,p,side);
+          need(g.queue==(left?1:-1)&&g.second==0&&g.queueOwner==11,"short reserved side tap lost or repeated");
+          g.clearTurns();
+          d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,side);
+          d.eventDelta+=40;d.send(MotionEvent.ACTION_CANCEL,0,p,side);
+          need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"cancelled side tap executed");
+        }
+        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1 side_tap=1 side_cancel=1");
         return;
       }
       boolean hard=test==1, left=test==2||test==4;
       float[] modifier=hard?d.point(.50f,.46f):d.point(.82f,.83f);
       float[] steer=d.point(left?.17f:.83f,.46f);
       d.send(MotionEvent.ACTION_DOWN,0,p,modifier);
+      if(!hard){
+        need(!g.boost&&g.queue==0,"held speed was applied during tap window");
+        d.eventDelta=TouchControls.SIDE_HOLD_MS;
+        host.hud.activateSideHold(11,host.hud.playTouches.get(11));
+      }
       need(hard?host.controls.hard():g.boost,"first pointer did not hold its own action");
       d.send(MotionEvent.ACTION_POINTER_DOWN,1,both,modifier,steer);
       need(g.queue==(hard?-2:left?1:-1)&&g.queueOwner==23,"touch-down did not steer with the first sampled modifier");
