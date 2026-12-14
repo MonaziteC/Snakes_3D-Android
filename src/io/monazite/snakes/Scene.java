@@ -389,6 +389,9 @@ final class Scene implements GLSurfaceView.Renderer {
         snakePartWorld[i+2]+2f*dz,rgb,light);
   }
 
+  // TEST SOURCE OVERRIDE ONLY (not intended for production).
+  java.util.ArrayList<float[]> auditSections;
+  boolean auditHistoryYaw;
   void section(int[] model, int offset, float x, float z, float dx, float dz, float baseY, float tilt) {
     if(rigidSnakeColumns)original.beginCell(x,z);
     int faceSign=nativeFaceWorld?RuntimeCamera.faceNormal(activeFace):1;
@@ -407,6 +410,13 @@ final class Scene implements GLSurfaceView.Renderer {
         snakePartBasis[b]=m[0]/2048f;snakePartBasis[b+1]=faceSign*m[1]/2048f;
         snakePartBasis[b+2]=m[4]/2048f;snakePartBasis[b+3]=faceSign*m[5]/2048f;
       }
+    }
+    if(auditSections!=null){
+      float[] row=new float[7+model.length];
+      row[0]=model==SnakeMesh.HEAD?0:model==SnakeMesh.RING?1:2;
+      row[1]=x;row[2]=z;row[3]=dx;row[4]=dz;row[5]=baseY;row[6]=tilt;
+      System.arraycopy(rigidSnakeColumns?snakePartWorld:part,offset,row,7,model.length);
+      auditSections.add(row);
     }
     if(rigidSnakeColumns)original.endCell();
   }
@@ -526,6 +536,12 @@ final class Scene implements GLSurfaceView.Renderer {
           if (len > .01f) {
             tx = mx / len;
             tz = mz / len;
+          }
+        }
+        if(auditHistoryYaw&&rigidSnakeColumns&&!crossing&&g.flip<=0){
+          int q=OriginalSnakeHistoryYaw.legYaw(g,i,phaseSpan-travelled);
+          if(q!=OriginalSnakeHistoryYaw.UNKNOWN){
+            tx=OriginalIntro.trig(q,true)/4096f;tz=OriginalIntro.trig(q,false)/4096f;
           }
         }
         section(SnakeMesh.RING, 15, x, z, tx, tz, by, bn);
