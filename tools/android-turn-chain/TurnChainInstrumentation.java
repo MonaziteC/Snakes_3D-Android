@@ -177,6 +177,17 @@ public final class TurnChainInstrumentation extends Instrumentation {
       advance(1,false);
       sendOne(MotionEvent.ACTION_UP,5,x(sign),.46f,t,120,"up");
       need(num(g,"turnEvents")==applied+1&&num(g,"heading")==1+sign&&num(g,"head")==next(g,p,1+sign),"wrong committed direction");
+      scenario="later-stream-cancel-previous-tap-"+sign;
+      setBody(g,p,1);applied=num(g,"turnEvents");t=stamp();
+      sendOne(MotionEvent.ACTION_DOWN,5,x(sign),.46f,t,0,"first legitimate tap");
+      sendOne(MotionEvent.ACTION_UP,5,x(sign),.46f,t,20,"finished first stream");
+      long newer=t+25;
+      sendOne(MotionEvent.ACTION_DOWN,5,x(-sign),.46f,newer,0,"reused pointer ID, another stream");
+      sendOne(MotionEvent.ACTION_CANCEL,5,x(-sign),.46f,newer,3,"cancel only the unfinished second stream");
+      need(num(g,"queue")==sign&&num(g,"queueOwner")==5&&num(g,"second")==0,
+          "later-stream CANCEL erased previously finished tap");
+      advance(1,false);
+      need(num(g,"turnEvents")==applied+1&&num(g,"heading")==1+sign,"retained tap did not turn");
       scenario="cancel-before-world-"+sign;
       setBody(g,p,1);applied=num(g,"turnEvents");t=stamp();
       sendOne(MotionEvent.ACTION_DOWN,6,x(sign),.46f,t,0,"turn");
