@@ -275,7 +275,8 @@ final class Scene implements GLSurfaceView.Renderer {
   }
 
   void terrainWall(float x,float z,int c,boolean hex,boolean hard) {
-    final float h=BoardGeometry.halfWorld(BoardGeometry.WALL_TOP_Q12);
+    // BoardGeometry.y supplies the outward sign for the corresponding face.
+    final float h=BoardGeometry.wallHeight();
     final int[] rim=BoardGeometry.terrainRim(hex);
     for(int i=0;i<rim.length;i+=2) {
       int j=(i+2)%rim.length;

@@ -11,7 +11,8 @@ class RuntimeCameraTest {
   }
   assert java.util.Arrays.equals(BoardGeometry.terrainRim(false),new int[]{-4096,-4096,4096,-4096,4096,4096,-4096,4096});
   assert java.util.Arrays.equals(BoardGeometry.terrainRim(true),new int[]{-4096,-2364,-4096,2364,0,4729,4096,2364,4096,-2364,0,-4729});
-  assert BoardGeometry.halfWorld(BoardGeometry.WALL_TOP_Q12)==1f;
+  assert BoardGeometry.WALL_TOP_Q12==8192;
+  assert BoardGeometry.wallHeight()==.5f;
   int tested=0;
   for(String name:Files.readAllLines(Paths.get("assets/order"))){
    name=name.trim();if(name.isEmpty())continue;
