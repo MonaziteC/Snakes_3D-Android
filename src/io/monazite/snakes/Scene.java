@@ -340,6 +340,23 @@ final class Scene implements GLSurfaceView.Renderer {
       litTriangle(tri,c,fade);
     }
   }
+  private final float[] energyPoint=new float[3];
+  void energyMesh(String name,float x,float y,float z,int age,int tint) {
+    Mesh m=models.get(name); if(m==null)return;
+    double angle=OriginalEnergyPose.angle(age)*(2*PI/4096);
+    float c=(float)cos(angle),s=(float)sin(angle);
+    if(original!=null)original.beginCell(x,z);
+    for(int j=0;j<m.face.length;j+=3){
+      for(int k=0;k<3;k++){
+        int v0=m.face[j+k];
+        OriginalEnergyPose.rotate(m.v[v0],m.v[v0+1],m.v[v0+2],.5f,c,s,energyPoint);
+        tri[k*3]=x+energyPoint[0];tri[k*3+1]=y+energyPoint[1];tri[k*3+2]=z+energyPoint[2];
+      }
+      litTriangle(tri,tint,1f);
+    }
+    if(original!=null)original.endCell();
+  }
+
   void litTriangle(float[] t,int c,float fade){
     float ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2];
     float nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -473,17 +490,14 @@ final class Scene implements GLSurfaceView.Renderer {
     ridges(TAIL_EDGE);
   }
 
-  void pickup(int style, float x, float y, float z, float time) {
+  void pickup(int style, float x, float y, float z, float time, int energyTick) {
     final int probeBefore=count;
     if (style == 5) mesh("sheild", x, y + .58f, z, time * 2, .86f, 0x31edff, 0);
     else if (style == 6) mesh("tunnel", x, y + .57f, z, time * 2, .56f, 0xffb833, 0);
     else if (style == 7) mesh("teleport", x, y + .62f, z, time * 2, .62f, 0xf382ff, 0);
     else if(style==0) {
       // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
-      // BIX vertices are retained; per-frame translation/spin and tint are port adapters.
-      if(original!=null)original.beginCell(x,z);
-      mesh("pickup",x,y+.50f,z,time*2,.5f,0x35ff0b,0);
-      if(original!=null)original.endCell();
+      energyMesh("pickup",x,.50f,z,energyTick,0x35ff0b);
     } else {
       int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
       // Energy Max 0x12000 emits this 14-vertex procedural static shape.
@@ -703,7 +717,7 @@ final class Scene implements GLSurfaceView.Renderer {
               mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
           } else {
             int s = g.style[j];
-            tile(x, z, .016f, .32f, 0x000000, .6f, hex);
+            if(s!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
             if (t >= 24 && t <= 34) {
               String key = "letter_" + "snakesnokia".charAt(t - 24);
               mesh(
@@ -716,7 +730,7 @@ final class Scene implements GLSurfaceView.Renderer {
                   0xffd432,
                   0);
             } else if (t == 35) mesh("1up", x, .68f + bob, z, time * 2, .45f, 0xffff22, 0);
-            else pickup(s, x, bob, z, time);
+            else pickup(s, x, bob, z, time, g.ticks);
           }
         }
       }
@@ -724,8 +738,8 @@ final class Scene implements GLSurfaceView.Renderer {
       if (d.pos / g.area != side) continue;
       float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;
       if (!selectionPreview&&(abs(x)>radius||abs(z)>radius)) continue;
-      tile(x, z, .016f, .32f, 0x000000, .6f, hex);
-      pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time);
+      if(d.type!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
+      pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time, g.ticks);
     }
     for (int i = 0; i < g.foes.size(); i++) {
       int p = g.foes.get(i);
