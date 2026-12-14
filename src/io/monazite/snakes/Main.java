@@ -565,13 +565,10 @@ public class Main extends Activity {
             ||action==TouchControls.Action.HARD_RIGHT)?2:1;
         int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
             ?magnitude:-magnitude;
-        int before=game.queue==0?0:game.second;
-        int beforeOwner=game.queue==0?Integer.MIN_VALUE:game.secondOwner;
         // Both input ownership and consumption stay unchanged; don't buzz for
         // a first-slot turn the next native vertical step is forced to ignore.
         boolean nextForced=game.queue==0&&game.forcedTurnReason()!=Game.TURN_NONE;
-        game.turn(relative,owner);
-        accepted=!nextForced&&(before!=relative||beforeOwner!=owner);
+        accepted=game.turn(relative,owner)&&!nextForced;
         break;
       }
       case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
