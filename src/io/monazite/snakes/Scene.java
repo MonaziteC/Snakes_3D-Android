@@ -353,11 +353,15 @@ final class Scene implements GLSurfaceView.Renderer {
     Mesh m=models.get(name); if(m==null)return;
     double angle=OriginalEnergyPose.angle(age)*(2*PI/4096);
     float c=(float)cos(angle),s=(float)sin(angle);
+    // Non-playing map previews have no native pickup callbacks. Show their
+    // settled size, while actual gameplay and opening retain the birth scale.
+    boolean staticPreview=selectionPreview||host.screen==Main.MENU;
+    float scale=OriginalEnergyPose.scaleQ12(staticPreview?Math.max(age,8):age)/8192f;
     if(original!=null)original.beginCell(x,z);
     for(int j=0;j<m.face.length;j+=3){
       for(int k=0;k<3;k++){
         int v0=m.face[j+k];
-        OriginalEnergyPose.rotate(m.v[v0],m.v[v0+1],m.v[v0+2],.5f,c,s,energyPoint);
+        OriginalEnergyPose.rotate(m.v[v0],m.v[v0+1],m.v[v0+2],scale,c,s,energyPoint);
         tri[k*3]=x+energyPoint[0];tri[k*3+1]=y+energyPoint[1];tri[k*3+2]=z+energyPoint[2];
       }
       litTriangle(tri,tint,1f);
@@ -577,7 +581,7 @@ final class Scene implements GLSurfaceView.Renderer {
     else if (style == 7) mesh("teleport", x, y + .62f, z, time * 2, .62f, 0xf382ff, 0);
     else if(style==0) {
       // CPickup 0x11000 resolves resource index 0, archive pickup.bix.
-      energyMesh("pickup",x,.50f,z,energyTick,0x35ff0b);
+      energyMesh("pickup",x,.50f,z,energyTick,OriginalEnergyPose.ORDINARY_TINT);
     } else {
       int color = style == 2 || style == 3 ? 0xff2a11 : 0x35ff0b;
       // Energy Max 0x12000 emits this 14-vertex procedural static shape.

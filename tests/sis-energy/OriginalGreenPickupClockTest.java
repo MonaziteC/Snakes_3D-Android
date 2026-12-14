@@ -22,8 +22,12 @@ final class OriginalGreenPickupClockTest {
     boss.runtimeCamera=new RuntimeCamera(boss,boss.levelCamera,0);
     int head=boss.head,score=boss.score;float clock=boss.time;
     yes(OriginalEnergyPose.angle(boss.pickupVisualAge(r))==128);
+    yes(OriginalEnergyPose.scaleQ12(boss.pickupVisualAge(r))==512);
+    yes(OriginalEnergyPose.ORDINARY_TINT==0x00ff00);
+    for(int age=0;age<=10;age++)yes(OriginalEnergyPose.scaleQ12(age)==512*Math.min(age,8));
     for(int i=0;i<7;i++)boss.stepRound(.046874f,0,true);
     yes(boss.pickupVisualAge(r)==8&&OriginalEnergyPose.angle(boss.pickupVisualAge(r))==1024);
+    yes(OriginalEnergyPose.scaleQ12(boss.pickupVisualAge(r))==4096);
     yes(boss.head==head&&boss.score==score&&boss.time==clock);
     boss.advanceVisual(1f);
     yes(boss.pickupVisualAge(r)==8);
@@ -38,6 +42,7 @@ final class OriginalGreenPickupClockTest {
     Game.Rule green=rule(normal,307);normal.activate(green,0);
     yes(normal.style[green.point]==0&&normal.pickupVisualAge(green)==1);
     normal.worldTick(.046874f);yes(normal.pickupVisualAge(green)==2);
+    yes(OriginalEnergyPose.scaleQ12(normal.pickupVisualAge(green))==1024);
     normal.activate(green,0);yes(normal.pickupVisualAge(green)==1);
     System.out.println("SIS_GREEN_PICKUP_CLOCK_L36_OPENING_L03_PLAY_PASS");
   }
