@@ -32,6 +32,55 @@ public class Main extends Activity {
   private boolean playTouchStream;
   private final int[] hudScreenOrigin=new int[2];
   boolean renderProbe;
+  private final OriginalWorldClock worldClock = new OriginalWorldClock(System::nanoTime);
+  private final android.os.Handler worldHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+  private Runnable pendingWorldTick;
+  private long previousWorldNs;
+
+  private boolean worldActive() {
+    return running && screen == PLAY && game != null && !renderProbe
+        && !game.wait && !game.done && !game.over
+        && (game.runtimeCamera == null || !game.runtimeCamera.opening());
+  }
+
+  private void stopWorldClock() {
+    if (pendingWorldTick != null) worldHandler.removeCallbacks(pendingWorldTick);
+    pendingWorldTick = null;
+    worldClock.pause();
+  }
+
+  private void syncWorldClock() {
+    if (!worldActive()) { if (pendingWorldTick != null) stopWorldClock(); return; }
+    if (pendingWorldTick == null) {
+      previousWorldNs = System.nanoTime();
+      worldClock.resume();
+      postWorldTick();
+    }
+  }
+
+  private void postWorldTick() {
+    long ticket = worldClock.generation();
+    long left = worldClock.deadline() - System.nanoTime();
+    pendingWorldTick = () -> {
+      synchronized (this) {
+        if (worldClock.generation() != ticket) return;
+        pendingWorldTick = null;
+        if (!worldActive()) { stopWorldClock(); return; }
+        if (!worldClock.dispatch(ticket, () -> {
+          long dispatchNs = worldClock.deadline() - OriginalWorldClock.PERIOD_NS;
+          // Retain the port's 90ms elapsed cap for unresolved timer/AI effects.
+          float dt = Math.min(.09f, (dispatchNs - previousWorldNs) * 1e-9f);
+          previousWorldNs = dispatchNs;
+          postWorldTick(); // the native callback re-arms before world update
+          game.worldTick(dt);
+          if (!worldActive()) stopWorldClock();
+          hud.invalidate();
+        })) postWorldTick();
+      }
+    };
+    worldHandler.postDelayed(pendingWorldTick, Math.max(1L, (left + 999_999L) / 1_000_000L));
+  }
+
   // Set only on a debuggable, explicitly selected emulator game.
   int frameProbeCase, multiTouchProbe;
   volatile Game frameProbeGame;
@@ -259,6 +308,7 @@ public class Main extends Activity {
   protected void onPause() {
     synchronized (this) {
       running = false;
+      stopWorldClock();
       if (screen == PLAY) pauseGame();
     }
     tune(track);
@@ -267,6 +317,7 @@ public class Main extends Activity {
   }
 
   protected void onDestroy() {
+    stopWorldClock();
     sound.release();
     if (player != null) player.release();
     super.onDestroy();
@@ -298,6 +349,7 @@ public class Main extends Activity {
     clearInput();
     index = i;
     String name = order[i];
+    stopWorldClock();
     game = load(name);
     hud.last = 0;
     game.score = stageScore;
@@ -372,6 +424,7 @@ public class Main extends Activity {
   }
 
   void pauseGame() {
+    stopWorldClock();
     clearInput();
     game.brake = game.boost = false;
     game.peek = 0;
@@ -395,7 +448,7 @@ public class Main extends Activity {
     hud.invalidate();
     if (screen == PLAY) pauseGame();
     else if (screen == MENU) finish();
-    else if (screen == PAUSE) screen = PLAY;
+    else if (screen == PAUSE) { screen = PLAY; syncWorldClock(); }
     else if (screen == LANG) screen = OPTIONS;
     else if (screen == OPTIONS || screen == HELP) screen = returnTo;
     else menu();
@@ -461,6 +514,7 @@ public class Main extends Activity {
       case START: game.wait = false; hud.last=0; break;
       case PAUSE: pauseGame(); break;
     }
+    syncWorldClock();
     hud.invalidate();
   }
 
@@ -862,7 +916,7 @@ public class Main extends Activity {
           break;
         case PAUSE:
           header(c, t(111));
-          row(c, t(112), y, true, () -> screen = PLAY);
+          row(c, t(112), y, true, () -> { screen = PLAY; syncWorldClock(); });
           row(
               c,
               t(119),
@@ -1051,7 +1105,7 @@ public class Main extends Activity {
             game.visualClock+=dt;
             game.runtimeCamera.update(game,dt,camera);
           } else {
-            game.advance(dt);
+            game.advanceVisual(dt);
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
           }
           if (game.over) {
@@ -1097,6 +1151,7 @@ public class Main extends Activity {
                   : screen == INTRO || screen == SELECT ? 0x53000816 : 0xe3050c18);
           panels(c);
         }
+        syncWorldClock();
         gl.requestRender();
         if (running) {
           if (screen == PLAY || screen == MENU || screen == INTRO || screen == SELECT) postInvalidateOnAnimation();

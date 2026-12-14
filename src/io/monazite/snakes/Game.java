@@ -33,7 +33,6 @@ final class Game {
   int[][] routes;
   int units, grow, currentQ, targetQ, ticks;
   boolean fill, timedOut;
-  float tickFrac;
   static final float HZ = 1000000f / 46874f;
   static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
   final ArrayList<Drop> drops = new ArrayList<>();
@@ -224,7 +223,6 @@ final class Game {
     currentQ = 4096;
     targetQ = neutral;
     ticks = 0;
-    tickFrac = 0;
     body[0] = head;
     energy = units;
     fuel = 100;
@@ -751,13 +749,17 @@ final class Game {
     if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
   }
 
-  void advance(float dt) {
+  void advanceVisual(float dt) {
     visualClock += dt;
     toast -= dt;
     flip = max(0, flip-dt);
     for (int i = 0; i < fx.length; i++) fxTime[i] -= dt;
     hitTint=max(0,hitTint-dt);
     flash=(int)ceil(hitTint*60);
+    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
+  }
+
+  void worldTick(float dt) {
     if (done || over || wait) return;
     clock += dt;
     if (launching) {
@@ -783,19 +785,22 @@ final class Game {
       seekers();
     }
     if (wait || over) return;
-    tickFrac += dt * HZ;
-    while (tickFrac >= 1) {
-      tickFrac--;
-      tick();
-    }
-    speed = currentQ * HZ / 65536f;
-    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
-    int prev = (int) (frac * 4);
-    frac += dt * speed;
-    for (int a1 = prev; a1 < (int) (frac * 4); a1++) segment();
-    while (frac >= 1 && !wait && !over && !done) {
+    tick();
+    int microQ = currentQ >> 2; // SIS 0x4274c..4276c, configured pace factor 4096.
+    speed = (4 * microQ) * HZ / 65536f;
+    // Preserve the port's initial frac=1 launch commit, then four original microsteps.
+    if (frac >= 1) {
       frac -= 1;
       move();
+    }
+    for (int i = 0; i < 4 && !wait && !over && !done; ++i) {
+      int oldSegment = (int)(frac * 4);
+      frac += microQ / 65536f;
+      if ((int)(frac * 4) != oldSegment) segment();
+      if (frac >= 1) {
+        frac -= 1;
+        move();
+      }
     }
     checkCompletion();
   }
