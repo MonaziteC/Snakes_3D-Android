@@ -373,9 +373,17 @@ public class Main extends Activity {
   }
 
   void camera() {
-    camera = (camera + 1) % 5;
+    camera = (camera + 1) % 5;  // Android preference also exposes level/AUTO.
     prefs.edit().putInt("cam", camera).apply();
   }
+  
+  private void cyclePlayCamera() {
+    int current=game.runtimeCamera==null?RuntimeCamera.MODES[Math.max(0,camera-1)]
+        :game.runtimeCamera.mode(camera);
+    camera=TouchControls.nextCameraSelection(current);
+    prefs.edit().putInt("cam",camera).apply();
+  }
+
 
   public synchronized void onBackPressed() {
     hud.invalidate();
@@ -418,12 +426,12 @@ public class Main extends Activity {
       case HARD: case LOOK_LEFT: case LOOK_RIGHT:
         if (controls.press(owner, action)) applyHolds(oldSpeed,oldLook);
         break;
-      case LEFT: game.turn(controls.turnStep(game.dirs),owner); break;
-      case RIGHT: game.turn(-controls.turnStep(game.dirs),owner); break;
+      case LEFT: game.turn(1,owner); break;
+      case RIGHT: game.turn(-1,owner); break;
       case HARD_LEFT: game.turn(game.dirs == 6 ? 2 : 1,owner); break;
       case HARD_RIGHT: game.turn(game.dirs == 6 ? -2 : -1,owner); break;
       case ACTIVATE: game.wait = false; game.use(); break;
-      case CAMERA: camera(); break;
+      case CAMERA: cyclePlayCamera(); break;
       case START: game.wait = false; hud.last=0; break;
       case PAUSE: pauseGame(); break;
     }
@@ -441,9 +449,9 @@ public class Main extends Activity {
       TouchControls.Action action = null;
       switch (k) {
         case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A:
-          action=e.isShiftPressed()?TouchControls.Action.HARD_LEFT:TouchControls.Action.LEFT; break;
+          action=controls.snapshotTurn(TouchControls.Action.LEFT,game.dirs,e.isShiftPressed()); break;
         case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D:
-          action=e.isShiftPressed()?TouchControls.Action.HARD_RIGHT:TouchControls.Action.RIGHT; break;
+          action=controls.snapshotTurn(TouchControls.Action.RIGHT,game.dirs,e.isShiftPressed()); break;
         case KeyEvent.KEYCODE_DPAD_UP: action=TouchControls.Action.BOOST; break;
         case KeyEvent.KEYCODE_DPAD_DOWN: action=TouchControls.Action.SLOW; break;
         case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_SPACE:
@@ -499,7 +507,7 @@ public class Main extends Activity {
     }
     void startPlayTouch(int id,TouchControls.Action action,float x,float y){
       if(TouchControls.heldAction(action))playPress(id,action);
-      else playTouches.put(id,new PlayTouch(action,x,y));
+      else playTouches.put(id,new PlayTouch(controls.snapshotTurn(action,game.dirs,false),x,y));
     }
     int layoutScreen=-1, focus=-1, focusScreen=-1;
     boolean keyFocus;
@@ -665,7 +673,9 @@ public class Main extends Activity {
         float y=H*.48f;
         rect(c,C-146,y-28,292,58,12,0xb0091625);
         label(c,pad(chapter)+"    "+t(game.nameId),y-5,19,white);
-        label(c,tr("中部左右轻触转向 · 暂停查看手势","Tap middle left/right to steer · Pause for controls"),y+17,12,cyan);
+        label(c,tr("点此出发 · 暂停查看手势","Tap here to start · Pause for controls"),y+17,12,cyan);
+        bind(C-100,y-28,200,58,()->{});
+        playBindings.set(playBindings.size()-1,TouchControls.Action.START);
       }
       sprite(c,"health_normal",max(0,min(64,game.units)),65,14,top+86,77,16);
       sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,W-91,top+85,77,20);

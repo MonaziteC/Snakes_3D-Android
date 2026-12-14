@@ -55,11 +55,16 @@ def changed_fraction(a, b, channel_delta=20):
 
 def main():
     frames = parse_frames((root / "state.txt").read_text())
-    assert set(frames) == set(range(1, 14)), frames.keys()
+    assert set(frames) == set(range(1, 15)), frames.keys()
     matrices = assert_rendered_modes(frames)
     assert all(f["opening"] == 1 and f["lines"] > 0 for f in frames[1]), frames[1]
     assert all(f["opening"] == 1 for f in frames[2]), frames[2]
     assert all(f["opening"] == 0 and f["triangles"] > 0 for f in frames[8]), frames[8]
+
+    camera_tap = [f for f in frames[14] if f["opening"] == 0]
+    assert camera_tap and camera_tap[0]["camera"] == 0 and any(
+        f["camera"] == 6 and f["wait"] == 1 and f["turns"] == 0 for f in camera_tap[1:]
+    ), ("camera gesture failed or consumed a turn", camera_tap)
 
     controls = {}
     for case_id, face, dirs, camera, turn in (

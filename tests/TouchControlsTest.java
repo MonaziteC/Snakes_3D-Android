@@ -17,7 +17,16 @@ final class TouchControlsTest {
     assert c.release(2)&&c.speed()==TouchControls.Action.BOOST;
     assert c.press(3,TouchControls.Action.HARD);
     assert c.turnStep(4)==1&&c.turnStep(6)==2;
+    TouchControls.Action whileHeld=c.snapshotTurn(TouchControls.Action.LEFT,6,false);
     assert c.release(3)&&c.turnStep(6)==1;
+    assert whileHeld==TouchControls.Action.HARD_LEFT;
+    TouchControls.Action beforeHard=c.snapshotTurn(TouchControls.Action.RIGHT,6,false);
+    assert c.press(3,TouchControls.Action.HARD);
+    assert beforeHard==TouchControls.Action.RIGHT;
+    assert c.snapshotTurn(TouchControls.Action.RIGHT,4,true)==TouchControls.Action.RIGHT;
+    assert c.snapshotTurn(TouchControls.Action.RIGHT,6,true)==TouchControls.Action.HARD_RIGHT;
+    assert TouchControls.nextCameraSelection(0)==2&&TouchControls.nextCameraSelection(6)==3;
+    assert TouchControls.nextCameraSelection(7)==4&&TouchControls.nextCameraSelection(10)==1;
     c.clear(); assert c.speed()==null&&c.look()==null;
     for(int n:new int[]{4,6}){
       assert TouchControls.worldHeading(0,+1,0,n)==n-1;

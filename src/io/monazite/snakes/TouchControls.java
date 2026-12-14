@@ -22,6 +22,15 @@ final class TouchControls {
   }
   boolean hard(){return held.containsValue(Action.HARD);}
   int turnStep(int dirs){return dirs==6&&hard()?2:1;}
+  Action snapshotTurn(Action action,int dirs,boolean physicalHard){
+    if(dirs!=6||!(physicalHard||hard()))return action;
+    if(action==Action.LEFT)return Action.HARD_LEFT;
+    if(action==Action.RIGHT)return Action.HARD_RIGHT;
+    return action;
+  }
+  static int nextCameraSelection(int resolvedMode){
+    switch(resolvedMode){case 0:return 2;case 6:return 3;case 7:return 4;default:return 1;}
+  }
   static boolean heldAction(Action action){
     return action==Action.BOOST||action==Action.SLOW||action==Action.LOOK_LEFT
         ||action==Action.LOOK_RIGHT||action==Action.HARD;
@@ -41,7 +50,10 @@ final class TouchControls {
   static Action gesture(float x,float y,float w,float h,float hudTop,int dirs,boolean waiting){
     if(w<=0||h<=0||y>=hudTop)return null;
     float fw=Math.min(w,h*.75f),fh=Math.min(h,w/.75f);
-    float px=(x-(w-fw)*.5f)/fw,py=(y-(h-fh)*.1f)/fh;
+    float top=(h-fh)*.1f;
+    float visibleH=Math.min(fh,hudTop-top);
+    if(visibleH<=0)return null;
+    float px=(x-(w-fw)*.5f)/fw,py=(y-top)/visibleH;
     if(px<0||px>=1||py<0||py>=1)return null;
     if(py<.24f)
       return px<.34f?Action.LOOK_LEFT:px>=.66f?Action.LOOK_RIGHT:Action.CAMERA;

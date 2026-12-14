@@ -58,6 +58,10 @@ check_turn 11 level-07 4 -1 tap 600 540
 check_turn 12 level-20 3 1 tap 120 540
 # Android key path also uses the shared relative-action dispatch.
 check_turn 13 level-07 4 -2 keycombination -t 120 59 22
+start level-03 1 -1 14
+wait_frame '^case=14 camera=0 opening=0 wait=1 '
+adb shell input tap 360 148
+wait_frame '^case=14 camera=6 opening=0 wait=1 '
 probe_log > build/emulator-frames/state.txt
 adb logcat -d -v brief > build/emulator-frames/logcat.txt
 if grep -E 'FATAL EXCEPTION|Fatal signal' build/emulator-frames/logcat.txt; then exit 1; fi
