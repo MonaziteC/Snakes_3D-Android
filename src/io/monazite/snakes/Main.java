@@ -754,22 +754,50 @@ public class Main extends Activity {
     }
 
     final int[] deathLifeCenters=new int[6];
+    private Bitmap deathLifeScatter;
+    private int[] deathLifeSource, deathLifeLayer;
+    private int deathLifeScatterTick=-1;
 
     private void drawNativeDeathLives(Canvas c) {
       OriginalRespawnTimeline r=game.respawn;
-      // Only the source-proven small-life icon layout is available here.
-      // Phase 2 needs its native tint; phase 4 uses an animated working sprite.
-      if(r==null||r.state!=10||r.phase!=3)return;
-      int count=OriginalDeathLifeLayout.centers(r.phase,r.tickInPhase,r.livesAfterDebit,240,320,deathLifeCenters);
-      if(count<=0)return;
+      if(r==null||r.state!=10||(r.phase!=3&&r.phase!=4))return;
       RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(W/H);
       float l=(1-fit.sx)*W*.5f,top=(1-fit.sy-fit.shiftY)*H*.5f;
-      float scaleX=fit.sx*W/240,scaleY=fit.sy*H/320;
+      float sizeX=fit.sx*W,sizeY=fit.sy*H;
+      if(r.phase==4){
+        drawNativeDeathScatter(c,r.tickInPhase,l,top,sizeX,sizeY);
+        return;
+      }
+      int count=OriginalDeathLifeLayout.centers(r.phase,r.tickInPhase,r.livesAfterDebit,240,320,deathLifeCenters);
+      if(count<=0)return;
+      float scaleX=sizeX/240,scaleY=sizeY/320;
       for(int k=0;k<count;k++){
         float x=l+(deathLifeCenters[2*k]-OriginalDeathLifeLayout.AX)*scaleX;
         float y=top+(deathLifeCenters[2*k+1]-OriginalDeathLifeLayout.AY)*scaleY;
         sprite(c,"life",0,1,x,y,OriginalDeathLifeLayout.SPRITE_W*scaleX,OriginalDeathLifeLayout.SPRITE_H*scaleY);
       }
+    }
+
+    private void drawNativeDeathScatter(Canvas c,int tick,float x,float y,float w,float h){
+      if(deathLifeScatter==null){
+        Bitmap source=image("life");
+        if(source==null||source.getWidth()!=OriginalDeathLifeLayout.SPRITE_W
+            ||source.getHeight()!=OriginalDeathLifeLayout.SPRITE_H)return;
+        deathLifeSource=new int[OriginalDeathLifeLayout.SPRITE_W*OriginalDeathLifeLayout.SPRITE_H];
+        source.getPixels(deathLifeSource,0,source.getWidth(),0,0,source.getWidth(),source.getHeight());
+        deathLifeLayer=new int[240*320];
+        deathLifeScatter=Bitmap.createBitmap(240,320,Bitmap.Config.ARGB_8888);
+      }
+      if(tick!=deathLifeScatterTick){
+        OriginalDeathLifePixels.scatterArgb(deathLifeSource,deathLifeLayer,240,320,tick);
+        deathLifeScatter.setPixels(deathLifeLayer,0,240,0,0,240,320);
+        deathLifeScatterTick=tick;
+      }
+      paint.setColor(Color.WHITE);
+      paint.setFilterBitmap(false);
+      paint.setXfermode(null);
+      dst.set(x,y,x+w,y+h);
+      c.drawBitmap(deathLifeScatter,null,dst,paint);
     }
 
     void play(Canvas c) {
