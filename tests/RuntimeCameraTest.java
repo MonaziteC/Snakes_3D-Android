@@ -9,6 +9,9 @@ class RuntimeCameraTest {
     int rgb=n*0x111;
     assert OriginalFrameBuffer.multiply444(rgb,14)==decay[n]*0x111 : "RGB444 "+n;
   }
+  assert java.util.Arrays.equals(BoardGeometry.terrainRim(false),new int[]{-4096,-4096,4096,-4096,4096,4096,-4096,4096});
+  assert java.util.Arrays.equals(BoardGeometry.terrainRim(true),new int[]{-4096,-2364,-4096,2364,0,4729,4096,2364,4096,-2364,0,-4729});
+  assert BoardGeometry.halfWorld(BoardGeometry.WALL_TOP_Q12)==1f;
   int tested=0;
   for(String name:Files.readAllLines(Paths.get("assets/order"))){
    name=name.trim();if(name.isEmpty())continue;

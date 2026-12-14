@@ -258,16 +258,36 @@ final class Scene implements GLSurfaceView.Renderer {
     v(x, yy, z, c, light);
   }
 
-  // Match the DAT grid topology for raised surfaces as well as floor cells.
-  void prism(float x,float z,float r,float y,float h,int c,boolean hex) {
-    if(hex){
-      float rr=r*1.1547f;
-      for(int i=0;i<6;i++)side(x+rr*X[i],z+rr*Z[i],x+rr*X[i+1],z+rr*Z[i+1],y,h,c,.70f+.23f*abs(X[i]));
-    }else{
-      side(x-r,z-r,x+r,z-r,y,h,c,.86f);side(x-r,z+r,x+r,z+r,y,h,c,.70f);
-      side(x-r,z-r,x-r,z+r,y,h,c,.59f);side(x+r,z-r,x+r,z+r,y,h,c,.90f);
+  // CLevel original local perimeter; no inset generic .405 model.
+  void terrainRing(float x,float z,float y,int c,boolean hex) {
+    int[] rim=BoardGeometry.terrainRim(hex);
+    for(int i=0;i<rim.length;i+=2) {
+      int j=(i+2)%rim.length;
+      edge(x+BoardGeometry.halfWorld(rim[i]),z+BoardGeometry.halfWorld(rim[i+1]),
+          x+BoardGeometry.halfWorld(rim[j]),z+BoardGeometry.halfWorld(rim[j+1]),y,y);
     }
-    tile(x,z,h,r,c,1,hex);
+    if(terrainWire)return;
+    for(int i=2;i+2<rim.length;i+=2) {
+      v(x+BoardGeometry.halfWorld(rim[0]),y,z+BoardGeometry.halfWorld(rim[1]),c,1);
+      v(x+BoardGeometry.halfWorld(rim[i]),y,z+BoardGeometry.halfWorld(rim[i+1]),c,1);
+      v(x+BoardGeometry.halfWorld(rim[i+2]),y,z+BoardGeometry.halfWorld(rim[i+3]),c,1);
+    }
+  }
+
+  void terrainWall(float x,float z,int c,boolean hex,boolean hard) {
+    final float h=BoardGeometry.halfWorld(BoardGeometry.WALL_TOP_Q12);
+    final int[] rim=BoardGeometry.terrainRim(hex);
+    for(int i=0;i<rim.length;i+=2) {
+      int j=(i+2)%rim.length;
+      float a=x+BoardGeometry.halfWorld(rim[i]), b=z+BoardGeometry.halfWorld(rim[i+1]);
+      float xx=x+BoardGeometry.halfWorld(rim[j]), zz=z+BoardGeometry.halfWorld(rim[j+1]);
+      if(hard)side(a,b,xx,zz,0,h,c,.82f);
+      else {
+        edge(a,b,x,z,0,h);
+        if(!terrainWire){v(a,0,b,c,.55f);v(xx,0,zz,c,.55f);v(x,h,z,c,1);}
+      }
+    }
+    if(hard)terrainRing(x,z,h,c,hex);
   }
 
   final float[] tri=new float[9];
@@ -542,10 +562,10 @@ final class Scene implements GLSurfaceView.Renderer {
         // Reference footage: a single vivid surface per cell, separated by black gaps.
         // The color itself remains the decoded DAT RGB value.
         if(original!=null)original.beginCell(x,z);
-        tile(x,z,0,.405f,c,1,hex);
+        terrainRing(x,z,0,c,hex);
         if (t == 0 || t == 1) {
           int wall = g.solid(p) ? 0xba008d : 0xff7a16;
-          prism(x,z,.405f,.01f,g.solid(p)?.73f:.51f,wall,hex);
+          terrainWall(x,z,wall,hex,g.solid(p));
         }
         if(original!=null)original.endCell();
       }
@@ -563,11 +583,8 @@ final class Scene implements GLSurfaceView.Renderer {
           if (abs(x) > radius || abs(z) > radius) continue;
           float bob = (float) sin(time * 4 + j) * .085f;
           if (path.length > 1) {
-            // Low raised lit cells match both the grid and the video silhouette.
-            // Exact original channel height and endpoint timing are not recovered.
-            if(original!=null)original.beginCell(x,z);
-            prism(x,z,.405f,.004f,.045f,pathColors[p],hex);
-            if(original!=null)original.endCell();
+            // CLevel intermediate/start/end flags select a floor primitive.
+            // The floor emission already used the route's animated cell color.
             if(k==rule.progress || (rule.progress==0 && k==path.length-1))
               mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
           } else {
