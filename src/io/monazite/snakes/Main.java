@@ -36,6 +36,15 @@ public class Main extends Activity {
   private final android.os.Handler worldHandler = new android.os.Handler(android.os.Looper.getMainLooper());
   private Runnable pendingWorldTick;
   private long previousWorldNs;
+  private long presentationWorldStamp;
+  private Game presentationGame;
+  private RuntimeCamera presentationCamera;
+
+  long presentationElapsed(Game g){
+    if(screen!=PLAY||!running||renderProbe||g!=presentationGame||g.runtimeCamera!=presentationCamera
+        ||presentationWorldStamp==0)return -1;
+    return Math.max(0,System.nanoTime()-presentationWorldStamp);
+  }
 
   private boolean worldActive() {
     return running && screen == PLAY && game != null && !renderProbe
@@ -48,6 +57,7 @@ public class Main extends Activity {
     if (pendingWorldTick != null) worldHandler.removeCallbacks(pendingWorldTick);
     pendingWorldTick = null;
     worldClock.pause();
+    presentationWorldStamp=0;
   }
 
   private void syncWorldClock() {
@@ -74,6 +84,8 @@ public class Main extends Activity {
           previousWorldNs = dispatchNs;
           postWorldTick(); // the native callback re-arms before world update
           tickWorldAndOpening(dt);
+          presentationWorldStamp=dispatchNs;
+          presentationGame=game;presentationCamera=game.runtimeCamera;
           if (!worldActive()) stopWorldClock();
           hud.invalidate();
         })) postWorldTick();
@@ -1410,7 +1422,7 @@ public class Main extends Activity {
             game.visualClock+=dt;
           } else {
             game.advanceVisual(dt);
-            if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
+            if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera,presentationElapsed(game)>=0);
           }
           if (game.over) {
             clearInput();
