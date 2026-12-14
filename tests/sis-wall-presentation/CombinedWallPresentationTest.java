@@ -117,6 +117,30 @@ final class CombinedWallPresentationTest {
   yes(tested>=12&&maxHeadDrift>1&&maxFixedTileDrift<.1,"flat-only presentation has curve discriminator");
   System.out.printf(Locale.ROOT,"L20 convex: %d real moves both faces; forcing geometry only shifts nose anchor %.3f px, fixed cell drift %.3f px%n",tested,maxHeadDrift,maxFixedTileDrift);
  }
+ static void hardWallNegative(Path p,String name,int expectedMode)throws Exception{
+  ArrayList<String> cues=new ArrayList<>();
+  Game g=WallHeadGeometryTraceTest.game(p,name,cues);
+  int from=-1,dir=-1,prev=-1;
+  for(int row=2;row<g.n-2&&from<0;row++)for(int col=2;col<g.n-2&&from<0;col++)for(int h=0;h<g.dirs&&from<0;h++){
+   int cell=g.coordinate(col,row,1),wall=g.edgeMode()?g.edgeProjectedNext(cell,h,h):g.next(cell,h);
+   if(g.wall(cell)||g.gap(cell)||!g.solid(wall))continue;
+   int prior=g.next(cell,(h+g.dirs/2)%g.dirs);
+   if(g.wall(prior)||g.gap(prior))continue;
+   from=cell;dir=h;prev=prior;
+  }
+  yes(from>=0,"no authored hard wall in "+name);
+  g.wait=false;g.launching=false;g.fill=false;g.shield=0;g.invulnerable=0;
+  g.head=g.body[0]=from;g.body[1]=prev;g.length=2;g.goal=7;g.heading=dir;
+  g.angle=dir*g.stepAngle();g.units=24;g.currentQ=4096;g.frac=.875f;
+  RuntimeCamera camera=g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);
+  for(int i=0;i<134;i++)camera.advanceWorldCamera(g,0);
+  yes(camera.chain.camera.mode==expectedMode,"unexpected AUTO camera in "+name);
+  g.stepRound(WallHeadGeometryTraceTest.ROUND,0,false);
+  yes(cues.contains("solid_wall4_2")&&g.currentQ==2048,"must exercise a real hard wall in "+name);
+  yes(!OriginalSegmentPresentation.eligible(g)&&new OriginalSegmentPresentation().sample(g,P)==g.frac,
+      "flat chase-only patch escaped scope in "+name);
+  System.out.printf("%s HARD_WALL_NEGATIVE_GATE PASS mode=%d terrain=%d%n",name,expectedMode,g.rawMode);
+ }
  public static void main(String[] args)throws Exception {
   Path p=Path.of(args.length==0?"assets":args[0]);if(!Files.isDirectory(p.resolve("maps")))p=p.resolve("assets");
   compare(p,"level-01",true);compare(p,"level-03",false);curveIsNotFlat(p);
