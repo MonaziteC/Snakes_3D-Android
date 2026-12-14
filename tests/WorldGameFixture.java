@@ -19,7 +19,7 @@ final class WorldGameFixture {
    OriginalWorldClock c=new OriginalWorldClock(()->ns[0]); long id=c.resume();
    ns[0]=ms*1_000_000L;
    if(!c.dispatch(id,()->g.worldTick(.09f)))throw new AssertionError("not dispatched");
-   eq(g.ticks,1); eq(g.base,40); eq(g.currentQ,3846); eq((long)(g.frac*65536),3844);
+   eq(g.ticks,1); eq(g.base,40); eq(g.currentQ,3846); eq((long)(g.frac*16384),3844);
    eq(c.deadline(),ns[0]+P);
   }
   Game steady=game(), jitter=game();
@@ -35,6 +35,13 @@ final class WorldGameFixture {
   OriginalWorldClock c=new OriginalWorldClock(()->ns[0]);long id=c.resume();
   c.pause();ns[0]+=1_500_000_000L;
   c.dispatch(id,()->s.worldTick(.09f));eq(s.ticks,0);
+  long resumed=c.resume();
+  eq(c.deadline(),ns[0]+P);
+  if(c.dispatch(resumed,()->s.worldTick(.046874f)))throw new AssertionError("catch-up after pause");
+  eq(s.ticks,0);
+  ns[0]+=P;
+  if(!c.dispatch(resumed,()->s.worldTick(.046874f)))throw new AssertionError("resume not dispatched");
+  eq(s.ticks,1);eq(s.currentQ,3846);eq((long)(s.frac*16384),3844);
   System.out.println("ASTRA2_WORLD_GAME_L03_PASS");
  }
 }
