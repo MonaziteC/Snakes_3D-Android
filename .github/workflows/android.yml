@@ -40,6 +40,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: bash tools/emulator_visual.sh
+      - name: Preserve screenshots when validation fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-emulator-frames
+          path: build/emulator-frames/
+          if-no-files-found: ignore
       - name: Publish signed APK to private repository release
         env:
           GH_TOKEN: ${{ github.token }}

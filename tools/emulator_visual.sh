@@ -9,7 +9,18 @@ capture(){
   local level="$1" mode="$2" ticks="$3" name="$4"
   adb shell am force-stop io.monazite.snakes
   adb shell am start -W -n io.monazite.snakes/.Main --es probe_level "$level" --ei probe_camera "$mode" --ei probe_ticks "$ticks"
-  sleep 3
+  if [[ "$ticks" -ge 0 ]]; then
+    marker="ready level=$level camera=$mode ticks=$ticks"
+    ready=0
+    for attempt in $(seq 1 60); do
+      if adb logcat -d -s SnakesProbe:I | grep -F "$marker" >/dev/null; then ready=1; break; fi
+      sleep 1
+    done
+    [[ "$ready" == 1 ]] || { echo "GL probe frame not ready: $marker" >&2; exit 1; }
+    sleep 1
+  else
+    sleep 3
+  fi
   adb shell pidof io.monazite.snakes
   adb exec-out screencap -p > "build/emulator-frames/$name.png"
 }

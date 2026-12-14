@@ -23,7 +23,8 @@ final class Scene implements GLSurfaceView.Renderer {
   int count, activeFace, drawFace;
   RuntimeCamera original;
   Game renderedGame;
-  float introFill=1;
+  float introFill=1, cellVisibility=1;
+  Game probeReported;
   float[] lines=new float[65536];
   FloatBuffer lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   int lineCount;
@@ -121,7 +122,7 @@ final class Scene implements GLSurfaceView.Renderer {
       buf = ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
     }
     project(x,y,z);
-    l*=introFill;
+    l*=introFill*cellVisibility;
     data[count++] = projected[0];
     data[count++] = projected[1];
     data[count++] = projected[2];
@@ -139,7 +140,7 @@ final class Scene implements GLSurfaceView.Renderer {
     if(lineCount+6>lines.length){lines=Arrays.copyOf(lines,lines.length*2);lineBuf=ByteBuffer.allocateDirect(lines.length*4).order(ByteOrder.nativeOrder()).asFloatBuffer();}
     project(x,y+.007f,z);
     lines[lineCount++]=projected[0];lines[lineCount++]=projected[1];lines[lineCount++]=projected[2];
-    float c=1-introFill;lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
+    float c=(1-introFill)*cellVisibility;lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
   }
   void edge(float x,float z,float a,float b,float y,float h){
     if(introFill>=1)return;lineV(x,y,z);lineV(a,h,b);
@@ -271,6 +272,7 @@ final class Scene implements GLSurfaceView.Renderer {
           u = part[b],
           w = part[b + 1] + .018f,
           t = part[b + 2];
+      if(introFill<1){lineV(x,y,z);lineV(u,w,t);}
       float dx = u - x, dz = t - z, scale = .016f / (float) sqrt(dx * dx + dz * dz + .000001f);
       float ex = dz * scale, ez = -dx * scale;
       v(x - ex, y, z - ez, 0xffffff, 1);
@@ -346,7 +348,17 @@ final class Scene implements GLSurfaceView.Renderer {
     boolean menu = host.screen == Main.MENU,
         preview = host.screen == Main.INTRO || host.screen == Main.SELECT;
     int camera = host.camera;
-    float time = g.visualClock, asp = width / (float) height;
+    float time=g.visualClock;
+    int viewportY=0,viewportH=height;
+    if(host.screen==Main.INTRO){
+      float u=min(width/360f,height/610f),h=height/u;
+      int top=round(PresentationMath.previewTop()*u);
+      int bottom=round(PresentationMath.previewBottom(h)*u);
+      viewportY=height-bottom;viewportH=max(1,bottom-top);
+    }
+    glViewport(0,viewportY,width,viewportH);
+    float asp=width/(float)viewportH;
+    cellVisibility=1;
     int side = g.head / g.area;
     activeFace = drawFace = side;
     curve = new BoardGeometry.Curve(g.rawMode,g.n,side,1024);
@@ -406,6 +418,7 @@ final class Scene implements GLSurfaceView.Renderer {
     Matrix.multiplyMM(vp, 0, proj, 0, view, 0);
     if(original!=null){original.renderMatrices(g,asp,vp,view);overhead=original.chain.camera.mode==0;}
     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
+    int scanRadius=preview?radius:radius+3;
     int hx = g.head % g.n, hz = g.head % g.area / g.n;
     float row = hex ? .8660254f : 1;
     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
@@ -421,15 +434,17 @@ final class Scene implements GLSurfaceView.Renderer {
     }
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? activeFace : 1-activeFace;
-    for (int dz = -radius; dz <= radius; dz++)
-      for (int dx = -radius; dx <= radius; dx++) {
-        if (g.training && (dx == -radius || dz == -radius)) continue;
+    for (int dz = -scanRadius; dz <= scanRadius; dz++)
+      for (int dx = -scanRadius; dx <= scanRadius; dx++) {
+        if (g.training && (dx == -scanRadius || dz == -scanRadius)) continue;
         if((boundedBoard()||curve.curved())&&(hx+dx<0||hx+dx>=g.n))continue;
         if(boundedBoard()&&(hz+dz<0||hz+dz>=g.n))continue;
         // Each periodic cell appears once. Tile vertices stay in the chosen chart.
         if(original!=null&&original.terrain.mode==2&&(dx<-(g.n/2)||dx>(g.n-1)/2||dz<-(g.n/2)||dz>(g.n-1)/2))continue;
         int p = g.idx(hx + dx, hz + dz, side);
         float x = dx - ox + (hex ? (((hz + dz) & 1) - (hz & 1)) * .5f : 0), z = dz * row - oz;
+        cellVisibility=preview?1:PresentationMath.visibility(x,z,row,radius);
+        if(cellVisibility<=0)continue;
         int t = g.tile(p), c = pathColors[p];
         if (g.gap(p)) continue;
         if (t == 2) c = 0x22ff41;
@@ -452,14 +467,16 @@ final class Scene implements GLSurfaceView.Renderer {
           int t = g.tile(p);
           if (t == 8 || t == 9 || (!preview && p == g.head && t == 15)) continue;
           float x = renderDx(g,p,g.head) - ox, z = renderDz(g,p,g.head) - oz;
-          if (abs(x) > radius || abs(z) > radius) continue;
+          cellVisibility=preview?(abs(x)>radius||abs(z)>radius?0:1):PresentationMath.visibility(x,z,row,radius);
+          if(cellVisibility<=0)continue;
           float bob = (float) sin(time * 4 + j) * .085f;
           if (path.length > 1) {
             // Low raised lit cells match both the grid and the video silhouette.
             // Exact original channel height and endpoint timing are not recovered.
-            prism(x,z,.405f,.004f,.045f,pathColors[p],hex);
+            int upper=PresentationMath.inversePathColor(pathColors[p]);
+            prism(x,z,.405f,.004f,.065f,upper,hex);
             if(k==rule.progress || (rule.progress==0 && k==path.length-1))
-              mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
+              mesh("trigger_pickup",x,.18f,z,0,1.3f,upper,0);
           } else {
             int s = g.style[j];
             tile(x, z, .016f, .32f, 0x000000, .6f, hex);
@@ -482,13 +499,16 @@ final class Scene implements GLSurfaceView.Renderer {
     for (Game.Drop d : g.drops) {
       if (d.pos / g.area != side) continue;
       float x = renderDx(g,d.pos,g.head) - ox, z = renderDz(g,d.pos,g.head) - oz;
-      if (abs(x) > radius || abs(z) > radius) continue;
+      cellVisibility=preview?(abs(x)>radius||abs(z)>radius?0:1):PresentationMath.visibility(x,z,row,radius);
+      if(cellVisibility<=0)continue;
       tile(x, z, .016f, .32f, 0x000000, .6f, hex);
       pickup(d.type, x, (float) sin(time * 4 + d.pos) * .085f, z, time);
     }
     for (int i = 0; i < g.foes.size(); i++) {
       int p = g.foes.get(i);
       if (p < 0 || p / g.area != side) continue;
+      cellVisibility=preview?1:PresentationMath.visibility(renderDx(g,p,g.head)-ox,renderDz(g,p,g.head)-oz,row,radius);
+      if(cellVisibility<=0)continue;
       mesh(
           g.isThief(i) ? "seeker" : "snake_seeker",
           renderDx(g,p,g.head) - ox,
@@ -503,6 +523,8 @@ final class Scene implements GLSurfaceView.Renderer {
       if (g.fxTime[i] > 0) {
         int p = g.fx[i];
         if(p<0 || p/g.area!=side) continue;
+        cellVisibility=preview?1:PresentationMath.visibility(renderDx(g,p,g.head)-ox,renderDz(g,p,g.head)-oz,row,radius);
+        if(cellVisibility<=0)continue;
         float age = VisualMotion.clamp(1 - g.fxTime[i] / g.fxDuration[i]);
         int kind=g.fxType[i];
         String[] names=FX_NAMES;
@@ -512,6 +534,7 @@ final class Scene implements GLSurfaceView.Renderer {
       }
     }
     drawFace = activeFace;
+    cellVisibility=1;
     if (!preview) snake(g);
     buf.clear();
     buf.put(data, 0, count);
@@ -536,7 +559,14 @@ final class Scene implements GLSurfaceView.Renderer {
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     synchronized (host) {
-      if (host.game != null && width>0 && height>0) render(host.game);
+      if(host.game != null && width>0 && height>0){
+        render(host.game);
+        if(host.renderProbe && host.game.runtimeCamera!=null && probeReported!=host.game){
+          glFinish();
+          probeReported=host.game;
+          android.util.Log.i("SnakesProbe","ready level="+host.getIntent().getStringExtra("probe_level")+" camera="+host.camera+" ticks="+host.game.runtimeCamera.chain.intro.totalUpdates());
+        }
+      }
     }
   }
 }

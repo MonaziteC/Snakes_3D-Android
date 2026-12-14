@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build/tests
-java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests src/io/monazite/snakes/Game.java src/io/monazite/snakes/SnakeTrail.java src/io/monazite/snakes/BoardGeometry.java src/io/monazite/snakes/PickupMesh.java src/io/monazite/snakes/PathLight.java src/io/monazite/snakes/VisualMotion.java src/io/monazite/snakes/OriginalIntro.java src/io/monazite/snakes/IntroTrigTable.java src/io/monazite/snakes/OriginalView.java src/io/monazite/snakes/OriginalFrameBuffer.java src/io/monazite/snakes/OriginalCamera.java src/io/monazite/snakes/OriginalCameraTarget.java src/io/monazite/snakes/OriginalCameraSpecial.java src/io/monazite/snakes/OriginalProjection.java src/io/monazite/snakes/OriginalIntroCamera.java src/io/monazite/snakes/OriginalTerrainMatrices.java src/io/monazite/snakes/RuntimeCamera.java tests/*.java
+java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests src/io/monazite/snakes/Game.java src/io/monazite/snakes/SnakeTrail.java src/io/monazite/snakes/BoardGeometry.java src/io/monazite/snakes/PickupMesh.java src/io/monazite/snakes/PathLight.java src/io/monazite/snakes/VisualMotion.java src/io/monazite/snakes/PresentationMath.java src/io/monazite/snakes/OriginalOutro.java src/io/monazite/snakes/OriginalIntro.java src/io/monazite/snakes/IntroTrigTable.java src/io/monazite/snakes/OriginalView.java src/io/monazite/snakes/OriginalFrameBuffer.java src/io/monazite/snakes/OriginalCamera.java src/io/monazite/snakes/OriginalCameraTarget.java src/io/monazite/snakes/OriginalCameraSpecial.java src/io/monazite/snakes/OriginalProjection.java src/io/monazite/snakes/OriginalIntroCamera.java src/io/monazite/snakes/OriginalTerrainMatrices.java src/io/monazite/snakes/RuntimeCamera.java tests/*.java
 java -ea -cp build/tests io.monazite.snakes.RuntimeCameraTest
 java -ea -cp build/tests io.monazite.snakes.SnakeTrailTest
 java -ea -cp build/tests io.monazite.snakes.IntroTest
@@ -17,6 +17,7 @@ java -ea -cp build/tests io.monazite.snakes.IntroCameraChainTest
 java -ea -cp build/tests io.monazite.snakes.CameraLifecycleTest
 java -ea -cp build/tests io.monazite.snakes.GeometryTest
 java -ea -cp build/tests io.monazite.snakes.VisualTest
+java -ea -cp build/tests io.monazite.snakes.PresentationDraftTest
 java -ea -cp build/tests io.monazite.snakes.PortTest
 java -ea -cp build/tests io.monazite.snakes.Smoke
 java -ea -cp build/tests io.monazite.snakes.Reach

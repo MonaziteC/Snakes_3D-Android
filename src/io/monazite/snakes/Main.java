@@ -48,7 +48,7 @@ public class Main extends Activity {
   MediaPlayer player;
   SoundPool sound;
   Map<String, Integer> samples = new HashMap<>();
-  Map<String, Bitmap> images = new HashMap<>();
+  final Map<String, Picture> vectorFrames = new HashMap<>();
   Game game;
   GLSurfaceView gl;
   Hud hud;
@@ -90,21 +90,19 @@ public class Main extends Activity {
     return v < 10 ? "0" + v : "" + v;
   }
 
-  Bitmap image(String key) {
-    if (!images.containsKey(key))
-      try (InputStream in = getAssets().open("sprites/" + key + ".png")) {
-        Bitmap decoded = BitmapFactory.decodeStream(in);
-        if (key.endsWith("logo")) {
-          Bitmap copy = decoded.copy(Bitmap.Config.ARGB_8888, true);
-          for (int x = 0; x < copy.getWidth(); x++)
-            for (int y = 0; y < copy.getHeight(); y++)
-              if (copy.getPixel(x, y) == Color.BLACK) copy.setPixel(x, y, Color.TRANSPARENT);
-          decoded = copy;
-        }
-        images.put(key, decoded);
-      } catch (IOException ignored) {
-      }
-    return images.get(key);
+  Picture vectorFrame(String key, int frame) {
+    String asset=key+"/"+String.format(Locale.ROOT,"%02d.svg",frame);
+    Picture picture=vectorFrames.get(asset);
+    if(picture!=null)return picture;
+    try {
+      com.caverock.androidsvg.SVG svg=com.caverock.androidsvg.SVG.getFromAsset(getAssets(),asset);
+      picture=svg.renderToPicture();
+      if(picture.getWidth()<=0||picture.getHeight()<=0)throw new IllegalStateException("Empty vector: "+asset);
+      vectorFrames.put(asset,picture);
+      return picture;
+    } catch(IOException | com.caverock.androidsvg.SVGParseException ex){
+      throw new IllegalStateException("Missing or invalid vector: "+asset,ex);
+    }
   }
 
   void sound(String key) {
@@ -203,10 +201,12 @@ public class Main extends Activity {
       if(probe!=null){
         for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
           camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
-          open(i);
-          int ticks=getIntent().getIntExtra("probe_ticks",-1);
-          renderProbe=ticks>=0;
-          if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+          synchronized(Main.this){
+            open(i);
+            int ticks=getIntent().getIntExtra("probe_ticks",-1);
+            if(ticks>=0&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+            renderProbe=ticks>=0;
+          }
           break;
         }
       }
@@ -428,7 +428,6 @@ public class Main extends Activity {
 
   final class Hud extends View {
     final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Rect src = new Rect();
     final RectF dst = new RectF();
     final ArrayList<RectF> bounds = new ArrayList<>();
     final ArrayList<Runnable> actions = new ArrayList<>();
@@ -467,16 +466,9 @@ public class Main extends Activity {
     }
 
     void sprite(Canvas c, String key, int i, int total, float x, float y, float w, float h) {
-      Bitmap b = image(key);
-      if (b == null) return;
-      int dy = b.getHeight() / total;
-      src.set(0, i * dy, b.getWidth(), (i + 1) * dy);
-      dst.set(x, y, x + w, y + h);
-      paint.setColor(white);
-      paint.setFilterBitmap(false);
-
-      c.drawBitmap(b, src, dst, paint);
-      paint.setXfermode(null);
+      Picture picture=vectorFrame(key,max(0,min(total-1,i)));
+      dst.set(x,y,x+w,y+h);
+      c.drawPicture(picture,dst);
     }
 
     void bind(float x, float y, float w, float h, Runnable action) {
@@ -702,7 +694,7 @@ public class Main extends Activity {
           menuUI(c);
           break;
         case INTRO:
-          rect(c, 0, 0, W, 215, 0, 0xdd000611);
+          rect(c, 0, 0, W, PresentationMath.previewTop(), 0, 0xff000611);
           label(c, t(119), 39, 19, cyan);
           list(c, game.hint, game.hint + 6, 73, 15, 20);
           row(c, t(68), H - 90, true, () -> open(index + 1));
@@ -959,7 +951,7 @@ public class Main extends Activity {
               0,
               screen == MENU
                   ? 0x92040711
-                  : screen == INTRO || screen == SELECT ? 0x53000816 : 0xe3050c18);
+                  : screen == INTRO ? 0x00000000 : screen == SELECT ? 0x53000816 : 0xe3050c18);
           panels(c);
         }
         gl.requestRender();
