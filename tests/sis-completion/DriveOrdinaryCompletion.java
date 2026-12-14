@@ -90,6 +90,7 @@ public class DriveOrdinaryCompletion {
                 id -> {},
                 new Random(1));
         g.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(order,Arrays.asList(order).indexOf(name));
+        g.enableOriginalWhitePreview(name);
         g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);
         int moves = 0, turns = 0;
 

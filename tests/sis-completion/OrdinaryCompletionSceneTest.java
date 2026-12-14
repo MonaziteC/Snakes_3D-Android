@@ -9,16 +9,25 @@ final class OrdinaryCompletionSceneTest {
     Game g=OriginalCompletionClockTest.game(name);
     String[] levels=Files.readAllLines(Paths.get("assets/order")).toArray(new String[0]);
     g.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(levels,Arrays.asList(levels).indexOf(name));
+    g.enableOriginalWhitePreview(name);
     g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);
     for(int i=0;i<133;i++)g.stepRound(.046874f,0,true);
     yes(!g.runtimeCamera.opening());
     return g;
+  }
+  static String whiteSignature(Game g){
+    java.util.List<String> s=new java.util.ArrayList<>();
+    for(Game.WhiteDraw slot:g.whiteDrawSnapshot())
+      s.add(slot.cell+":"+slot.type+":"+slot.scaleQ12+":"+slot.rgb444+":"+slot.generation);
+    java.util.Collections.sort(s);
+    return s.toString();
   }
   static void finish(Game g,float left,int expected){
     g.progress=g.target;g.time=left;int old=g.score;
     g.checkCompletion();g.checkCompletion();yes(g.done&&g.completionActive());
     int award=(int)Math.ceil(left)*10;yes(g.score==old+award);
     int y=g.completionScene.yawQ12,p=g.head;
+    String slots=whiteSignature(g);
     g.stepRound(.046874f,0,true);
     yes(g.completionScene.yawQ12==((y+8)&4095));
     yes(g.runtimeCamera.chain.camera.view.f1b4==g.completionScene.yawQ12);
@@ -34,6 +43,7 @@ final class OrdinaryCompletionSceneTest {
     while(g.completionActive())g.stepRound(.046874f,0,true);
     yes(g.completionScene.updates==expected&&g.completionScene.state==12);
     yes(g.time==left&&g.score==old+award&&g.head==p&&g.done);
+    yes(!slots.equals("[]")&&slots.equals(whiteSignature(g)));
   }
   public static void main(String[] args)throws Exception {
     finish(stage("level-03"),19.75f,249);

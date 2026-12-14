@@ -364,6 +364,28 @@ final class Scene implements GLSurfaceView.Renderer {
     if(original!=null)original.endCell();
   }
 
+  private void nativeWhitePlate(Game.WhiteDraw state,float x,float z,int face) {
+    Mesh m=models.get("trigger_pickup");
+    if(m==null)return;
+    int color=OriginalWhitePlatePose.rgb24(state.rgb444);
+    float scale=OriginalWhitePlatePose.modelScale(state.scaleQ12);
+    float zAxis=OriginalWhitePlatePose.chartZAxis(face);
+    boolean oldTerrain=nativeTerrainPass;
+    nativeTerrainPass=original!=null;
+    if(original!=null)original.beginCell(x,z);
+    for(int j=0;j<m.face.length;j+=3) {
+      for(int k=0;k<3;k++) {
+        int p=m.face[j+k];
+        tri[k*3]=x+m.v[p]*scale;
+        tri[k*3+1]=OriginalWhitePlatePose.HEIGHT+m.v[p+1]*scale;
+        tri[k*3+2]=z+m.v[p+2]*scale*zAxis;
+      }
+      for(int k=0;k<9;k+=3)v(tri[k],tri[k+1],tri[k+2],color,1);
+    }
+    if(original!=null)original.endCell();
+    nativeTerrainPass=oldTerrain;
+  }
+
   void litTriangle(float[] t,int c,float fade){
     float ux=t[3]-t[0],uy=t[4]-t[1],uz=t[5]-t[2],vx=t[6]-t[0],vy=t[7]-t[1],vz=t[8]-t[2];
     float nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
@@ -708,6 +730,7 @@ final class Scene implements GLSurfaceView.Renderer {
           pathColors[p]=PathLight.color(remaining,k-rule.progress,pulse);
       }
     }
+    final Game.WhiteDraw[] white=g.whiteDrawSnapshot();
     int terrainFace=original!=null&&!selectionPreview?TerrainChart.visibleFace(g):activeFace;
     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
     side = drawFace = layer==0 ? terrainFace : 1-terrainFace;
@@ -769,8 +792,9 @@ final class Scene implements GLSurfaceView.Renderer {
             // CLevel intermediate/start/end flags select a floor primitive.
             // The floor emission already used the route's animated cell color.
             if(k==rule.progress || (rule.progress==0 && k==path.length-1))
-              mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
+              if(white==null)mesh("trigger_pickup",x,.105f,z,0,1,0x31feff,0);
           } else {
+            if(white!=null&&g.nativeWhiteSwitch(rule))continue;
             int s = g.style[j];
             if(s!=0)tile(x, z, .016f, .32f, 0x000000, .6f, hex);
             if (t >= 24 && t <= 34) {
@@ -789,6 +813,13 @@ final class Scene implements GLSurfaceView.Renderer {
           }
         }
       }
+    if(white!=null)for(Game.WhiteDraw slot:white) {
+      int p=slot.cell;
+      if(!g.onMap(p)||g.face(p)!=side)continue;
+      float x=renderDx(g,p,boardOrigin)-ox,z=renderDz(g,p,boardOrigin)-oz;
+      if(!selectionPreview&&(abs(x)>radius||abs(z)>radius))continue;
+      nativeWhitePlate(slot,x,z,side);
+    }
     for (Game.Drop d : g.drops) {
       if (d.pos / g.area != side) continue;
       float x = renderDx(g,d.pos,boardOrigin) - ox, z = renderDz(g,d.pos,boardOrigin) - oz;

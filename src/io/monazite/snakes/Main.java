@@ -402,6 +402,7 @@ public class Main extends Activity {
     chapter = Integer.parseInt(name.substring(6, 8));
     screen = PLAY;
     game.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(order,index);
+    game.enableOriginalWhitePreview(name);
     game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,camera);
     save();
     tune(game.bonus ? "final_seq_8" : tracks[(chapter - 1) % 6 + (chapter > 6 ? 1 : 0)]);

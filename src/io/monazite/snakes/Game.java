@@ -250,6 +250,20 @@ final class Game {
     return idx(x, z, face(p));
   }
 
+  static final class WhiteDraw {
+    final int cell,type,scaleQ12,rgb444;
+    final long generation;
+    WhiteDraw(int cell,int type,int scaleQ12,int rgb444,long generation){
+      this.cell=cell;this.type=type;this.scaleQ12=scaleQ12;this.rgb444=rgb444;this.generation=generation;
+    }
+  }
+  private OriginalWhiteOccupancy white;
+  void enableOriginalWhitePreview(String level) {
+    if(white==null){white=new OriginalWhiteOccupancy(this,level);white.reset();}
+  }
+  WhiteDraw[] whiteDrawSnapshot(){return white==null?null:white.drawSnapshot();}
+  boolean nativeWhiteSwitch(Rule r){return white!=null&&white.isSwitch(r);}
+
   private int previousCommittedHead = -1;
 
   void reset() {
@@ -287,6 +301,7 @@ final class Game {
     wait = true;
     automaticStartPending=true;
     boost = brake = false;
+    if(white!=null)white.reset();
   }
 
   float stepAngle() {
@@ -320,12 +335,14 @@ final class Game {
     r.on = true;
     r.deadline = clock + r.amount;
     r.pickupBorn = pickupWorldUpdates;
+    if(white!=null)white.rule(r,true);
     if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
   }
 
   void fire(Rule r, int depth) {
     r.on = false;
     r.progress = 0;
+    if(white!=null)white.rule(r,false);
     if (depth > 30 || r.to.equals("x") || r.to.isEmpty()) return;
     String[] refs = r.to.replaceAll("[^0-9:]", "").split(":");
     if (refs.length == 0) return;
@@ -567,6 +584,7 @@ final class Game {
         d.ttl = pools[i + 3] * 20;
         d.pickupBorn = pickupWorldUpdates;
         drops.add(d);
+        if(white!=null)white.added(d);
       }
     }
   }
@@ -611,6 +629,7 @@ final class Game {
   void collect(Rule r) {
     int[] line = routes[r.point];
     int loc = line[r.progress], t = tile(loc);
+    if(white!=null&&!white.permitPickup(r,loc))return;
     effect(loc, 0);
     if (line.length > 1) {
       reward(tier[min(3, units >> 4)]);
@@ -644,7 +663,10 @@ final class Game {
     for (Rule cancel : rules)
       if (cancel.initial == 2 && cancel.point == r.point && cancel.to.startsWith("~"))
         for (String id : cancel.to.substring(1).split(":"))
-          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) q.on = false;
+          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) {
+            q.on = false;
+            if(white!=null)white.rule(q,false);
+          }
   }
 
   void checkCompletion() {
@@ -746,6 +768,7 @@ final class Game {
       flip = .45f; // existing visual transition; not an activated Tunnel item
     }
     body[0] = head = p;
+    if(white!=null)white.touch(previousCommittedHead,head);
     if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
     else if (tile(head) == 3) targetQ = 2048;
     else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);
@@ -785,6 +808,7 @@ final class Game {
       Drop d = drops.get(i);
       if (d.pos == head) {
         drops.remove(i);
+        if(white!=null)white.removed(d);
         effect(head, 0);
         pickup(d.type, VALUE[d.type]);
         refreshDrops(false);
@@ -860,6 +884,7 @@ final class Game {
       Drop d = drops.get(i);
       if (d.ttl > 0 && --d.ttl == 0) {
         drops.remove(i);
+        if(white!=null)white.removed(d);
         expired = true;
       }
     }
@@ -914,19 +939,24 @@ final class Game {
       worldTick(dt);
       if(respawn!=null&&respawn.resetSnake) {
         // State 5 initialization precedes its 100 and 33 callbacks.
-        pickupWorldUpdates++; // original state-5 phase-0 CLevel update at 29448.
+        openingPickupTick(); // original state-5 phase-0 CLevel update at 29448.
         runtimeCamera=new RuntimeCamera(this,levelCamera,selected);
       }else if(opening) {
-        pickupWorldUpdates++;
+        openingPickupTick();
         c.advanceWorldCamera(this,selected);
       }
       if(respawn==null&&!over&&c!=null&&!c.opening()&&allowStart)
         startAfterOpening(true);
     }else if(opening) {
-      pickupWorldUpdates++;
+      openingPickupTick();
       c.advanceWorldCamera(this,selected);
       if(!c.opening()&&allowStart)startAfterOpening(true);
     }else worldTick(dt);
+  }
+
+  private void openingPickupTick() {
+    pickupWorldUpdates++;
+    if(white!=null){white.beginWorld();white.endWorld();}
   }
 
   void worldTick(float dt) {
@@ -934,6 +964,12 @@ final class Game {
     if(dying()){advanceDeath();return;}
     if (done || over || wait) return;
     pickupWorldUpdates++;
+    if(white!=null)white.beginWorld();
+    activeWorldTick(dt);
+    if(white!=null)white.endWorld();
+  }
+
+  private void activeWorldTick(float dt) {
     clock += dt;
     if (launching) {
       launching = false;
