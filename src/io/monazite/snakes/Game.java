@@ -59,6 +59,8 @@ final class Game {
       nokia,
       power;
   int queue, second, flash, notice, fxIdx;
+  int turnEvents, lastRelativeTurn, lastTurnHeading;
+  int queueOwner=-1, secondOwner=-1;
   boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
   float energy = 100,
       fuel = 100,
@@ -220,7 +222,8 @@ final class Game {
     body[0] = head;
     energy = units;
     fuel = 100;
-    queue = second = 0;
+    clearTurns();
+    turnEvents=lastRelativeTurn=lastTurnHeading=0;
     shield = 0;
     invulnerable = .3f;
     heading = startDir;
@@ -310,10 +313,21 @@ final class Game {
     return null;
   }
 
-  void turn(int d) {
-    if (queue == 0) queue = d;
-    else second = d;
-    wait = false;
+  void turn(int d){turn(d,-1);}
+
+  void turn(int d,int owner) {
+    if(queue==0){queue=d;queueOwner=owner;}
+    else{second=d;secondOwner=owner;}
+    wait=false;
+  }
+
+  void clearTurns(){queue=second=0;queueOwner=secondOwner=-1;}
+
+  void cancelTouchTurns(){
+    if(secondOwner>=0){second=0;secondOwner=-1;}
+    if(queueOwner>=0){
+      queue=second;queueOwner=secondOwner;second=0;secondOwner=-1;
+    }
   }
 
   void say(int id) {
@@ -558,9 +572,10 @@ final class Game {
 
   void move() {
     if (queue != 0) {
-      heading = (heading + (head / area == 1 ? 1 : -1) * queue + dirs) % dirs;
-      queue = second;
-      second = 0;
+      heading = TouchControls.worldHeading(heading, queue, head / area, dirs);
+      turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
+      queue=second;queueOwner=secondOwner;
+      second=0;secondOwner=-1;
     }
     int p = next(head, heading);
     if (wall(p)) {

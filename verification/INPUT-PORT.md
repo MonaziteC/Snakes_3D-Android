@@ -1,0 +1,7 @@
+# Touch controls: first integration against S60 input semantics
+
+Original implementation authority: S60 executable input dispatch `0x40f08–0x41204`; body face sign derived via `0x4420c → 0x35b80`. For relative Left submit +1; Right −1. Convert once at move: positive on side 1, sign reversed on side 0. Hard is a modifier: it doubles the step on a hex grid and does not produce a 180° turn on a square grid. Camera and Look are separate; Look only applies while held and Right wins if both are held.
+
+In the projected playfield: upper sides are hold-to-look, upper center is camera; middle sides are tap-to-turn, middle center is held for hex Hard; lower sides are hold slow/boost, lower center uses a power. Touch zones are fixed for the gesture, independent of pointer index. Two fingers can combine Hard or speed with an independent turn. The numeric HUD and pause button remain. Menu controls are separate from play actions.
+
+The emulator gate takes visual evidence and records post-render state. Cases 9–12 use touchscreen taps on level 03, 28, 07 and 20 to cover both faces and square/hex with the normal Android Activity and game loop. Case 13 uses Shift+Right on hex to exercise shared key/action dispatch. Fast unit tests exercise hold ownership, cancelled pointers, zone partition and menu focus. These tests do not establish touch latency or complete 1:1 fidelity to the original renderer.

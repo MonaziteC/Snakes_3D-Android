@@ -21,6 +21,7 @@ final class Scene implements GLSurfaceView.Renderer {
       ByteBuffer.allocateDirect(data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
   final Map<String, Mesh> models = new HashMap<>();
   int count, activeFace, drawFace;
+  String lastProbeFrame;
   RuntimeCamera original;
   Game renderedGame;
   float introFill=1;
@@ -564,7 +565,23 @@ final class Scene implements GLSurfaceView.Renderer {
   public void onDrawFrame(GL10 gl) {
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     synchronized (host) {
-      if (host.game != null && width>0 && height>0) render(host.game);
+      if (host.game != null && width>0 && height>0) {
+        Game g=host.game;
+        render(g);
+        if(host.frameProbeGame==g && host.screen==Main.PLAY && original!=null){
+          // Compare the post-render state of this exact game, not a UI label.
+          String state="case="+host.frameProbeCase+" camera="+original.chain.camera.mode
+              +" opening="+(original.opening()?1:0)+" wait="+(g.wait?1:0)
+              +" head="+g.head+" heading="+g.heading+" queue="+g.queue+" dirs="+g.dirs+" area="+g.area
+              +" turns="+g.turnEvents+" turn="+g.lastRelativeTurn+" turn_heading="+g.lastTurnHeading
+              +" triangles="+(count/18)+" lines="+(lineCount/12)
+              +" matrix="+Integer.toHexString(java.util.Arrays.hashCode(vp));
+          if(!state.equals(lastProbeFrame)){
+            lastProbeFrame=state;
+            android.util.Log.i("SnakesProbe",state);
+          }
+        }
+      }
     }
   }
 }

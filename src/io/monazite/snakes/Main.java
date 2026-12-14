@@ -30,6 +30,9 @@ public class Main extends Activity {
       LANG = 12;
   volatile int screen, camera;
   boolean renderProbe;
+  // Set only on a debuggable, explicitly selected emulator game.
+  int frameProbeCase;
+  volatile Game frameProbeGame;
   int index,
       selection,
       chapter,
@@ -52,6 +55,7 @@ public class Main extends Activity {
   Game game;
   GLSurfaceView gl;
   Hud hud;
+  final TouchControls controls = new TouchControls();
   final String[] tracks = {
     "ambient_1",
     "ambient_extras_2",
@@ -142,7 +146,8 @@ public class Main extends Activity {
     getWindow().getDecorView().setSystemUiVisibility(5894);
   }
 
-  public void onWindowFocusChanged(boolean focus) {
+  public synchronized void onWindowFocusChanged(boolean focus) {
+    if(!focus) clearInput();
     super.onWindowFocusChanged(focus);
     if (focus) immersive();
   }
@@ -204,9 +209,11 @@ public class Main extends Activity {
         for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
           camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
           open(i);
+          frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
           int ticks=getIntent().getIntExtra("probe_ticks",-1);
           renderProbe=ticks>=0;
           if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
+          if(frameProbeCase!=0)frameProbeGame=game;
           break;
         }
       }
@@ -282,6 +289,7 @@ public class Main extends Activity {
   }
 
   void open(int i) {
+    clearInput();
     index = i;
     String name = order[i];
     game = load(name);
@@ -358,6 +366,7 @@ public class Main extends Activity {
   }
 
   void pauseGame() {
+    clearInput();
     game.brake = game.boost = false;
     game.peek = 0;
     screen = PAUSE;
@@ -378,51 +387,92 @@ public class Main extends Activity {
     else menu();
   }
 
+  private void clearInput() {
+    controls.clear();
+    if (hud != null) { hud.menuTouches.clear(); hud.playTouches.clear(); }
+    if (game != null) { game.boost=false; game.brake=false; game.peek=0; game.clearTurns(); }
+  }
+
+  private void applyHolds(TouchControls.Action oldSpeed,TouchControls.Action oldLook) {
+    TouchControls.Action speed = controls.speed();
+    TouchControls.Action look = controls.look();
+    if(speed!=oldSpeed){
+      game.boost=speed==TouchControls.Action.BOOST;
+      game.brake=speed==TouchControls.Action.SLOW;
+      if(game.boost) sound("boost2_2");
+    }
+    if(look!=oldLook) game.peek=look==TouchControls.Action.LOOK_LEFT?-1.15f
+        :look==TouchControls.Action.LOOK_RIGHT?1.15f:0;
+  }
+
+  private void playPress(int owner, TouchControls.Action action) {
+    if (screen != PLAY || game == null || renderProbe
+        || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+    TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
+    switch (action) {
+      case BOOST: case SLOW:
+        game.wait = false;
+        // Hold arbitration is event-driven; do not re-arm after Game exhausts fuel.
+        if (controls.press(owner, action)) applyHolds(oldSpeed,oldLook);
+        break;
+      case HARD: case LOOK_LEFT: case LOOK_RIGHT:
+        if (controls.press(owner, action)) applyHolds(oldSpeed,oldLook);
+        break;
+      case LEFT: game.turn(controls.turnStep(game.dirs),owner); break;
+      case RIGHT: game.turn(-controls.turnStep(game.dirs),owner); break;
+      case HARD_LEFT: game.turn(game.dirs == 6 ? 2 : 1,owner); break;
+      case HARD_RIGHT: game.turn(game.dirs == 6 ? -2 : -1,owner); break;
+      case ACTIVATE: game.wait = false; game.use(); break;
+      case CAMERA: camera(); break;
+      case START: game.wait = false; hud.last=0; break;
+      case PAUSE: pauseGame(); break;
+    }
+    hud.invalidate();
+  }
+
+  private void releaseInput(int owner) {
+    TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
+    if (controls.release(owner) && game != null) applyHolds(oldSpeed,oldLook);
+  }
+
   public synchronized boolean onKeyDown(int k, KeyEvent e) {
     hud.invalidate();
     if (screen == PLAY) {
-      int dir =
-          k == 21 || k == KeyEvent.KEYCODE_A ? -1 : k == 22 || k == KeyEvent.KEYCODE_D ? 1 : 0;
-      if (dir != 0) {
-        if (e.getRepeatCount() == 0)
-          game.turn(dir * (e.isShiftPressed() && game.dirs == 6 ? 2 : 1));
+      TouchControls.Action action = null;
+      switch (k) {
+        case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A:
+          action=e.isShiftPressed()?TouchControls.Action.HARD_LEFT:TouchControls.Action.LEFT; break;
+        case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D:
+          action=e.isShiftPressed()?TouchControls.Action.HARD_RIGHT:TouchControls.Action.RIGHT; break;
+        case KeyEvent.KEYCODE_DPAD_UP: action=TouchControls.Action.BOOST; break;
+        case KeyEvent.KEYCODE_DPAD_DOWN: action=TouchControls.Action.SLOW; break;
+        case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_SPACE:
+          action=TouchControls.Action.ACTIVATE; break;
+        case KeyEvent.KEYCODE_C: action=TouchControls.Action.CAMERA; break;
+        case KeyEvent.KEYCODE_Q: action=TouchControls.Action.LOOK_LEFT; break;
+        case KeyEvent.KEYCODE_E: action=TouchControls.Action.LOOK_RIGHT; break;
+        case KeyEvent.KEYCODE_ENTER: action=TouchControls.Action.START; break;
+      }
+      if (action!=null) {
+        if (e.getRepeatCount()==0) playPress(TouchControls.keyOwner(k),action);
         return true;
       }
-      if (k == 19 || k == 20) {
-        game.wait = false;
-        game.boost = k == 19;
-        game.brake = k == 20;
-        return true;
+    } else {
+      switch(k) {
+        case KeyEvent.KEYCODE_DPAD_UP: hud.moveFocus(0,-1); return true;
+        case KeyEvent.KEYCODE_DPAD_DOWN: hud.moveFocus(0,1); return true;
+        case KeyEvent.KEYCODE_DPAD_LEFT: hud.moveFocus(-1,0); return true;
+        case KeyEvent.KEYCODE_DPAD_RIGHT: hud.moveFocus(1,0); return true;
+        case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER:
+          if(e.getRepeatCount()==0) hud.confirmFocus();
+          return true;
       }
-      if (k == 23 || k == 62) {
-        game.wait = false;
-        game.use();
-        return true;
-      }
-      if (k == KeyEvent.KEYCODE_C) {
-        camera();
-        return true;
-      }
-      if (k == KeyEvent.KEYCODE_Q || k == KeyEvent.KEYCODE_E) {
-        game.peek = k == KeyEvent.KEYCODE_Q ? -1.15f : 1.15f;
-        return true;
-      }
-    }
-    if (k == 66 || k == 23) {
-      if (screen == MENU) begin(0, false, false);
-      else if (screen == INTRO) open(index + 1);
-      else if (screen == PLAY) game.wait = false;
-      else if (screen == PAUSE) screen = PLAY;
-      else if (screen == COMPLETE) next();
-      return true;
     }
     return super.onKeyDown(k, e);
   }
 
   public synchronized boolean onKeyUp(int k, KeyEvent e) {
-    if (k == 19) game.boost = false;
-    if (k == 20) game.brake = false;
-    if (k == KeyEvent.KEYCODE_Q || k == KeyEvent.KEYCODE_E) game.peek = 0;
+    releaseInput(TouchControls.keyOwner(k));
     return super.onKeyUp(k, e);
   }
 
@@ -434,7 +484,33 @@ public class Main extends Activity {
     final ArrayList<Runnable> actions = new ArrayList<>();
     final int cyan = 0xff53edff, white = 0xfff6fbff, muted = 0xffb4cedb, dark = 0xe5081321;
     float W, H, C, unit;
-    int boostId = -1, brakeId = -1, peekId = -1;
+    final ArrayList<TouchControls.Action> playBindings = new ArrayList<>();
+    final HashMap<Integer, MenuTouch> menuTouches = new HashMap<>();
+    final HashMap<Integer, PlayTouch> playTouches = new HashMap<>();
+    final class PlayTouch {
+      final Game target;
+      final TouchControls.Action action;
+      final float x,y;
+      boolean dragged;
+      PlayTouch(TouchControls.Action action,float x,float y){
+        this.target=game;this.action=action;this.x=x;this.y=y;
+      }
+      void track(float nx,float ny){dragged|=(nx-x)*(nx-x)+(ny-y)*(ny-y)>36*36;}
+    }
+    void startPlayTouch(int id,TouchControls.Action action,float x,float y){
+      if(TouchControls.heldAction(action))playPress(id,action);
+      else playTouches.put(id,new PlayTouch(action,x,y));
+    }
+    int layoutScreen=-1, focus=-1, focusScreen=-1;
+    boolean keyFocus;
+    final class MenuTouch {
+      final RectF bounds;
+      final int screen;
+      final Runnable action;
+      MenuTouch(RectF bounds, int screen, Runnable action) {
+        this.bounds=new RectF(bounds);this.screen=screen;this.action=action;
+      }
+    }
     long last;
     final Typeface bold = Typeface.create("sans-serif-medium", Typeface.BOLD);
 
@@ -482,6 +558,33 @@ public class Main extends Activity {
     void bind(float x, float y, float w, float h, Runnable action) {
       bounds.add(new RectF(x, y, x + w, y + h));
       actions.add(action);
+      playBindings.add(null);
+    }
+
+    void control(Canvas c,String label,float x,float y,float w,float h,boolean active,
+                 TouchControls.Action action) {
+      button(c,label,x,y,w,h,active,()->{});
+      playBindings.set(playBindings.size()-1,action);
+    }
+
+    void moveFocus(int dx,int dy) {
+      if(layoutScreen!=screen || bounds.isEmpty())return;
+      float[] x=new float[bounds.size()],y=new float[bounds.size()];
+      for(int i=0;i<bounds.size();i++){
+        x[i]=bounds.get(i).centerX();y[i]=bounds.get(i).centerY();
+      }
+      int from=focusScreen==screen?focus:-1;
+      focus=TouchControls.moveFocus(x,y,from,dx,dy);
+      focusScreen=screen;keyFocus=true;invalidate();
+    }
+
+    void confirmFocus() {
+      if(layoutScreen!=screen || bounds.isEmpty()) return;
+      int selected=focusScreen==screen&&focus>=0&&focus<actions.size()?focus:0;
+      sound("select2_1");
+      Runnable action=actions.get(selected);
+      action.run();
+      invalidate();
     }
 
     void button(
@@ -493,7 +596,8 @@ public class Main extends Activity {
         float h,
         boolean primary,
         Runnable action) {
-      rect(c, x, y, w, h, 8, primary ? cyan : 0xaf658799);
+      boolean focused=screen!=PLAY && keyFocus&&focusScreen==screen&&focus==actions.size();
+      rect(c, x, y, w, h, 8, primary||focused ? cyan : 0xaf658799);
       rect(c, x + 1, y + 1, w - 2, h - 2, 7, primary ? 0xff006f85 : 0xf00b2031);
       text(c, label, x + w / 2, y + h / 2, primary ? 17 : 15, primary ? white : 0xffd8f6ff, w - 12);
       bind(x, y, w, h, action);
@@ -525,12 +629,12 @@ public class Main extends Activity {
 
     void play(Canvas c) {
       if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
-      float top=H-259;
-      rect(c, 0, top, W, 89, 0, 0xb0000814);
+      float top=H-108;
+      rect(c, 0, top, W, 108, 0, 0xb0000814);
       text(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
       numbers(c, game.score, C - 59, top+19, 7, 17);
       text(c, "×" + game.multi, W - 82, top+30, 17, cyan, 38);
-      button(c, "Ⅱ", W - 51, top+10, 42, 41, false, Main.this::pauseGame);
+      control(c, "Ⅱ", W - 51, top+10, 42, 41, false, TouchControls.Action.PAUSE);
       sprite(c, "evolver_bar-empty", 0, 1, 18, top+58, W - 36, 7);
       float f =
           game.bonus ? game.time / game.limit : max(0, 1 - game.progress / (float) game.target);
@@ -557,66 +661,17 @@ public class Main extends Activity {
           game.time < 10 ? 0xffff7451 : white,
           55);
       sprite(c, "clock", min(8, (int) (9 * (1 - game.time / game.limit))), 9, W - 89, top+67, 18, 18);
-      if (game.wait) {
-        rect(c, C - 146, (H-154), 292, 101, 12, 0xe2091625);
-        label(c, pad(chapter) + "    " + t(game.nameId), (H-154) + 27, 22, white);
-        label(
-            c,
-            tr("点左右半屏转向，长按加速或减速", "Tap sides to turn · Hold + / − for speed"),
-            (H-154) + 55,
-            13,
-            muted);
-        label(
-            c,
-            (game.bonus ? "" : game.target + tr(" 分  ·  ", " PTS  ·  "))
-                + tr("轻触出发", "TAP TO START"),
-            (H-154) + 80,
-            15,
-            cyan);
-        bind(C-146,H-154,292,101,()->{game.wait=false;last=0;});
-        return;
+      if(game.wait){
+        float y=H*.48f;
+        rect(c,C-146,y-28,292,58,12,0xb0091625);
+        label(c,pad(chapter)+"    "+t(game.nameId),y-5,19,white);
+        label(c,tr("中部左右轻触转向 · 暂停查看手势","Tap middle left/right to steer · Pause for controls"),y+17,12,cyan);
       }
-      float y = H - 150;
-      rect(c, 0, y - 20, W, 170, 0, 0x93000914);
-      sprite(c, "health_normal", max(0, min(64, game.units)), 65, 16, y - 11, 96, 20);
-      sprite(c, "boost", min(51, (int) (game.fuel * .51f)), 52, W - 111, y - 19, 96, 29);
-      button(
-          c,
-          tr("视角", "CAM") + " " + (camera==0?"AUTO":Integer.toString(camera)),
-          C - 36,
-          y - 15,
-          72,
-          33,
-          false,
-          Main.this::camera);
-      if (game.dirs == 6) {
-        button(c, "«", 14, y + 20, 70, 41, false, () -> game.turn(-2));
-        button(c, "»", W - 84, y + 20, 70, 41, false, () -> game.turn(2));
-      }
-      button(c, "◀", 14, y + 68, 80, 61, false, () -> game.turn(-1));
-      button(c, "▶", W - 94, y + 68, 80, 61, false, () -> game.turn(1));
-      button(c, tr("减速", "−"), C - 76, y + 78, 70, 49, game.brake, () -> {});
-      button(c, tr("加速", "+"), C + 6, y + 78, 70, 49, game.boost, () -> {});
-      if (game.power != 0) {
-        button(
-            c,
-            t(game.power == 1 ? 385 : game.power == 2 ? 387 : 388),
-            C - 65,
-            y + 26,
-            130,
-            42,
-            true,
-            () -> game.use());
-        sprite(
-            c,
-            game.power == 1 ? "shield" : game.power == 2 ? "tunnel" : "tele",
-            ((int) (game.visualClock * 10)) % 12,
-            12,
-            C - 59,
-            y + 37,
-            18,
-            18);
-      }
+      sprite(c,"health_normal",max(0,min(64,game.units)),65,14,top+86,77,16);
+      sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,W-91,top+85,77,20);
+      text(c,tr("视角","CAM")+" "+(camera==0?"AUTO":camera),C+30,top+96,11,muted,63);
+      if(game.power!=0) sprite(c,game.power==1?"shield":game.power==2?"tunnel":"tele",
+          ((int)(game.visualClock*10))%12,12,C-27,top+85,18,18);
       if (game.shield > 0) label(c, t(385) + "  " + (int) ceil(game.shield), top-13, 16, cyan);
       if (game.toast > 0 && game.shield == 0) {
         float alpha=VisualMotion.noticeAlpha(game.toast);
@@ -869,20 +924,20 @@ public class Main extends Activity {
             String[] how =
                 chinese()
                     ? new String[] {
-                      "轻触屏幕左半边或右半边转向",
-                      "长按加速或减速，双箭头可急转",
-                      "点击视角可切换三种镜头",
-                      "收集道具后，点中央按钮使用",
+                      "中部点左右转向；待命点中间出发",
+                      "下部左右按住减速／加速，点中间用道具",
+                      "上部左右按住查看，点上中切换视角",
+                      "六边格：中部按住中央，另一指点左右急转",
                       "沿白色通道连续前进获得倍数",
                       "清空蓝条即可晋级，倒计时影响奖励",
                       "自动保存至当前关卡起点"
                     }
                     : new String[] {
-                      "Tap left or right to steer",
-                      "Hold + or − to control speed",
-                      "Use « or » for a sharp hex turn",
-                      "Tap CAM to change the view",
-                      "Tap a stored power to use it",
+                      "Middle: tap left/right to steer; tap center to start",
+                      "Lower: hold left/right to slow/boost; tap center for power",
+                      "Upper: hold sides to look; tap center to change view",
+                      "Hex: hold middle center and tap a side to turn sharply",
+                      "Pause with the II control; Back resumes from pause",
                       "Follow white paths to raise your multiplier",
                       "Progress saves at each level start"
                     };
@@ -920,6 +975,8 @@ public class Main extends Activity {
         c.scale(unit, unit);
         bounds.clear();
         actions.clear();
+        playBindings.clear();
+        layoutScreen=screen;
         if (screen == PLAY) {
           if(renderProbe) {
             // Freeze at the requested deterministic frame for screenshot audit.
@@ -931,11 +988,13 @@ public class Main extends Activity {
             if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera);
           }
           if (game.over) {
+            clearInput();
             screen = OVER;
             record();
             tune("game_end_1");
           }
           if (game.done) {
+            clearInput();
             screen = COMPLETE;
           }
         } else if (screen == MENU || screen == INTRO || screen == SELECT) {
@@ -971,63 +1030,57 @@ public class Main extends Activity {
 
     public boolean onTouchEvent(MotionEvent e) {
       synchronized (Main.this) {
-        int a = e.getActionMasked(), i = e.getActionIndex(), id = e.getPointerId(i);
-        float x = e.getX(i) / unit, y = e.getY(i) / unit;
-        if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_POINTER_DOWN) {
-          if (screen == PLAY) {
-            if (y > H - 72 && y < H - 20 && abs(x - C) < 77) {
-              game.wait = false;
-              invalidate();
-              if (x > C) {
-                boostId = id;
-                game.boost = true;
-                sound("boost2_2");
-              } else {
-                brakeId = id;
-                game.brake = true;
-              }
-              return true;
+        int kind=e.getActionMasked();
+        if(kind==MotionEvent.ACTION_CANCEL){
+          // Cancel only the touchscreen stream. Physical keys are separate owners.
+          TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
+          controls.releaseTouch();
+          menuTouches.clear();playTouches.clear();
+          if(game!=null){game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);}
+          invalidate();return true;
+        }
+        int i=e.getActionIndex(),id=e.getPointerId(i);
+        if(unit<=0) return true;
+        float x=e.getX(i)/unit,y=e.getY(i)/unit;
+        if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
+          if(layoutScreen!=screen)return true;
+          for(int j=bounds.size()-1;j>=0;j--){
+            RectF rect=bounds.get(j);
+            if(!rect.contains(x,y))continue;
+            if(screen==PLAY){
+              TouchControls.Action action=playBindings.get(j);
+              if(action!=null)startPlayTouch(id,action,x,y);
+            }else if(kind==MotionEvent.ACTION_DOWN){
+              keyFocus=false;
+              menuTouches.put(id,new MenuTouch(rect,screen,actions.get(j)));
             }
-            if (game.wait && y < H - 259) {
-              game.wait = false;
-              last = 0;
-              invalidate();
-              return true;
-            }
+            invalidate();return true;
           }
-          for (int j = 0; j < bounds.size(); j++)
-            if (bounds.get(j).contains(x, y)) {
-              if (screen != PLAY) sound("select2_1");
-              actions.get(j).run();
-              bounds.clear();
-              invalidate();
-              return true;
-            }
-          if (screen == PLAY) {
-            if (y < 90) {
-              peekId = id;
-              game.peek = x < C ? -1.12f : 1.12f;
-            } else game.turn(x < C ? -1 : 1);
+          if(screen==PLAY){
+            TouchControls.Action action=TouchControls.gesture(x,y,W,H,H-108,game.dirs,game.wait);
+            if(action!=null)startPlayTouch(id,action,x,y);
           }
-        } else if (a == MotionEvent.ACTION_UP
-            || a == MotionEvent.ACTION_POINTER_UP
-            || a == MotionEvent.ACTION_CANCEL) {
-          if (id == brakeId || a == 3) {
-            brakeId = -1;
-            game.brake = false;
+        }else if(kind==MotionEvent.ACTION_MOVE){
+          for(int j=0;j<e.getPointerCount();j++){
+            PlayTouch touch=playTouches.get(e.getPointerId(j));
+            if(touch!=null)touch.track(e.getX(j)/unit,e.getY(j)/unit);
           }
-          if (id == boostId || a == 3) {
-            boostId = -1;
-            game.boost = false;
+        }else if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_POINTER_UP){
+          releaseInput(id);
+          PlayTouch touch=playTouches.remove(id);
+          if(touch!=null&&screen==PLAY&&touch.target==game){
+            touch.track(x,y);
+            if(!touch.dragged)playPress(id,touch.action);
           }
-          if (id == peekId || a == 3) {
-            peekId = -1;
-            game.peek = 0;
+          MenuTouch click=menuTouches.remove(id);
+          if(click!=null&&screen==click.screen&&click.bounds.contains(x,y)){
+            sound("select2_1");click.action.run();performClick();
           }
         }
-        invalidate();
-        return true;
+        invalidate();return true;
       }
     }
+
+    @Override public boolean performClick(){return super.performClick();}
   }
 }
