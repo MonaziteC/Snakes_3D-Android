@@ -461,8 +461,11 @@ final class Scene implements GLSurfaceView.Renderer {
       if (horizontal > .0001f) { dx = ax / horizontal; dz = az / horizontal; }
       float travelled=0;
       float distance = min(span, left);
+      float quarter = OriginalSnakeRingStations.interval(span,g.frac,i==1,known);
+      float station = OriginalSnakeRingStations.firstDistance(quarter,g.frac,i==1,known);
       while (distance > .0001f) {
-        float step = min(.5f, distance);
+        float step = min(station, distance);
+        station=quarter;
         x -= ax * step / span;
         z -= az * step / span;
         travelled += step;
