@@ -1,22 +1,23 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies seven source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies eight source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from a9a038a, apply only [horizon-hud.patch](horizon-hud.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 109527c, apply only [draw-distance.patch](draw-distance.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
 
 ## Perspective horizon, section orientation and play HUD
 
-* Flat repeating boards use the horizontal part of the current clip W row to fade the floor and objects along camera depth. Fit the far corners inside the sampled area, with a separate guard for wrap seams. This is a display adaptation for the Android viewport. The curved surface, physical map edges, overhead camera and wire fog keep their previous geometry and shading.
+* Flat repeating boards retain the old X/Z fade rectangle’s maximum reach at every yaw. The forward fade ends at `(radius - 2.5) * hypot(1, rowSpacing)`, about 15.21 physical tile widths on level 07. Intersect each staggered row with the padded viewport and the far plane. Wrap the tile lookup while leaving its projection unwrapped. Use the visible copy for distant channel pieces, drops and hunters. Curved and bounded terrain, overhead views and wire fog keep their previous behavior.
+* The 688×1536 level 07 software GLES check used a straight frame, a turn and the new heading. All three RGB buffers matched a wider reference sweep without row clipping. The last sample submitted 22,410 pre-snake vertices versus 40,158 on 109527c. These counts describe one view, not device performance.
 * The 2–3–4 rib at SIS offset 3f828 must follow the exposed ridge. Use the same local ring axes for the raw and interpolated poses of the head, sleeves and tail. The extra half-turn in the interpolated path put that ridge behind the lit surface and depth bias made it visible through the band. Align the native fallback too. The local height is converted to the active face during projection.
 * In the payload identified below, the regular HUD at 2b8e8–2b940 calls 462e4 then d248. The formatter writes ASCII x and converts 0 to 1 at 46300–4630c. Keep the multiplier visible at 1. This affects only the readout.
 * The ordinary HUD at 2b468–2bab4 has no persistent center row for the level number, life count or letter collections. Keep the opening title, death life display (2dcxx–2dfxx), and temporary word rows (2bef4–2c134, 272bc, 27408). Neither inventory nor scoring changes.
 
-`HorizonTest` checks 4,096 headings, section orientation on levels 07, 15, 16, 20, 25 and 26 (including the underside), and six multiplier cases. Host replay and software GLES checks do not measure Android device performance.
+`HorizonTest` checks 4,096 headings at two viewport widths on square and hex grids, wrapped pickup placement, section orientation on levels 07, 15, 16, 20, 25 and 26 (including the underside), and six multiplier cases. Host replay and software GLES checks do not measure Android device performance.
 
 ## SIS visual and transition fixes
 

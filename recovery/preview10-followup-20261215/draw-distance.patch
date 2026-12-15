@@ -1,0 +1,261 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -92,10 +92,18 @@
+     private final SisPresentationMath.Horizon horizon = new SisPresentationMath.Horizon();
+     private boolean useHorizon;
+ 
+-    private void prepareHorizon(Game game) {
++    private void prepareHorizon() {
+         useHorizon = terrainFadeRadius > 0f && original != null && !selectionPreview
+                 && original.terrain.mode == 2 && original.chain.camera.mode != 0
+-                && horizon.configure(vp, terrainFadeRow, terrainFadeRadius, game.n);
++                && horizon.configure(vp, terrainFadeRow, terrainFadeRadius);
++    }
++
++    private boolean placeHorizonItem(long[] registers, int x, int z, int size) {
++        if (!horizon.place(Float.intBitsToFloat((int)registers[x]),
++                Float.intBitsToFloat((int)registers[z]),size)) return false;
++        registers[x]=Float.floatToRawIntBits(horizon.itemX);
++        registers[z]=Float.floatToRawIntBits(horizon.itemZ);
++        return true;
+     }
+ 
+     private float terrainShade(float x, float z) {
+@@ -4723,7 +4731,7 @@
+             case 2640: {
+                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRadius=Float.intBitsToFloat((int)n[1]);
+                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRow=Float.intBitsToFloat((int)n[10]);
+-                prepareHorizon((Game)o[0]);
++                prepareHorizon();
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+                 n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 n[2]=(int)(1L); o[2]=null;
+@@ -4858,7 +4866,7 @@
+                 pc2=2872; continue;
+             }
+             case 2870: {
+-                n[1]=(int)(-((int)n[15])); o[1]=null;
++                n[1]=(int)(useHorizon ? -horizon.extent : -(int)n[15]); o[1]=null;
+                 // Direct fall-through to 2872
+             }
+             case 2872: {
+@@ -4877,7 +4885,7 @@
+                 pc2=2896; continue;
+             }
+             case 2894: {
+-                n[1]=(int)(n[15]); o[1]=null;
++                n[1]=(int)(useHorizon ? horizon.extent : n[15]); o[1]=null;
+                 // Direct fall-through to 2896
+             }
+             case 2896: {
+@@ -4892,7 +4900,14 @@
+                 pc2=2914; continue;
+             }
+             case 2912: {
+-                n[1]=(int)(-((int)n[15])); o[1]=null;
++                if (useHorizon) {
++                    Game board=(Game)o[0];
++                    int row=(int)n[11], dz=(int)n[4];
++                    float shift=board.gridRowOffset(row+dz)-board.gridRowOffset(row)
++                            -Float.intBitsToFloat((int)n[35]);
++                    horizon.span(dz,shift,Float.intBitsToFloat((int)n[33]));
++                }
++                n[1]=(int)(useHorizon ? horizon.first : -(int)n[15]); o[1]=null;
+                 // Direct fall-through to 2914
+             }
+             case 2914: {
+@@ -4911,7 +4926,7 @@
+                 pc2=2938; continue;
+             }
+             case 2936: {
+-                n[1]=(int)(n[15]); o[1]=null;
++                n[1]=(int)(useHorizon ? horizon.last : n[15]); o[1]=null;
+                 // Direct fall-through to 2938
+             }
+             case 2938: {
+@@ -5017,6 +5032,9 @@
+                 pc2=4170; continue;
+             }
+             case 3182: {
++                // Only the map lookup wraps. Keep the unwrapped tile position for
++                // projection, including copies beyond half a board at the horizon.
++                if (useHorizon) { pc2=3396; continue; }
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+                 if ((n[1]==0 && o[1]==null)) { pc2 = 3314; continue; }
+             }
+@@ -5101,7 +5119,7 @@
+                 n[1]=(int)(retN); o[1]=null;
+                 n[19]=(int)(n[7]); o[19]=null;
+                 o[7]=((io.monazite.snakes.Scene)o[13]).original; n[7]=0;
+-                if ((!(n[7]==0 && o[7]==null))) { pc2 = 3452; continue; }
++                if (!useHorizon && (!(n[7]==0 && o[7]==null))) { pc2 = 3452; continue; }
+             }
+             case 3424: {
+                 n[7]=Float.floatToRawIntBits((float)((int)n[3])); o[7]=null;
+@@ -5123,7 +5141,7 @@
+             }
+             case 3466: {
+                 o[2]=((io.monazite.snakes.Scene)o[13]).original; n[2]=0;
+-                if ((!(n[2]==0 && o[2]==null))) { pc2 = 3480; continue; }
++                if (!useHorizon && (!(n[2]==0 && o[2]==null))) { pc2 = 3480; continue; }
+             }
+             case 3474: {
+                 n[2]=Float.floatToRawIntBits((float)((int)n[4])); o[2]=null;
+@@ -5629,6 +5647,10 @@
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 4716; continue; }
+             }
+             case 4646: {
++                if (useHorizon) {
++                    pc2=placeHorizonItem(n,21,32,((Game)o[0]).n) ? 4716 : 4680;
++                    continue;
++                }
+                 retN=Float.floatToRawIntBits(java.lang.Math.abs(Float.intBitsToFloat((int)n[21])));
+                 n[1]=(int)(retN); o[1]=null;
+                 n[2]=Float.floatToRawIntBits((float)((int)n[15])); o[2]=null;
+@@ -6019,6 +6041,11 @@
+         while (pc2 >= 5632 && pc2 < 6144) {
+             switch(pc2) {
+             case 5658: {
++                if (useHorizon) {
++                    n[15]=n[37]; o[15]=null;
++                    pc2=placeHorizonItem(n,5,4,((Game)o[0]).n) ? 5702 : 5696;
++                    continue;
++                }
+                 retN=Float.floatToRawIntBits(java.lang.Math.abs(Float.intBitsToFloat((int)n[5])));
+                 n[6]=(int)(retN); o[6]=null;
+                 n[15]=(int)(n[37]); o[15]=null;
+@@ -6093,6 +6120,10 @@
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 5870; continue; }
+             }
+             case 5834: {
++                if (useHorizon) {
++                    pc2=placeHorizonItem(n,21,32,((Game)o[0]).n) ? 5870 : 5868;
++                    continue;
++                }
+                 retN=Float.floatToRawIntBits(java.lang.Math.abs(Float.intBitsToFloat((int)n[21])));
+                 n[1]=(int)(retN); o[1]=null;
+                 n[2]=Float.floatToRawIntBits((float)((int)n[15])); o[2]=null;
+@@ -6203,6 +6234,9 @@
+                 retN=Float.floatToRawIntBits(((io.monazite.snakes.Scene)o[13]).renderDz(((io.monazite.snakes.Game)o[0]), (int)n[1], (int)n[14]));
+                 n[1]=(int)(retN); o[1]=null;
+                 n[5]=Float.floatToRawIntBits((Float.intBitsToFloat((int)n[1])) - (Float.intBitsToFloat((int)n[33]))); o[5]=null;
++                if (useHorizon && !placeHorizonItem(n,3,5,((Game)o[0]).n)) {
++                    pc2=6074; continue;
++                }
+                 n[1]=(int)(1069547520L); o[1]=null;
+                 n[20]=Float.floatToRawIntBits((Float.intBitsToFloat((int)n[40])) * (Float.intBitsToFloat((int)n[1]))); o[20]=null;
+                 n[4]=(int)(1041865114L); o[4]=null;
+--- a/src/io/monazite/snakes/SisPresentationMath.java
++++ b/src/io/monazite/snakes/SisPresentationMath.java
+@@ -17,38 +17,89 @@
+         return fMax * fMax * (3.0f - (fMax * 2.0f));
+     }
+ 
+-    // A periodic board ends at a moving sampling window. Fade along camera
+-    // depth, leaving a narrow guard only at the actual cut in that window.
++    // Repeating plane only. The fog distance stays independent of the sampled
++    // rectangle. Intersect the camera frustum with each staggered board row.
+     static final class Horizon {
+-        private float forwardX, forwardZ, end, edge, row;
++        private float forwardX, forwardZ, end, row;
++        private final float[] ax = new float[5], az = new float[5], bias = new float[5];
++        int extent, first, last;
+ 
+-        boolean configure(float[] vp, float spacing, float radius, int size) {
++        boolean configure(float[] vp, float spacing, float radius) {
+             float depth = (float)Math.hypot(vp[3], vp[11]);
+             float lateral = (float)Math.hypot(vp[0], vp[8]);
+-            if (depth < 1e-5f || lateral < 1e-5f || spacing <= 0f) return false;
++            if (depth < 1e-5f || lateral < 1e-5f || spacing <= 0f || radius <= 2.5f) return false;
+             forwardX = vp[3] / depth;
+             forwardZ = vp[11] / depth;
+             row = spacing;
+-            edge = Math.min(radius - 1f, size * .5f - 1f);
+-            // Two world units per tile. At distance d, visible half-width is
+-            // a + b*d. Fit the far corners inside the window at every yaw.
+-            float a = Math.abs(vp[15]) / (2f * lateral);
+-            float b = depth / lateral;
+-            float r = edge * Math.min(1f, row);
+-            float k = 1f + b*b;
+-            float reach = ((float)Math.sqrt(Math.max(0f, k*r*r - a*a)) - a*b) / k;
+-            // On small boards or very wide displays keep a playable range
+-            // and let only the side guard handle off-axis wrap seams.
+-            end = Math.min(radius - 2.5f, Math.max(7.5f, reach));
+-            return edge > 0f;
++            // Preserve the furthest corner of the original X/Z fade in every direction.
++            end = (radius - 2.5f) * (float)Math.hypot(1f, row);
++            // Plane inequalities in tile units. Include both wall heights and
++            // the entire footprint so a tile entering from the side never pops.
++            for (int i=0; i<4; i++) {
++                int k=i/2, sign=(i%2==0 ? 1 : -1);
++                ax[i]=vp[3]+sign*vp[k];
++                az[i]=vp[11]+sign*vp[8+k];
++                bias[i]=(vp[15]+sign*vp[12+k])*.5f + 1.5f*Math.abs(vp[7]+sign*vp[4+k])
++                        + .66f*(Math.abs(ax[i])+Math.abs(az[i])) + .01f;
++            }
++            ax[4]=-forwardX;
++            az[4]=-forwardZ;
++            bias[4]=end+1f;
++            // Bound the scan by the widest projected row, accounting for
++            // off-centre views, stagger and the fractional movement of the head.
++            float halfW=Math.abs(vp[15])*.5f + depth*(end+1f) + 1.5f*Math.abs(vp[7]);
++            float side=(halfW+Math.abs(vp[12])*.5f+1.5f*Math.abs(vp[4]))/lateral;
++            float back=(Math.abs(vp[15])*.5f+1.5f*Math.abs(vp[7]))/depth;
++            // Bound work for a nearly vertical camera, where the W plane is flat.
++            extent=Math.min(64,(int)Math.ceil((Math.hypot(Math.max(end,back),side)+3f)/row));
++            return true;
++        }
++
++        void span(int dz, float shiftX, float shiftZ) {
++            float z=dz*row-shiftZ;
++            float lo=-extent, hi=extent;
++            for (int i=0; i<5; i++) {
++                float a=ax[i], b=az[i]*z+bias[i]+a*shiftX;
++                if (a>0f) lo=Math.max(lo,-b/a);
++                else if (a<0f) hi=Math.min(hi,-b/a);
++                else if (b<0f) { lo=1; hi=0; break; }
++            }
++            first=(int)Math.ceil(lo);
++            last=(int)Math.floor(hi);
++        }
++
++        private boolean intersects(float x, float z) {
++            for (int i=0;i<5;i++) {
++                if (ax[i]*x+az[i]*z+bias[i]<0f) return false;
++            }
++            return true;
++        }
++
++        // Match a unique item to its visible floor copy across a wrap. Keep
++        // the nearest copy if several are in view on a small board.
++        float itemX, itemZ;
++        boolean place(float x, float z, int size) {
++            itemX=x;
++            itemZ=z;
++            if (intersects(x,z)) return true;
++            if (size*row*.5f>extent+1f) return false;
++            float best=Float.POSITIVE_INFINITY;
++            for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
++                if (i==0 && j==0) continue;
++                float a=x+i*size, b=z+j*size*row;
++                float r=a*a+b*b;
++                if (r<best && intersects(a,b)) {
++                    itemX=a;
++                    itemZ=b;
++                    best=r;
++                }
++            }
++            return best<Float.POSITIVE_INFINITY;
+         }
+ 
+         float shade(float x, float z) {
+-            float distance = x*forwardX + z*forwardZ;
+-            float border = Math.max(Math.abs(x), Math.abs(z)/row);
+-            float t = Math.min((end - distance)/3f, (edge - border)/1.25f);
+-            t = Math.max(0f, Math.min(1f, t));
+-            return t*t*(3f - 2f*t);
++            float t=Math.max(0f,Math.min(1f,(end-(x*forwardX+z*forwardZ))/3f));
++            return t*t*(3f-2f*t);
+         }
+     }
+ 

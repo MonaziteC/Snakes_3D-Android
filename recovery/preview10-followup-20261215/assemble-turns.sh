@@ -34,6 +34,8 @@ apply_delta "$here/sis-visuals.patch"
 verify_sources sis-visuals 6a3b4c89fcf5d0e978a2849c09df1ed31ade7de102dd4f8cc119cc0abbdeb65d
 apply_delta "$here/horizon-hud.patch"
 verify_sources horizon-hud 4d3144331b363e03f026022af022483396e4ca2c09e4c483117795012eb77f82
+apply_delta "$here/draw-distance.patch"
+verify_sources draw-distance 6ba3227b54a2867c660b4f1f4d738c3190de2f2318618cd4a70dd990826ed221
 sed -e 's/versionCode="23"/versionCode="24"/' -e 's/0.13-recovery-preview9/0.13-recovery-preview10/' AndroidManifest-preview9.xml > AndroidManifest.xml
 cp -RL "$repo/assets" "$repo/res" .
 if [[ ${2:-} == --test ]]; then

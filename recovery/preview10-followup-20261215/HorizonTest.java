@@ -12,25 +12,41 @@ public class HorizonTest {
     static void sweep() {
         SisPresentationMath.Horizon h = new SisPresentationMath.Horizon();
         float[] m = new float[16];
-        check(!h.configure(m, .866f, 14, 32), "orthographic");
-        m[15] = 3.2644043f;
+        check(!h.configure(m,.866f,14), "orthographic");
+        m[15]=3.2644043f;
+        m[7]=-.43115234f;
+        m[13]=-.31137428f;
+        m[5]=.123405695f;
         for (int i=0; i<4096; ++i) {
             float x=(float)Math.cos(i*Math.PI/2048), z=(float)Math.sin(i*Math.PI/2048);
             m[3]=x*.23730469f; m[11]=z*.23730469f;
-            m[0]=-z*.4220825f; m[8]=x*.4220825f;
-            check(h.configure(m,.8660254f,14,32), "perspective");
-            float previous = 1;
-            for (float d=5; d<=8; d+=.5f) {
-                float center=h.shade(d*x,d*z);
-                check(center<previous, "depth "+i);
-                previous=center;
-                for (float side : new float[]{-6.5f,6.5f}) {
-                    float edge=h.shade(d*x-side*z,d*z+side*x);
-                    check(Math.abs(center-edge)<.00001f, "horizon "+i);
+            m[1]=x*.14796609f; m[9]=z*.14796609f;
+            for (float width : new float[]{.4220825f,.21104125f}) {
+                m[0]=-z*width; m[8]=x*width;
+                for (float spacing : new float[]{.8660254f,1f}) {
+                    check(h.configure(m,spacing,14), "perspective");
+                    float far=11.5f*(float)Math.hypot(1,spacing);
+                    check(h.shade(11.5f*x,11.5f*z)==1f, "lost reach");
+                    check(h.shade((far+.01f)*x,(far+.01f)*z)==0f,"fog end");
+                    float d=far-1.5f;
+                    float side=(m[15]*.5f+d*.23730469f)/width;
+                    for (int sign=-1;sign<=1;sign++) {
+                        float a=d*x-sign*side*z, b=d*z+sign*side*x;
+                        check(Math.abs(h.shade(a,b)-.5f)<.00001f,"uneven horizon");
+                        int dz=Math.round(b/spacing);
+                        float shift=spacing<1 && (dz&1)!=0?.5f:0;
+                        int dx=Math.round(a-shift);
+                        h.span(dz,shift,0);
+                        check(Math.abs(dz)<=h.extent && dx>=h.first && dx<=h.last,"missing side");
+                    }
                 }
             }
-            check(previous==0f && h.shade(0,0)==1f && h.shade(0,12)==0f, "window");
         }
+        m[3]=0; m[11]=.23730469f; m[0]=.4220825f; m[8]=0; m[1]=0; m[9]=.14796609f;
+        check(h.configure(m,.8660254f,14),"wrapped");
+        check(h.place(0,-15*.8660254f,32) && Math.abs(h.itemZ-17*.8660254f)<.001f,"far item");
+        check(h.place(1,3,32) && h.itemX==1 && h.itemZ==3,"near item");
+        check(!h.place(0,-12,64),"behind");
     }
 
     static void ring(String name) throws Exception {
