@@ -1,0 +1,49 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -79,6 +79,7 @@
+     final int n;
+     int nameId;
+     private boolean nativeOpeningRespawnPending;
++    private boolean nativeOpeningRespawnAudited;
+     private OriginalLiveOpeningBody nativeOpeningTrial;
+     private L07CompletionTrial l07CompletionTrial;
+ 
+@@ -1189,7 +1190,11 @@
+         this.ordinaryCompletionEnabled = game.ordinaryCompletionEnabled;
+         this.completionCampaignEntryScore = game.completionCampaignEntryScore;
+         this.nativeOpeningRespawnPending = game.nativeOpeningTrial != null && !game.nativeL07PreviewEnabled()
+-                && game.nativeOpeningTrial.auditedSquareRing() == null && this.levelName.equals(game.levelName);
++                && this.levelName.equals(game.levelName);
++        // Same authored level, same admitted movement/render representation.
++        // The loaded Game has a new body and a fresh ring, not the old dead one.
++        this.nativeOpeningRespawnAudited = this.nativeOpeningRespawnPending
++                && game.nativeOpeningTrial.auditedSquareRing() != null;
+         if (this.nativeOpeningRespawnPending && game.nativeL26PreviewEnabled())
+             this.l26HeldTrial = new L26HeldTrial();
+         this.respawn = originalRespawnTimeline;
+@@ -1210,9 +1215,10 @@
+             this.time = this.limit;
+             this.timedOut = false;
+             if (this.nativeOpeningRespawnPending) {
+-                this.nativeOpeningTrial = new OriginalLiveOpeningBody(this);
++                this.nativeOpeningTrial = new OriginalLiveOpeningBody(this, this.nativeOpeningRespawnAudited);
+                 this.launching = false;
+                 this.nativeOpeningRespawnPending = false;
++                this.nativeOpeningRespawnAudited = false;
+                 return;
+             }
+             return;
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -95,7 +95,8 @@
+     OriginalLiveOpeningBody(Game game, boolean auditedSquareRequested) {
+         this.game = game;
+         boolean auditedSquare = auditedSquareRequested && game.dirs == 4 && game.doubleSided
+-                && !game.bonus && !game.training && !game.ending && game.respawn == null
++                && !game.bonus && !game.training && !game.ending
++                && (game.respawn == null || game.nativeOpeningRespawnWorld())
+                 && (game.rawMode == 3 && ("level-15".equals(game.levelName) || "level-16".equals(game.levelName))
+                     || game.rawMode == 7 && game.n == 64 && "level-17".equals(game.levelName));
+         if (auditedSquareRequested && !auditedSquare) throw new IllegalStateException("unverified square opening");
