@@ -1,0 +1,409 @@
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -27,6 +27,13 @@
+     // Native wall-free birth seed leaves its first reservation in the
+     // original lift of a periodic flat chart (not the wrapped cell).
+     private Point firstFlatReservationChart;
++    private SignedApronRenderRing apronRing;
++
++    SignedApronRenderRing apronRenderRing() {
++        return playable && !game.done && !game.dying() && !game.over && !game.ending
++                && game.respawn==null ? apronRing : null;
++    }
++
+     private final Station[] trail = new Station[64];
+     private final int[] oldCommitted = new int[16];
+     private int retained = 5;
+@@ -503,12 +510,26 @@
+                     }
+                 }
+                 this.headIndex = (this.headIndex + 1) & 63;
++                if (z && !settlement && this.game.dirs==6 && this.game.edgeMode()
++                        && this.game.rawMode==7 && !this.game.dying() && !this.game.done && !this.game.over) {
++                    if (this.quarter==0) {
++                        if (this.apronRing==null && SignedApronRenderRing.incoming(this.game,
++                                this.confirmed,this.reservation,this.delta,this.raw,this.trail,this.headIndex))
++                            this.apronRing=new SignedApronRenderRing(this.game.n);
++                        if (this.apronRing!=null)
++                            this.apronRing.reserve(this.game,this.confirmed,this.reservation,this.start,
++                                    this.delta,this.raw,this.trail,this.headIndex);
++                    } else if (this.apronRing!=null) this.apronRing.quarter(this.headIndex,this.quarter);
++                    if (this.apronRing!=null && this.apronRing.empty()) this.apronRing=null;
++                } else this.apronRing=null;
+                 this.trail[this.headIndex] = new Station(this.confirmed, this.start.add(this.delta.times(this.quarter)), this.delta, this.raw, this.quarter, this.game.face(this.confirmed), this.game.face(this.reservation));
+                 if (!motionAllowed(z)) {
+                     break;
+                 }
+             }
+             if (this.auditedSquareRing != null) this.auditedSquareRing.residual(quarterResidualQ12());
++            if (this.apronRing!=null && !this.game.dying() && !this.game.done && !this.game.over)
++                this.apronRing.micro(this.headIndex,this.quarter,this.progress & 4095);
+         }
+         if (!onFrozenHardWallPose())
+             this.pose = this.start.add(this.delta.times(this.quarter))
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1228,6 +1228,23 @@
+         OriginalLiveOpeningBody.Station station = originalLiveOpeningBody.station(i2);
+         OriginalLiveOpeningBody.Point pointPose = originalLiveOpeningBody.pose();
+         int residual = originalLiveOpeningBody.quarterResidualQ12();
++        SignedApronRenderRing apron=originalLiveOpeningBody.apronRenderRing();
++        if (apron!=null) {
++            if(i2==0) {
++                OriginalLiveOpeningBody.Point euler=apron.headAngles(originalLiveOpeningBody.progressQ14());
++                if (euler!=null) {
++                    chartSnakeSection(iArr,i,game,pointPose,pointPose,euler,true);
++                    return;
++                }
++            } else {
++                SignedApronSplineQ12.Slot exact=apron.slot(originalLiveOpeningBody.ringCursor(),i2);
++                if (exact!=null) {
++                    chartSnakeSection(iArr,i,game,pointPose,SignedApronRenderRing.center(exact,residual),
++                            SignedApronRenderRing.angles(exact,residual),true);
++                    return;
++                }
++            }
++        }
+         OriginalLiveOpeningBody.Point pointAdd = i2 == 0 ? pointPose : station.point.add(station.quarterDelta.scale(residual));
+         float fLiveChartOffset = liveChartOffset(game, pointAdd.x - pointPose.x);
+         float fLiveChartOffset2 = liveChartOffsetZ(game, pointAdd.z - pointPose.z);
+@@ -1269,6 +1286,11 @@
+     private void auditedSquareSection(int[] mesh, int offset, Game game,
+             OriginalLiveOpeningBody.Point head, OriginalLiveOpeningBody.Point point,
+             OriginalLiveOpeningBody.Point euler) {
++        chartSnakeSection(mesh,offset,game,head,point,euler,false);
++    }
++    private void chartSnakeSection(int[] mesh, int offset, Game game,
++            OriginalLiveOpeningBody.Point head, OriginalLiveOpeningBody.Point point,
++            OriginalLiveOpeningBody.Point euler, boolean hexMeshAxes) {
+         int sign = RuntimeCamera.faceNormal(this.activeFace);
+         float x = liveChartOffset(game, point.x - head.x);
+         float z = liveChartOffsetZ(game, point.z - head.z);
+@@ -1282,6 +1304,10 @@
+         if (this.rigidSnakeColumns) this.original.beginCell(x,z);
+         for (int i=0;i<mesh.length;i+=3) {
+             int vx=mesh[i], vy=mesh[i+1], vz=mesh[i+2], o=offset+i;
++            // Six-way sections retain their existing local mesh winding.
++            // Switching just the warped samples to the square renderer's
++            // axes would turn the five-point connector inside out.
++            if (hexMeshAxes) { vx=-vx; vy=-vy; }
+             this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)/8192f;
+             this.part[o+1]=sign*(point.y+((m11*vy+m12*vz)>>12))/8192f;
+             this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)/8192f;
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -199,6 +199,17 @@
+     }
+ 
+     static int bodyPitch(Game game) {
++        OriginalLiveOpeningBody actor=game.nativeOpeningBody();
++        if (actor!=null) {
++            SignedApronRenderRing ring=actor.apronRenderRing();
++            if (ring!=null) {
++                // Original 44b44 returns the same signed base+residual
++                // pitch as the mesh. Do not finish the entire half turn in
++                // the first leg; the authored exit leg turns the other half.
++                OriginalLiveOpeningBody.Point angle=ring.headAngles(actor.progressQ14());
++                if (angle!=null) return angle.x;
++            }
++        }
+         int iFace = face(game);
+         int iPrecedingFace = precedingFace(game);
+         return iFace == iPrecedingFace ? restingPitch(iFace) : (restingPitch(iPrecedingFace) - (faceStepQ12(game) >> 1)) & 4095;
+@@ -213,7 +224,10 @@
+         return (rawYawQ12(game) * 3.1415927f) / 2048.0f;
+     }
+ 
++    private int bodySampleTick=Integer.MIN_VALUE;
++
+     void sample(Game game) {
++        bodySampleTick=game.ticks;
+         float fHeadX = headX(game);
+         float fHeadZ = headZ(game);
+         int iRound = Math.round(fHeadX * 4096.0f);
+@@ -424,6 +438,11 @@
+             presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
+             return;
+         }
++        if (presentSignedApronPhase(game,ageNs,anotherPresentationOwner,mode,f)) {
++            curvedFrameTick=Integer.MIN_VALUE;
++            curvedFrameEase=false;
++            return;
++        }
+         if (!sampledCurvedHead || anotherPresentationOwner || ageNs<0 || (mode!=6&&mode!=7)
+                 || game.wait||game.launching||game.bonus||game.training||game.ending
+                 || game.dying()||game.done||game.over||game.respawn!=null||game.flip!=0f
+@@ -459,6 +478,41 @@
+         bodyOffsetZ=(curvedAnchorZ-z)/4096f;
+     }
+ 
++    private final int[] apronCameraColumn=new int[16];
++
++    // HUD sampling and GL can straddle the world callback by one frame.
++    // During the actual signed partial turn, render the native camera's
++    // single committed target step for this very actor sample, not a
++    // previous-angle/new-mesh combination. Never advance the camera state.
++    private boolean presentSignedApronPhase(Game game,long ageNs,boolean other,int mode,OriginalView.Fields f) {
++        if (other || ageNs<0 || mode!=6 || opening() || game.wait||game.training||
++                game.launching||game.bonus||game.ending||game.dying()||game.done||game.over||
++                game.respawn!=null||game.flip!=0f||game.peek!=0f||f.f1b4!=0||game.hitTint>0f||
++                game.ticks-game.presentationHardWallTick<=2) return false;
++        OriginalLiveOpeningBody owner=game.nativeOpeningBody();
++        SignedApronRenderRing ring=owner==null?null:owner.apronRenderRing();
++        if(ring==null)return false;
++        OriginalLiveOpeningBody.Point e=ring.headAngles(owner.progressQ14());
++        if(e==null)return false;
++        OriginalLiveOpeningBody.Point p=owner.pose();
++        int pitch=f.f17c,yaw=f.f180,roll=f.f184;
++        if(p.x!=body.position[0]||p.y!=body.position[1]||p.z!=body.position[2]||
++                body.angles[0]!=e.x) {
++            if (bodySampleTick==Integer.MIN_VALUE || game.ticks-bodySampleTick!=1)
++                return false;
++            pitch=OriginalCamera.stepAngle(pitch,e.x);
++            float yawTarget=VisualMotion.angle(this.visualRawYaw,rawYawRadians(game),0.046874f,15f);
++            yaw=OriginalCamera.stepAngle(yaw,Math.round(yawTarget*2048f/3.1415927f));
++            roll=OriginalCamera.stepAngle(roll,-terrain.tilt(p.x));
++        }
++        terrain.sampleColumn(p.x,apronCameraColumn);
++        int z=terrain.zTranslation(p.z);
++        curvedView=OriginalView.view108(f,pitch,yaw,roll,
++                -columnOrigin(apronCameraColumn,0,p.y,z),-columnOrigin(apronCameraColumn,4,p.y,z),
++                -columnOrigin(apronCameraColumn,8,p.y,z));
++        return true;
++    }
++
+     void translateCurvedBody(float[] v,int from,int end) {
+         if (bodyOffsetX==0f && bodyOffsetY==0f && bodyOffsetZ==0f) return;
+         for (int j=from;j<end;j+=6) {
+--- /dev/null
++++ b/src/io/monazite/snakes/SignedApronRenderRing.java
+@@ -0,0 +1,122 @@
++package io.monazite.snakes;
++
++import io.monazite.snakes.OriginalLiveOpeningBody.Point;
++import io.monazite.snakes.OriginalLiveOpeningBody.Station;
++import io.monazite.snakes.SignedApronSplineQ12.Slot;
++import io.monazite.snakes.SignedApronSplineQ12.Vec;
++
++/** A presentation overlay; never supplies position or input to the world. */
++final class SignedApronRenderRing {
++    private static final Vec FLIP_TURN = new Vec(-256, 0, 0);
++    private final Slot[] slots = new Slot[64];
++    private final int px, pz;
++    private SignedApronSplineQ12 spline;
++    private Vec headEuler, inbound;
++    private int heading, leg; // 1 = exterior face crossing; 2 = outbound leg.
++    private long occupied;
++
++    SignedApronRenderRing(int n) {
++        px = n << 12;
++        pz = n * 3547;
++    }
++
++    static int yaw(int raw) {
++        switch (raw) {
++            case 130: return -1024;
++            case 132: return -341;
++            case 131: return 341;
++            case 129: return 1024;
++            case 133: return 1707;
++            case 134: return -1707;
++            default: throw new IllegalArgumentException("nonhex apron heading");
++        }
++    }
++
++    private static Vec vec(Point p) { return new Vec(p.x,p.y,p.z); }
++    private static Point point(Vec p) { return new Point(p.x,p.y,p.z); }
++
++    boolean empty() { return occupied == 0; }
++    private void clear(int cursor) {
++        slots[cursor]=null;
++        occupied &= ~(1L << cursor);
++    }
++    private void changed(int cursor) {
++        occupied |= 1L << cursor | 1L << ((cursor-1)&63) | 1L << ((cursor-2)&63);
++    }
++
++    static boolean incoming(Game g, int from, int to, Point d, int raw, Station[] trail, int cursor) {
++        if (d.x!=0 || d.z!=0 || Math.abs(d.y)!=2048) return false;
++        if (!SignedApronSplineQ12.allowsEntry(g.edgeMode(),g.onMap(from),g.onMap(to),
++                g.gridX(from),g.gridZ(from),g.gridX(to),g.gridZ(to),g.face(from),g.face(to),vec(d)))
++            return false;
++        // Two seeds must come from a proven straight slot chain, not a
++        // periodic wrap, a retained turn, or a previous overlapping spline.
++        Station last=trail[(cursor-1)&63];
++        if (last==null || last.quarterDelta.y!=0 ||
++                Math.abs(last.quarterDelta.x)+Math.abs(last.quarterDelta.z)==0) return false;
++        for(int k=1;k<=4;k++) {
++            Station q=trail[(cursor-k)&63];
++            if(q==null || q.fromFace!=g.face(from) || q.toFace!=q.fromFace || q.headingRaw!=raw ||
++                    q.quarterDelta.x!=last.quarterDelta.x || q.quarterDelta.y!=0 ||
++                    q.quarterDelta.z!=last.quarterDelta.z ||
++                    q.point.x+(k-1)*q.quarterDelta.x!=last.point.x ||
++                    q.point.y!=last.point.y || q.point.z+(k-1)*q.quarterDelta.z!=last.point.z) return false;
++        }
++        return true;
++    }
++
++    private static Slot seed(Station s,Vec angle) {
++        return new Slot(vec(s.point),angle,vec(s.quarterDelta),SignedApronSplineQ12.ZERO);
++    }
++
++    void reserve(Game g, int from, int to, Point p, Point d, int raw, Station[] trail, int cursor) {
++        clear(cursor);
++        if (leg==0 && empty() && incoming(g,from,to,d,raw,trail,cursor)) {
++            heading=raw; leg=1;
++            inbound=vec(trail[(cursor-1)&63].quarterDelta);
++            headEuler=new Vec(2048*(1-g.face(from)),yaw(raw),0);
++            slots[(cursor-2)&63]=seed(trail[(cursor-2)&63], headEuler);
++            slots[(cursor-1)&63]=seed(trail[(cursor-1)&63], headEuler);
++        } else if (leg!=0) {
++            // Native also settles the retiring third predecessor, which
++            // keeps rendering after it drops out of the microstep writer.
++            spline.finish(slots,cursor);
++            occupied |= 1L << ((cursor-3)&63);
++            if (leg==1 && !g.onMap(from) && g.face(from)==g.face(to)
++                    && (!g.onMap(to) || !g.gap(to)) && d.y==0 && heading==raw
++                    && Math.abs(d.x+inbound.x)<=1 && Math.abs(d.z+inbound.z)<=1) {
++                leg=2;
++                headEuler=new Vec((2048*(1-g.face(to))+1024)&4095,yaw(raw),0);
++            } else {
++                leg=0; spline=null;
++                return;
++            }
++        } else return;
++        Vec move=vec(d);
++        spline=new SignedApronSplineQ12(slots[(cursor-2)&63],slots[(cursor-1)&63],
++                headEuler,move,FLIP_TURN,px,pz);
++        slots[cursor]=new Slot(vec(p),headEuler,move,FLIP_TURN);
++        changed(cursor);
++    }
++
++    void quarter(int cursor,int phase) {
++        clear(cursor);
++        if (spline==null) return;
++        spline.quarter(slots,cursor,phase);
++        changed(cursor);
++        occupied |= 1L << ((cursor-3)&63);
++    }
++
++    void micro(int cursor,int phase,int residual) {
++        if (spline!=null) spline.micro(slots,cursor,phase,residual);
++    }
++
++    Point headAngles(int progress) {
++        return spline==null?null:point(headEuler.add(FLIP_TURN.scale(progress)));
++    }
++
++    Slot slot(int cursor,int back) { return slots[(cursor-back)&63]; }
++
++    static Point center(Slot s,int residual) { return point(s.xyz.add(s.step.scale(residual))); }
++    static Point angles(Slot s,int residual) { return point(s.euler.add(s.turn.scale(residual))); }
++}
+--- /dev/null
++++ b/src/io/monazite/snakes/SignedApronSplineQ12.java
+@@ -0,0 +1,104 @@
++package io.monazite.snakes;
++
++import java.util.Arrays;
++
++/** Q12 port of the native exterior apron ring writer. Not a movement owner. */
++final class SignedApronSplineQ12 {
++    static final int Q=4096;
++    static final class Vec {
++        final int x,y,z;
++        Vec(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
++        Vec add(Vec b){return new Vec(x+b.x,y+b.y,z+b.z);}
++        Vec sub(Vec b){return new Vec(x-b.x,y-b.y,z-b.z);}
++        Vec scale(int q){return new Vec((int)(((long)x*q)>>12),(int)(((long)y*q)>>12),(int)(((long)z*q)>>12));}
++        Vec shift(int n){return new Vec(x>>n,y>>n,z>>n);}
++        @Override public String toString(){return x+","+y+","+z;}
++    }
++    static final Vec ZERO=new Vec(0,0,0);
++    static final class Slot {
++        final Vec xyz,euler,step,turn;
++        Slot(Vec xyz,Vec euler,Vec step,Vec turn){this.xyz=xyz;this.euler=euler;this.step=step;this.turn=turn;}
++        String rows(){return xyz+" "+euler+" "+step+" "+turn;}
++    }
++    private static int wrap(int d,int p) {
++        if(d> p/2)return d-p;
++        if(d<-p/2)return d+p;
++        return d;
++    }
++    static Vec tangent(Vec to,Vec from,int px,int pz){
++        Vec d=to.sub(from);
++        return new Vec(wrap(d.x,px),d.y,wrap(d.z,pz));
++    }
++    static Vec turn(Vec to,Vec from){
++        Vec d=to.sub(from);
++        return new Vec(-Math.abs(wrap(d.x,Q)),wrap(d.y,Q),wrap(d.z,Q));
++    }
++
++    // Scope geometry is an existing bounded SAME-COORDINATE signed exterior
++    // reservation. No admission on authored holes or ordinary same-face legs.
++    static boolean allowsEntry(boolean edgeMode,boolean srcOnMap,boolean dstOnMap,
++                               int sx,int sz,int dx,int dz,int srcFace,int dstFace,Vec actualDelta){
++        return edgeMode&&!srcOnMap&&!dstOnMap&&sx==dx&&sz==dz&&srcFace!=dstFace
++            && (srcFace==0||srcFace==1)&&(dstFace==0||dstFace==1)
++            && actualDelta.x==0&&actualDelta.z==0&&actualDelta.y==(1-2*srcFace)*2048;
++    }
++    private final Slot[] settled=new Slot[7], residual=new Slot[7];
++    private final int px,pz;
++    private final Vec rawMove, rawTurn;
++    SignedApronSplineQ12(Slot twoBack,Slot oneBack, Vec startEuler,Vec rawMove,Vec rawTurn, int px,int pz) {
++        this.rawMove=rawMove;this.rawTurn=rawTurn;this.px=px;this.pz=pz;
++        Vec[] p=new Vec[7],e=new Vec[7];
++        // 42218-4233c: two measured preceding slots; new render origin
++        // descends from a prior station endpoint, not the authoritative head.
++        p[0]=twoBack.xyz;
++        p[1]=twoBack.xyz.add(twoBack.step);
++        p[2]=oneBack.xyz.add(oneBack.step);
++        e[0]=twoBack.euler;e[1]=oneBack.euler;e[2]=startEuler;
++        for(int j=3;j<7;j++){p[j]=p[j-1].add(rawMove);e[j]=e[j-1].add(rawTurn);}
++        Vec[] s=Arrays.copyOf(p,p.length);
++        // Fixed signed shifts, in original dependent order (42424..42570).
++        p[2]=p[1].add(p[3]).shift(1);p[1]=p[0].add(p[2]).shift(1);
++        p[3]=p[2].add(p[4]).shift(1);p[2]=p[1].add(p[2]).add(p[2]).add(p[3]).shift(2);
++        Vec[] a={e[0],e[3],e[4],e[5],e[6],e[6],e[6]};
++        for(int j=0;j<7;j++){
++            settled[j]=new Slot(p[j],a[j],j<6?tangent(p[j+1],p[j],px,pz):rawMove,j<6?turn(a[j+1],a[j]):rawTurn);
++            residual[j]=new Slot(s[j],e[j],tangent(p[j],s[j],px,pz),turn(a[j],e[j]));
++        }
++    }
++    Slot currentCurve(int phase){return residual[phase+2];}
++    Slot prevCurve(){return residual[1];}
++
++    // Original 428d0-f0/42928/4295c: copy three table slots on the completed
++    // quarter. Preserve raw motion/angular increments on the new current slot.
++    private void settlePredecessors(Slot[] ring,int cursor,int phase) {
++        // 428f0/42928/4295c act before the cursor advances. The oldest
++        // of these three is back3, not back2, after the new slot is born.
++        ring[(cursor-3)&63]=settled[phase-1];
++        ring[(cursor-2)&63]=settled[phase];
++        ring[(cursor-1)&63]=settled[phase+1];
++    }
++    void finish(Slot[] ring,int cursor) {
++        settlePredecessors(ring,cursor,4);
++    }
++    void quarter(Slot[] ring,int cursor,int phase){
++        settlePredecessors(ring,cursor,phase);
++        Slot s=settled[phase+2];
++        ring[cursor]=new Slot(s.xyz,s.euler,rawMove,rawTurn);
++    }
++    void micro(Slot[] ring,int current,int phase,int rem){
++        int prev=(current-1)&63,older=(current-2)&63;
++        Slot c=ring[current],s=currentCurve(phase);
++        ring[current]=new Slot(s.xyz.add(s.step.scale(rem)),s.euler.add(s.turn.scale(rem)),c.step,c.turn);
++        Slot n=ring[prev];
++        // 43d84 compares against PREVIOUS XYZ before 43df8 updates it.
++        n=new Slot(n.xyz,n.euler,tangent(ring[current].xyz,n.xyz,px,pz),n.turn);
++        if(phase==0) {
++            Slot b=prevCurve();
++            n=new Slot(b.xyz.add(b.step.scale(rem)),b.euler.add(b.turn.scale(rem)),n.step,n.turn);
++            b=ring[older];
++            ring[older]=new Slot(b.xyz,b.euler,tangent(n.xyz,b.xyz,px,pz),b.turn);
++        }
++        ring[prev]=n;
++    }
++}
++
