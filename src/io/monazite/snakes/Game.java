@@ -30,6 +30,16 @@ final class Game {
     float clock;
     int[] colors;
     int completionCampaignEntryScore;
+    // Only time while the playable attempt is running; not UI/settlement time.
+    private long recapAttemptElapsedNs;
+    int recapCompletedAttemptSeconds=-1;
+
+    private void freezeRecapAttemptSeconds() {
+        if (recapCompletedAttemptSeconds>=0) return;
+        recapCompletedAttemptSeconds=nativeBonusSettlementEnabled() && bonusClockStart64>=0 ?
+                Math.max(0,(bonusAbsoluteClock64(bonusWorldTicks)-bonusClockStart64)>>6) :
+                (int)Math.min(Integer.MAX_VALUE,recapAttemptElapsedNs/1_000_000_000L);
+    }
     OrdinaryCompletionSequence completionScene;
     int currentQ;
     int curvedWallFrom;
@@ -817,6 +827,8 @@ final class Game {
     }
 
     void reset() {
+        recapAttemptElapsedNs=0;
+        recapCompletedAttemptSeconds=-1;
         SisEffects.reset(this);
         this.wordHud.clearAnimation();
         this.pickupRetirements.reset();
@@ -1595,6 +1607,7 @@ final class Game {
             return;
         }
         this.done = true;
+        freezeRecapAttemptSeconds();
         stopChannelPickupAudio();
         this.sound.play("level_complete2_1");
         if (this.ordinaryCompletionEnabled && !this.bonus && this.runtimeCamera != null) {
@@ -1615,6 +1628,7 @@ final class Game {
         int initialRemaining=bonusRemainingSecondsAt(this.bonusWorldTicks);
         this.time=initialRemaining;
         this.done=true;
+        freezeRecapAttemptSeconds();
         stopChannelPickupAudio();
         this.completionScene=OrdinaryCompletionSequence.startBonus(this.time,this.score,
                 this.completionCampaignEntryScore,this.runtimeCamera.chain.camera.view.f1b4,this.limit);
@@ -2209,6 +2223,7 @@ final class Game {
     }
 
     private void activeWorldTick(float f) throws NumberFormatException {
+        recapAttemptElapsedNs+=Math.max(0L,Math.round((double)f*1_000_000_000.0));
         this.clock += f;
         if (this.launching) {
             this.launching = false;

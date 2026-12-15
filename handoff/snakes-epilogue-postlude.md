@@ -1,0 +1,7 @@
+# Epilogue recap and credits
+
+Native ARM evidence: on epilogue tick 891 both ranked and unranked paths enter state 7 phase 3. The arena gives way to a black recap of level progress, completed-attempt time and final score for 111 callbacks (16/16/16/63); the existing credits table then scrolls in native order. Rank qualification affects storage, not whether recap or credits display. This port does not change the existing high-score format or writer.
+
+Narrative and practice preview: natural finish and explicit credits dismissal were verified through the normal menu; practice makes no campaign writes. Campaign records successful elapsed attempt time once, excluding opening, pause, failed attempts and score/credits. New saves preserve measured time; legacy and practice time is shown as unknown rather than a guessed value. Native L01 true tape adds 24 seconds, equal to the host replay, and native bonus time uses its own timer. Controlled lifecycle tests cover briefing return/resume, death and background time.
+
+The progress snake emblem is Android vector artwork derived from the native silhouette, and credits use the Android master backdrop. The timing, route and displayed data were validated, not pixel-identical S60 rendering. Desktop EGL+Canvas verified that the world is still visible at 890, recap begins on a cleared black frame at 891, and Chinese credits end naturally at 1923. No phone test.

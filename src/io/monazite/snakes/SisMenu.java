@@ -79,7 +79,7 @@ final class SisMenu {
         else s.pages.render(c,s.elapsed);
     }
     static boolean world(Main m){
-        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.showingSisEpilogue();
+        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.epilogueMapActive();
     }
     void selectBack(){
         boolean progress=m.prefs.contains("at");

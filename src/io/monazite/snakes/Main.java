@@ -106,6 +106,8 @@ public class Main extends Activity {
     int stageNokia;
     int stageNokiaMask;
     int stageScore;
+    static final String CAMPAIGN_ELAPSED_KEY="campaignElapsedSeconds";
+    private int campaignElapsedSeconds=-1;
     String[] strings;
     int volume;
     private final int[] hudScreenOrigin = new int[INTRO];
@@ -181,10 +183,12 @@ public class Main extends Activity {
     }
 
     // Keep END for all input, saving and HUD; only Scene sees a world rendering request.
-    int sceneScreen() { return showingSisEpilogue() ? PLAY : this.screen; }
+    boolean epilogueMapActive() { return showingSisEpilogue() && !this.game.epilogue.finished(); }
+    int sceneScreen() { return epilogueMapActive() ? PLAY : this.screen; }
+    EpiloguePostlude epiloguePostlude;
 
     private boolean worldActive() {
-        if (showingSisEpilogue()) return this.running && !this.game.epilogue.finished();
+        if (showingSisEpilogue()) return this.running;
         if (this.running && this.screen == PLAY && this.game != null && !this.game.over) {
             if (this.game.completionActive()) {
                 return NATIVE_OPENING_PREVIEW_BUILD;
@@ -286,6 +290,10 @@ public class Main extends Activity {
 
     private void tickWorldAndOpening(float f) {
         Game game = this.game;
+        if (this.epiloguePostlude != null && showingSisEpilogue()) {
+            if (this.epiloguePostlude.advance()) leaveEpiloguePostlude();
+            return;
+        }
         boolean zDying = game.dying();
         boolean z = game.done;
         OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
@@ -293,6 +301,11 @@ public class Main extends Activity {
         int i = this.camera;
         if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
         game.stepRound(f, i, true);
+        if (showingSisEpilogue() && game.epilogue.finished()) {
+            this.epiloguePostlude=new EpiloguePostlude(game.score,
+                    this.practice?-1:this.campaignElapsedSeconds,this::t);
+            return;
+        }
         if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
             reloadDeathAttempt(game);
         } else {
@@ -645,12 +658,14 @@ public class Main extends Activity {
 
     void save() {
         if (!this.practice) {
-            this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask).apply();
+            this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask)
+                    .putInt(CAMPAIGN_ELAPSED_KEY,this.campaignElapsedSeconds).apply();
         }
     }
 
     void begin(int i, boolean z, boolean z2) {
         this.practice = z2;
+        this.campaignElapsedSeconds=z2 ? -1 : z ? this.prefs.getInt(CAMPAIGN_ELAPSED_KEY,-1) : 0;
         int i2 = MENU;
         this.stageScore = z ? this.prefs.getInt("score", MENU) : MENU;
         int i3 = PAUSE;
@@ -719,6 +734,7 @@ public class Main extends Activity {
         stopWorldClock();
         this.completionScoreAudio.clear(this.completionScoreStreams);
         this.game = load(str2);
+        this.epiloguePostlude = null;
         this.hud.last = 0L;
         this.game.score = this.stageScore;
         this.game.completionCampaignEntryScore = this.stageScore;
@@ -733,7 +749,8 @@ public class Main extends Activity {
             this.screen = END;
             if (!this.practice) {
                 record();
-                this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+                this.prefs.edit().remove("at").remove(CAMPAIGN_ELAPSED_KEY)
+                        .putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
             }
             tune("game_end_1");
             return;
@@ -770,6 +787,11 @@ public class Main extends Activity {
             choose(this.selection);
             return;
         }
+        int measured=this.game.recapCompletedAttemptSeconds;
+        if (this.campaignElapsedSeconds>=0 && measured>=0)
+            this.campaignElapsedSeconds=(int)Math.min(Integer.MAX_VALUE,(long)this.campaignElapsedSeconds+measured);
+        else
+            this.campaignElapsedSeconds=-1;
         this.stageScore = this.game.score;
         this.stageLives = this.game.lives;
         this.stageLetters = this.game.letters;
@@ -792,8 +814,20 @@ public class Main extends Activity {
         }
     }
 
+    private boolean leaveEpiloguePostlude() {
+        if (this.epiloguePostlude==null || !this.epiloguePostlude.credits()) return false;
+        if (leaveEpiloguePreview()) return true;
+        stopWorldClock();
+        clearInput();
+        this.epiloguePostlude=null;
+        menu();
+        this.hud.invalidate();
+        return true;
+    }
+
     boolean leaveEpiloguePreview() {
         if (!this.practice || !showingSisEpilogue()) return false;
+        this.epiloguePostlude=null;
         stopWorldClock();
         clearInput();
         choose(this.selection);
@@ -863,7 +897,7 @@ public class Main extends Activity {
             return;
         }
         this.hud.invalidate();
-        if (leaveEpiloguePreview() || SisMenu.back(this)) {
+        if (leaveEpiloguePreview() || leaveEpiloguePostlude() || showingSisEpilogue() || SisMenu.back(this)) {
             return;
         }
         if (this.screen == PLAY) {
@@ -1000,6 +1034,12 @@ public class Main extends Activity {
 
     @Override // android.app.Activity, android.view.KeyEvent.Callback
     public synchronized boolean onKeyDown(int i, KeyEvent keyEvent) {
+        if (showingSisEpilogue() && (i==KeyEvent.KEYCODE_DPAD_CENTER ||
+                i==KeyEvent.KEYCODE_ENTER || i==KeyEvent.KEYCODE_NUMPAD_ENTER ||
+                i==KeyEvent.KEYCODE_BUTTON_A)) {
+            leaveEpiloguePostlude();
+            return true;
+        }
         TouchControls.Action actionSnapshotTurn;
         this.hud.invalidate();
         if (this.screen == PLAY) {
@@ -2059,6 +2099,70 @@ public class Main extends Activity {
             }
         }
 
+        private void drawEpiloguePostlude(Canvas c) {
+            EpiloguePostlude p=Main.this.epiloguePostlude;
+            float scale=Math.min(W/240f,H/320f);
+            int save=c.save();
+            c.translate((W-240f*scale)*.5f,(H-320f*scale)*.5f);
+            c.scale(scale,scale);
+            c.clipRect(0f,0f,240f,320f);
+            if (p.credits()) {
+                float y=320f-2f*p.creditsTick();
+                for (int i=0;i<EpiloguePostlude.CREDITS_IDS.length;i++) {
+                    String str=t(EpiloguePostlude.CREDITS_IDS[i]);
+                    if (!EpiloguePostlude.hasCreditRow(i,str)) continue;
+                    int row=EpiloguePostlude.rowHeight(i);
+                    if (EpiloguePostlude.CREDITS_IDS[i]!=10 && y>=-row && y<320f)
+                        text(c,str,120f,y,20f,Color.WHITE,226f);
+                    y+=row;
+                }
+            } else {
+                int levelShade=p.shadeAt(0),timeShade=p.shadeAt(16),scoreShade=p.shadeAt(32),fade=p.backdropShade();
+                completionTitle(c,t(216),68,Math.min(levelShade,fade));
+                drawEpilogueProgress(c,p.fill(),Math.min(levelShade,fade));
+                if (timeShade>0) {
+                    completionTitle(c,t(217),137,Math.min(timeShade,fade));
+                    if (p.elapsedSeconds>=0)
+                        completionDigits(c,p.elapsedDisplay(),49f,157f,7,20f,Math.min(timeShade,fade));
+                    else completionTitle(c,"—",177,Math.min(timeShade,fade));
+                }
+                if (scoreShade>0) {
+                    completionTitle(c,t(218),206,Math.min(scoreShade,fade));
+                    completionDigits(c,p.scoreDisplay(),49f,226f,7,20f,Math.min(scoreShade,fade));
+                }
+            }
+            c.restoreToCount(save);
+        }
+
+        private void drawEpilogueProgress(Canvas c,float fill,int shade) {
+            if (shade<=0) return;
+            android.graphics.Path outline=new android.graphics.Path();
+            outline.moveTo(47,98);
+            outline.lineTo(63,94);
+            outline.lineTo(175,94);
+            outline.lineTo(181,90);
+            outline.lineTo(191,98);
+            outline.lineTo(181,106);
+            outline.lineTo(175,102);
+            outline.lineTo(63,102);
+            outline.close();
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xff000000|shade*0x090909);
+            c.drawPath(outline,paint);
+            if (fill>0f) {
+                int save=c.save();
+                c.clipRect(47f,90f,47f+144f*fill,107f);
+                paint.setColor(0xff000000|shade*0x110000);
+                c.drawPath(outline,paint);
+                c.restoreToCount(save);
+            }
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(0xff000000|shade*0x111111);
+            c.drawPath(outline,paint);
+            paint.setStyle(Paint.Style.FILL);
+        }
+
         private void drawSisEpilogue(Canvas canvas) {
             SisEpilogue end=Main.this.game.epilogue;
             RuntimeCamera.CanvasFit fit=RuntimeCamera.worldCanvas((float)getWidth()/getHeight());
@@ -2161,6 +2265,9 @@ public class Main extends Activity {
                     if (Main.this.game != null && !Main.this.game.done && !Main.this.game.over && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
                         drawStatusScrimBeyondSafe(canvas);
                     }
+                } else if (Main.this.epiloguePostlude!=null) {
+                    canvas.drawColor(Color.BLACK);
+                    if (Main.this.epiloguePostlude.credits()) drawMenuHeaderShade(canvas);
                 } else {
                     if (!Main.this.showingSisEpilogue()) drawMenuHeaderShade(canvas);
                 }
@@ -2190,13 +2297,13 @@ public class Main extends Activity {
                         drawOpeningOverlay(canvas);
                     }
                 } else {
-                    if (Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())
-                        drawSisEpilogue(canvas);
+                    if (Main.this.epiloguePostlude!=null) drawEpiloguePostlude(canvas);
+                    else if (Main.this.epilogueMapActive()) drawSisEpilogue(canvas);
                     else panels(canvas);
                 }
                 Main.this.syncWorldClock();
                 if (SisMenu.world(Main.this)) Main.this.gl.requestRender();
-                if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())) {
+                if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue())) {
                     postInvalidateOnAnimation();
                 }
             }
@@ -2206,6 +2313,10 @@ public class Main extends Activity {
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
                 int actionMasked = motionEvent.getActionMasked();
+                if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
+                    if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();
+                    return true;
+                }
                 if (actionMasked == Main.PAUSE) {
                     TouchControls.Action actionSpeed = Main.this.controls.speed();
                     TouchControls.Action actionLook = Main.this.controls.look();

@@ -112,7 +112,7 @@ final class SisPages {
             SharedPreferences.Editor edit=m.prefs.edit();
             for(int i=0;i<5;i++){edit.remove("top"+i);edit.remove("lv"+i);}
             if(sub==ERASE){
-                for(String k:new String[]{"at","chapter","score","lives","letters","nokia","nokiaVisualMask","master"})edit.remove(k);
+                for(String k:new String[]{"at","chapter","score","lives","letters","nokia","nokiaVisualMask",CAMPAIGN_ELAPSED_KEY,"master"})edit.remove(k);
                 m.selection=0;
             }
             edit.apply();back();break;
