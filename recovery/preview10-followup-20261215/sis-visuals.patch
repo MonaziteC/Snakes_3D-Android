@@ -1,0 +1,584 @@
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -1962,14 +1962,17 @@
+         return true;
+     }
+ 
++    // Effects have a lifetime even while movement/camera interpolation is suspended.
++    void advanceEffectClock(float dt) {
++        visualClock += dt;
++        for (int i=0; i<fxTime.length; i++)
++            if (fxTime[i]>0) fxTime[i]=Math.max(0f,fxTime[i]-dt);
++    }
++
+     void advanceVisual(float f) {
+-        this.visualClock += f;
++        advanceEffectClock(f);
+         this.toast -= f;
+         this.flip = Math.max(0.0f, this.flip - f);
+-        for (int i = TURN_NONE; i < this.fx.length; i += TURN_HOLE) {
+-            float[] fArr = this.fxTime;
+-            fArr[i] = fArr[i] - f;
+-        }
+         this.hitTint = Math.max(0.0f, this.hitTint - f);
+         this.flash = (int) Math.ceil(this.hitTint * 60.0f);
+         this.angle = VisualMotion.angle(this.angle, stepAngle() * this.heading, f, 15.0f);
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1561,6 +1561,11 @@
+             if (this.viewport == null || i2 < 0) {
+                 return;
+             }
++            // Vector frames can use the entire box. Integer pixel scaling is for bitmap fallback only.
++            if (SisVectorHud.frame("clock", i, 9) != null) {
++                openingSprite(canvas, "clock", i, 9, f, f2, f3, f3, i2);
++                return;
++            }
+             float fExtentPx = OriginalClockPlacement.extentPx(this.viewport.unit * f3);
+             float f4 = fExtentPx / this.viewport.unit;
+             float fSnapPx = (OriginalClockPlacement.snapPx(this.viewport.left + (this.viewport.unit * f), this.viewport.unit * f3, fExtentPx) - this.viewport.left) / this.viewport.unit;
+@@ -1629,7 +1634,7 @@
+             if(seconds>=0){
+               int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);
+               for(int n=2;n>=0;n--){
+-                hudVectors.digit(c,value%10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
++                hudVectors.digit(c,value%10,OpeningTextSlots.DIGITS_LEFT+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
+                 value/=10;
+               }
+               openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
+@@ -1809,11 +1814,25 @@
+               p.boostLeft,p.boostTop,46*scale,14*scale);
+         }
+ 
++        private final Path cameraLens = new Path();
++        private final Paint cameraInk = new Paint(Paint.ANTI_ALIAS_FLAG);
++        {
++            cameraInk.setColor(0xffe2f5ff);
++            cameraLens.moveTo(5f,-3f);
++            cameraLens.lineTo(11f,-6.5f);
++            cameraLens.lineTo(11f,6.5f);
++            cameraLens.lineTo(5f,3f);
++            cameraLens.close();
++        }
++
+         private void drawPlayCamera(Canvas canvas) {
+             float fPauseTop = GameViewport.pauseTop(this.H);
+             control(canvas, "", 9.0f, fPauseTop, 42.0f, 41.0f, false, TouchControls.Action.CAMERA);
+-            hudText(canvas, Main.this.tr("视角", "CAM"), 30.0f, fPauseTop + 12.0f, 10.0f, -4927781, 34.0f);
+-            hudText(canvas, Main.this.camera == 0 ? "AUTO" : Integer.toString(Main.this.camera), 30.0f, fPauseTop + 27.0f, 13.0f, -590849, 34.0f);
++            int saved = canvas.save();
++            canvas.translate(30f, fPauseTop + 20.5f);
++            canvas.drawRoundRect(-11f, -7f, 3.5f, 7f, 2.5f, 2.5f, cameraInk);
++            canvas.drawPath(cameraLens, cameraInk);
++            canvas.restoreToCount(saved);
+         }
+ 
+         void play(Canvas canvas) {
+@@ -1965,14 +1984,18 @@
+                 } else if (ordinaryCompletionSequence.phase == Main.SELECT) {
+                     completionTitle(canvas, Main.this.t(213), 84, ordinaryCompletionSequence.headerShade());
+                     openingSprite(canvas, "clock", ordinaryCompletionSequence.clockFrame(), Main.OVER, ordinaryCompletionSequence.clockX(), ordinaryCompletionSequence.clockY(), 22.0f, 22.0f, 15);
+-                    completionDigits(canvas, ordinaryCompletionSequence.displaySeconds(), 102.0f, 186.0f, Main.PAUSE, 15.0f, ordinaryCompletionSequence.headerShade());
++                    if (ordinaryCompletionSequence.transferQ() >= 16)
++                        timeDigits(canvas, ordinaryCompletionSequence.displaySeconds(), ordinaryCompletionSequence.headerShade());
+                 } else {
+                     completionTitle(canvas, Main.this.t(214), 84, ordinaryCompletionSequence.headerShade());
+                     if (ordinaryCompletionSequence.transferQ() < 16) {
+                         int iTransferQ = 15 - ordinaryCompletionSequence.transferQ();
+-                        completionTitle(canvas, Main.this.t(213), 28, iTransferQ);
+-                        completionDigits(canvas, Main.MENU, 70.0f, 130.0f, Main.PAUSE, 15.0f, iTransferQ);
+-                        openingSprite(canvas, "clock", Main.COMPLETE, Main.OVER, 79.0f, 186.0f, 22.0f, 22.0f, iTransferQ);
++                        if (ordinaryCompletionSequence.showTimeBonus) {
++                            completionTitle(canvas, Main.this.t(213), 28, iTransferQ);
++                            timeDigits(canvas, 0, iTransferQ);
++                            openingSprite(canvas, "clock", 8, 9, OpeningTextSlots.CLOCK_LEFT,
++                                    OpeningTextSlots.BONUS_TOP, 22f, 22f, iTransferQ);
++                        }
+                     }
+                 }
+                 if (ordinaryCompletionSequence.stageVisible()) {
+@@ -1986,6 +2009,13 @@
+             }
+         }
+ 
++        private void timeDigits(Canvas c, int seconds, int shade) {
++            for (int n=2; n>=0; --n, seconds/=10)
++                hudVectors.digit(c,seconds%10,OpeningTextSlots.DIGITS_LEFT+n*15,
++                        OpeningTextSlots.BONUS_TOP+OpeningTextSlots.DIGIT_OFFSET,
++                        15,OpeningTextSlots.DIGITS_HEIGHT,0,shade);
++        }
++
+         private void completionTitle(Canvas canvas, String str, int i, int i2) {
+             if (str.isEmpty() || i2 <= 0) {
+                 return;
+@@ -2014,6 +2044,9 @@
+                 canvas.clipRect(0.0f, 0.0f, this.W, this.H);
+                 if (z) {
+                     drawCompletionOverlay(canvas, false);
++                } else if (SisTransitionPalette.deathActive(Main.this.game)) {
++                    drawNativeDeathLives(canvas);
++                    buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H), 42f, 41f, false, false);
+                 } else {
+                     drawOpeningOverlay(canvas);
+                 }
+@@ -2092,7 +2125,7 @@
+                 this.C = this.W / 2.0f;
+                 if (Main.this.screen == Main.PLAY) {
+                     if (Main.this.game.completionActive() || (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening())) {
+-                        Main.this.game.visualClock += fMin;
++                        Main.this.game.advanceEffectClock(fMin);
+                     } else {
+                         Main.this.game.advanceVisual(fMin);
+                         if (Main.this.game.runtimeCamera != null) {
+@@ -2138,7 +2171,7 @@
+                 this.layoutScreen = Main.this.screen;
+                 if (Main.this.screen == Main.PLAY) {
+                     if (Main.this.scene != null && Main.this.scene.nativeTransition(Main.this.game)) {
+-                        if (Main.this.game.completionActive()) {
++                        if (Main.this.game.completionActive() || SisTransitionPalette.deathActive(Main.this.game)) {
+                             bind(GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda2
+                                 @Override // java.lang.Runnable
+                                 public final void run() {
+--- a/src/io/monazite/snakes/OpeningHudPlacement.java
++++ b/src/io/monazite/snakes/OpeningHudPlacement.java
+@@ -51,11 +51,11 @@
+     }
+ 
+     float clockX(int i, int i2) {
+-        return interpolate(this.originalLeft + (this.scale * 79.0f), this.playClockX, i, i2);
++        return interpolate(this.originalLeft + (this.scale * OpeningTextSlots.CLOCK_LEFT), this.playClockX, i, i2);
+     }
+ 
+     float clockY(int i, int i2) {
+-        return interpolate(this.originalTop + (this.scale * 170.0f), this.playClockY, i, i2);
++        return interpolate(this.originalTop + (this.scale * OpeningTextSlots.CLOCK_TOP), this.playClockY, i, i2);
+     }
+ 
+     private static float interpolate(float f, float f2, int i, int i2) {
+--- a/src/io/monazite/snakes/OpeningTextSlots.java
++++ b/src/io/monazite/snakes/OpeningTextSlots.java
+@@ -3,7 +3,14 @@
+ /* loaded from: classes.dex */
+ final class OpeningTextSlots {
+     static final int DIGITS_HEIGHT = 14;
+-    static final int DIGITS_TOP = 170;
++    // 240-wide S60 canvas. Preserve the 23-unit clock-to-digits pitch.
++    static final int CLOCK_SIZE = 22;
++    static final int CLOCK_LEFT = (240 - (23 + 3 * 15)) / 2;
++    static final int DIGITS_LEFT = CLOCK_LEFT + 23;
++    static final int CLOCK_TOP = 170;
++    static final int BONUS_TOP = 186;
++    static final int DIGIT_OFFSET = (CLOCK_SIZE - DIGITS_HEIGHT) / 2;
++    static final int DIGITS_TOP = CLOCK_TOP + DIGIT_OFFSET;
+     static final int HINT1 = 2;
+     static final int HINT2 = 3;
+     static final int NAME = 1;
+--- a/src/io/monazite/snakes/OrdinaryCompletionSequence.java
++++ b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+@@ -106,11 +106,11 @@
+     }
+ 
+     int clockX() {
+-        return ((Math.min(16, transferQ()) * 76) >> 4) + 3;
++        return ((Math.min(16, transferQ()) * (OpeningTextSlots.CLOCK_LEFT - 3)) >> 4) + 3;
+     }
+ 
+     int clockY() {
+-        return ((Math.min(16, transferQ()) * (-108)) >> 4) + 294;
++        return ((Math.min(16, transferQ()) * (OpeningTextSlots.BONUS_TOP - 294)) >> 4) + 294;
+     }
+ 
+     int clockFrame() {
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -280,7 +280,7 @@
+ 
+     private void initTransitionProgram() {
+         int iShader = shader(35633, "attribute vec2 p; varying mediump vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}");
+-        int iShader2 = shader(35632, "precision mediump float; varying mediump vec2 uv; uniform sampler2D source;uniform int mode,stepId;void main(){if(mode==9){gl_FragColor=texture2D(source,vec2(uv.x,1.-uv.y));return;}vec3 c=texture2D(source,uv).rgb;vec3 n=floor(floor(c*255.+.5)*.0625);float k=float(stepId);if(mode==1||mode==2)n=min(vec3(15.),n+(mode==1?k:15.-k));else{float f=mode==3?15.-k:k;if(f<15.)n=max(vec3(0.),floor((n*f-.5)/15.));}gl_FragColor=vec4(n*(16./255.),1.);}");
++        int iShader2 = shader(35632, SisTransitionPalette.FRAGMENT);
+         int iGlCreateProgram = GLES20.glCreateProgram();
+         GLES20.glAttachShader(iGlCreateProgram, iShader);
+         GLES20.glAttachShader(iGlCreateProgram, iShader2);
+@@ -344,11 +344,11 @@
+ 
+     boolean nativeTransition(Game game) {
+         GameViewport gameViewport = this.host.hud == null ? null : this.host.hud.viewport;
+-        if (this.transitionReady && gameViewport != null && gameViewport.pixelWidth == this.width && gameViewport.pixelHeight == this.height && this.host.screen == 1 && game != null && !game.bonus && !game.training && !game.ending) {
+-            if (game.completionActive()) {
++        if (this.transitionReady && gameViewport != null && gameViewport.pixelWidth == this.width && gameViewport.pixelHeight == this.height && this.host.screen == 1 && game != null && !game.training && !game.ending) {
++            if (game.completionActive() || SisTransitionPalette.deathActive(game)) {
+                 return true;
+             }
+-            if (game.runtimeCamera != null && game.runtimeCamera.opening()) {
++            if (!game.bonus && game.runtimeCamera != null && game.runtimeCamera.opening()) {
+                 return true;
+             }
+         }
+@@ -542,12 +542,31 @@
+         }
+     }
+ 
++    // 3db04..3df68: 90% inset. 4082c disables fog for the five fixed grays.
++    private boolean hasCellRims;
++
++    void occupiedRim(float x, float z, boolean hex, int shade) {
++        if (shade == 0) return;
++        hasCellRims = true;
++        int[] rim = BoardGeometry.terrainRim(hex);
++        float scale = 0.9f / 8192f;
++        for (int i=0; i<rim.length; i+=2) {
++            int j=(i+2)%rim.length;
++            lineV(x+rim[i]*scale,0,z+rim[i+1]*scale,shade);
++            lineV(x+rim[j]*scale,0,z+rim[j+1]*scale,shade);
++        }
++    }
++
+     void lineV(float f, float f2, float f3) {
++        lineV(f, f2, f3, 0);
++    }
++
++    private void lineV(float f, float f2, float f3, int rimShade) {
+         if (this.lineCount + 6 > this.lines.length) {
+             this.lines = Arrays.copyOf(this.lines, this.lines.length * 2);
+             this.lineBuf = ByteBuffer.allocateDirect(this.lines.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+         }
+-        project(f, f2 + 0.007f, f3);
++        project(f, f2 + (rimShade>0 ? 250f/8192f : 0.007f), f3);
+         float[] fArr = this.lines;
+         int i = this.lineCount;
+         this.lineCount = i + 1;
+@@ -561,7 +580,9 @@
+         this.lineCount = i3 + 1;
+         fArr3[i3] = this.projected[2];
+         final float fFade;
+-        if (this.original != null && !this.selectionPreview && this.original.chain.camera.mode != 0) {
++        if (rimShade > 0) {
++            fFade = rimShade / 15f;
++        } else if (this.original != null && !this.selectionPreview && this.original.chain.camera.mode != 0) {
+             // SIS primitive 0x121 fogs each endpoint from projected W, not board-edge distance.
+             // Use the same VP row already supplied to GL. RGB444 gray 0x888 is shaded before
+             // raster interpolation, as in 0x8f3c/0x8fe0. Native orthographic uses a fixed W.
+@@ -721,6 +742,17 @@
+     }
+ 
+     void terrainWall(float f, float f2, int i, boolean z, boolean z2) {
++        // SIS 37a28/37a34: both indexed wall batches retain their own materials.
++        boolean floorLines = terrainWire;
++        terrainWire = false;
++        try {
++            solidWallMesh(f, f2, i, z, z2);
++        } finally {
++            terrainWire = floorLines;
++        }
++    }
++
++    private void solidWallMesh(float f, float f2, int i, boolean z, boolean z2) {
+         float fWallHeight = BoardGeometry.wallHeight();
+         int[] iArrTerrainRim = BoardGeometry.terrainRim(z);
+         int i2 = 0;
+@@ -734,13 +766,10 @@
+             if (z2) {
+                 side(fHalfWorld, fHalfWorld2, fHalfWorld3, fHalfWorld4, 0.0f, fWallHeight, i, 0.82f);
+             } else {
+-                edge(fHalfWorld, fHalfWorld2, f, f2, 0.0f, fWallHeight);
+-                if (!this.terrainWire) {
+-                    int iRgb = OriginalSoftWall.rgb(z, this.drawFace, i2 / 2);
+-                    v(fHalfWorld, 0.0f, fHalfWorld2, iRgb, 1.0f);
+-                    v(fHalfWorld3, 0.0f, fHalfWorld4, iRgb, 1.0f);
+-                    v(f, fWallHeight, f2, iRgb, 1.0f);
+-                }
++                int iRgb = OriginalSoftWall.rgb(z, this.drawFace, i2 / 2);
++                v(fHalfWorld, 0.0f, fHalfWorld2, iRgb, 1.0f);
++                v(fHalfWorld3, 0.0f, fHalfWorld4, iRgb, 1.0f);
++                v(f, fWallHeight, f2, iRgb, 1.0f);
+             }
+             i2 = i3;
+         }
+@@ -749,6 +778,11 @@
+         }
+     }
+ 
++    static int seekerColor(String model) {
++        // Model 12/13: material 0x80d7. Model 9/10/11: 0xf00. High bits are not RGB.
++        return "snake_seeker".equals(model) ? 0x00dd77 : 0xff0000;
++    }
++
+     void mesh(String str, float f, float f2, float f3, float f4, float f5, int i, float f6) {
+         mesh(str, f, f2, f3, f4, f5, i, f6, true, 1.0f);
+     }
+@@ -3316,6 +3350,11 @@
+             this.deathTerrainSequence = originalRespawnTimeline;
+             this.deathTerrainWritten = false;
+         }
++        // A slow display may miss all of phase 1. Do not miss the material change.
++        if (originalRespawnTimeline != null && (originalRespawnTimeline.state == 3 ||
++                originalRespawnTimeline.state == 10 && (originalRespawnTimeline.phase > 1 ||
++                originalRespawnTimeline.phase == 1 && originalRespawnTimeline.tickInPhase > 0)))
++            this.deathTerrainWritten = true;
+         return this.deathTerrainWritten;
+     }
+ 
+@@ -3379,6 +3418,7 @@
+     */
+     /* Accepted 13c DEX reference control flow, not performance qualified (render). */
+     private void render(Game g, SceneFramePerfProbe probe) {
++        hasCellRims=false;
+         this.auditedDisplay.owner=null;
+         SceneDexRegs state=new SceneDexRegs(70);
+         state.o[67]=this; state.o[68]=g;
+@@ -5191,6 +5231,9 @@
+                 // Direct fall-through to 3704
+             }
+             case 3704: {
++                if (!terrainWire && !selectionPreview && host.sceneScreen()==Main.PLAY)
++                    occupiedRim(Float.intBitsToFloat((int)n[7]), Float.intBitsToFloat((int)n[2]),
++                            n[32]!=0, SisEffects.rim((Game)o[0], (int)n[1]));
+                 n[11]=(int)(2L); o[11]=null;
+                 if ((n[4]==n[11] && o[4]==o[11])) { pc2 = 3912; continue; }
+             }
+@@ -5437,6 +5480,14 @@
+                 // Direct fall-through to 4364
+             }
+             case 4364: {
++                // Both terrain exits have saved the outer face loop registers.
++                // Skip the separate colored actors, route objects and debris in outline mode.
++                if (terrainWire) {
++                    terrainWire = false;
++                    n[14]=n[39]; o[14]=null;
++                    n[25]=Float.floatToRawIntBits(1f); o[25]=null;
++                    pc2=6880; continue;
++                }
+                 ((io.monazite.snakes.Scene)o[13]).terrainWire=n[1]!=0;
+                 o[1]=((io.monazite.snakes.Game)o[0]).rules; n[1]=0;
+                 retO=((java.util.ArrayList)o[1]).iterator();
+@@ -6143,7 +6194,7 @@
+                 n[20]=Float.floatToRawIntBits((Float.intBitsToFloat((int)n[40])) * (Float.intBitsToFloat((int)n[1]))); o[20]=null;
+                 n[4]=(int)(1041865114L); o[4]=null;
+                 n[7]=(int)(1058306785L); o[7]=null;
+-                n[8]=(int)(16761365L); o[8]=null;
++                n[8]=seekerColor((String)o[2]); o[8]=null;
+                 o[1]=o[67]; n[1]=0;
+                 n[6]=(int)(n[40]); o[6]=null;
+                 n[21]=(int)(n[9]); o[21]=null;
+@@ -6866,7 +6917,9 @@
+                 n[1]=(int)(((int)n[1]) / ((int)n[2])); o[1]=null;
+                 n[2]=(int)(0L); o[2]=null;
+                 n[3]=(int)(1L); o[3]=null;
++                if (hasCellRims) GLES20.glLineWidth(Math.max(1f,Math.min(3f,width/400f)));
+                 android.opengl.GLES20.glDrawArrays((int)n[3], (int)n[2], (int)n[1]);
++                if (hasCellRims) GLES20.glLineWidth(1f);
+                 pc2=8116; continue;
+             }
+             case 8116: {
+@@ -6935,12 +6988,13 @@
+             RuntimeCamera camera = g == null ? null : g.runtimeCamera;
+             int introTick = camera == null ? -1 : camera.introTick();
+             OrdinaryCompletionSequence completion = g == null || !g.completionActive() ? null : g.completionScene;
+-            Object inkOwner = completion == null ? camera : completion;
+-            int inkTick = completion == null ? introTick : completion.updates;
++            OriginalRespawnTimeline death = SisTransitionPalette.deathActive(g) ? g.respawn : null;
++            Object inkOwner = completion != null ? completion : death != null ? death : camera;
++            int inkTick = completion != null ? completion.updates : death == null ? introTick
++                    : death.state == 3 ? 96 : death.phase * 16 + death.tickInPhase;
+             boolean composite = nativeTransition(g) && prepareTransitionInk(g, inkOwner, inkTick);
+             if (composite) {
+-                transitionPalette.track(inkOwner, inkTick, completion == null,
+-                    completion != null && completion.showTimeBonus);
++                transitionPalette.sample(completion, death, introTick);
+             } else if (host.screen != 3) {
+                 transitionPalette.reset();
+                 if (transitionHud != null) {
+@@ -7000,7 +7054,6 @@
+                     captureHistory(introTick);
+                     drawTransitionTexture(historyTex, mode, step);
+                 }
+-                transitionPalette.drawn();
+             }
+             if (introHistory) captureHistory(introTick);
+             if (host.frameProbeGame == g && ((host.screen == 1 && original != null) || host.screen == 4)) {
+--- a/src/io/monazite/snakes/SisEffects.java
++++ b/src/io/monazite/snakes/SisEffects.java
+@@ -5,6 +5,9 @@
+ /* loaded from: classes.dex */
+ final class SisEffects {
+     private int[] marks;
++    private byte[] rims;
++    // E32 407c0..40a20, five RGB444 entries at payload 767f4.
++    private static final byte[] RIM = {15, 10, 8, 6, 4};
+     int multiple;
+     private int stamp;
+     private final ScoreDisplay ordinaryPoints = new ScoreDisplay();
+@@ -101,6 +104,7 @@
+         SisEffects sisEffects = game.sisFX;
+         if (sisEffects.marks == null || sisEffects.marks.length != game.colors.length) {
+             sisEffects.marks = new int[game.colors.length];
++            sisEffects.rims = new byte[game.colors.length];
+         }
+         int i = sisEffects.stamp + 1;
+         sisEffects.stamp = i;
+@@ -111,12 +115,31 @@
+         if (game.runtimeCamera == null || game.over) {
+             return;
+         }
+-        for (int i2 = 0; i2 < game.length; i2++) {
+-            int i3 = game.body[i2];
+-            if (i3 >= 0 && i3 < sisEffects.marks.length) {
+-                sisEffects.marks[i3] = sisEffects.stamp;
++        // The reservation comes first. On the native path several consecutive
++        // quarter stations can have the same cell and consume only one shade.
++        OriginalLiveOpeningBody body = game.nativeOpeningBody();
++        int rank = 0;
++        if (body != null) {
++            rank = sisEffects.markCell(body.reservedCell(), rank);
++            for (int back=0; back<body.retained() && rank<RIM.length; ++back) {
++                OriginalLiveOpeningBody.Station station=body.station(back);
++                if (station == null) break;
++                rank = sisEffects.markCell(station.cell, rank);
+             }
+         }
++        for (int k=0; k<game.length; ++k)
++            rank = sisEffects.markCell(game.body[k], rank);
++    }
++
++    private int markCell(int cell, int rank) {
++        if (cell < 0 || cell >= marks.length || marks[cell] == stamp) return rank;
++        marks[cell] = stamp;
++        rims[cell] = rank < RIM.length ? RIM[rank] : 0;
++        return rank + 1;
++    }
++
++    static int rim(Game g, int cell) {
++        return occupied(g, cell) ? g.sisFX.rims[cell] : 0;
+     }
+ 
+     private static int boost(int i, boolean z) {
+@@ -124,9 +147,14 @@
+         return Math.min(15, i2 + (z ? i2 : i2 >> 1)) * 17;
+     }
+ 
++    static boolean occupied(Game game, int cell) {
++        SisEffects fx = game.sisFX;
++        return fx != null && fx.marks != null && cell >= 0 && cell < fx.marks.length
++                && fx.marks[cell] == fx.stamp && fx.stamp != 0;
++    }
++
+     static int tint(Game game, int i, int i2, int i3) {
+-        SisEffects sisEffects = game.sisFX;
+-        if (sisEffects == null || sisEffects.marks == null || i < 0 || i >= sisEffects.marks.length || sisEffects.marks[i] != sisEffects.stamp) {
++        if (!occupied(game, i)) {
+             return i2;
+         }
+         boolean z = i3 >= 0;
+@@ -139,6 +167,10 @@
+     }
+ 
+     static int light(Game game) {
++        if (SisTransitionPalette.deathActive(game) && game.respawn.state == 10) {
++            OriginalRespawnTimeline r = game.respawn;
++            return r.phase == 0 ? r.tickInPhase : r.phase == 1 ? 15 - r.tickInPhase : 0;
++        }
+         if (game == null || game.completionScene == null) {
+             return 0;
+         }
+--- a/src/io/monazite/snakes/SisTransitionPalette.java
++++ b/src/io/monazite/snakes/SisTransitionPalette.java
+@@ -2,70 +2,41 @@
+ 
+ /* loaded from: classes.dex */
+ final class SisTransitionPalette {
+-    static final String FRAGMENT = "precision mediump float; varying mediump vec2 uv; uniform sampler2D source;uniform int mode,stepId;void main(){if(mode==9){gl_FragColor=texture2D(source,vec2(uv.x,1.-uv.y));return;}vec3 c=texture2D(source,uv).rgb;vec3 n=floor(floor(c*255.+.5)*.0625);float k=float(stepId);if(mode==1||mode==2)n=min(vec3(15.),n+(mode==1?k:15.-k));else{float f=mode==3?15.-k:k;if(f<15.)n=max(vec3(0.),floor((n*f-.5)/15.));}gl_FragColor=vec4(n*(16./255.),1.);}";
++    static final String FRAGMENT = "precision mediump float; varying mediump vec2 uv; uniform sampler2D source;uniform int mode,stepId;void main(){if(mode==9){gl_FragColor=texture2D(source,vec2(uv.x,1.-uv.y));return;}vec3 c=texture2D(source,uv).rgb;vec3 n=floor(floor(c*255.+.5)*.0625);float k=float(stepId);if(mode==1||mode==2)n=min(vec3(15.),n+(mode==1?k:15.-k));else{float f=mode==3?15.-k:k;if(f<15.)n=max(vec3(0.),floor((n*f-.5)/15.));}gl_FragColor=vec4(n/15.,1.);}";
+     static final int INK = 9;
+-    private int event;
+-    private int lastTick = -1;
+     private int mode;
+-    private Object owner;
+     private int step;
+ 
+-    SisTransitionPalette() {
++    static boolean deathActive(Game g) {
++        return g != null && g.respawn != null && (g.respawn.state == 10 || g.respawn.state == 3);
+     }
+ 
+-    void reset() {
+-        this.owner = null;
+-        this.lastTick = -1;
+-        this.step = 0;
+-        this.mode = 0;
+-        this.event = 0;
+-    }
+-
+-    int mode() {
+-        return this.mode;
+-    }
+-
+-    int step() {
+-        return this.step;
+-    }
+-
+-    void track(Object obj, int i, boolean z, boolean z2) {
+-        int i2;
+-        if (obj == null) {
+-            reset();
+-            return;
+-        }
+-        if (this.owner != obj || i < this.lastTick) {
+-            reset();
+-            this.owner = obj;
+-        }
+-        this.lastTick = i;
+-        if (z) {
+-            i2 = 4;
+-        } else {
+-            if (i >= (z2 ? 234 : 193)) {
+-                i2 = 3;
+-            } else if (i >= 65) {
+-                i2 = 2;
+-            } else {
+-                i2 = i >= 49 ? 1 : 0;
+-            }
+-        }
+-        if (i2 != this.event) {
+-            this.mode = i2;
+-            this.event = i2;
+-            this.step = 0;
+-        }
+-    }
+-
+-    void drawn() {
+-        if (this.mode != 0) {
+-            int i = this.step + 1;
+-            this.step = i;
+-            if (i == 16) {
+-                this.mode = 0;
+-                this.step = 0;
++    void reset() { mode = step = 0; }
++    int mode() { return mode; }
++    int step() { return step; }
++
++    // One sample per world update, independent of repeats, missing frames and refresh rate.
++    void sample(OrdinaryCompletionSequence finish, OriginalRespawnTimeline death, int introTick) {
++        reset();
++        if (finish != null) {
++            int phase = finish.phase, t = finish.phaseTicks;
++            if (phase == 1 || phase == 2) {
++                mode = phase;
++                // The field material flips after the first update of phase 2.
++                step = phase == 2 && t == 1 ? 0 : t;
++            } else if (phase == 5 && t >= 72) {
++                mode = 3;
++                step = t - 72;
+             }
++        } else if (death != null && death.state == 3) {
++            mode = 3;
++            step = 15;
++        } else if (death != null && death.state == 10) {
++            mode = death.phase == 0 ? 1 : death.phase == 1 ? 2 : death.phase == 5 ? 3 : 0;
++            if (mode != 0) step = death.tickInPhase;
++        } else if (introTick >= 0 && introTick < 16) {
++            mode = 4;
++            step = introTick;
+         }
+     }
+ }

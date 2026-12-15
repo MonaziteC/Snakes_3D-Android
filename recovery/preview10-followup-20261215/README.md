@@ -1,13 +1,25 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies five source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies six source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 5f44e92, apply only [campaign-frames.patch](campaign-frames.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 22701e6, apply only [sis-visuals.patch](sis-visuals.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+
+## SIS visual and transition fixes
+
+The reference is the decoded game payload with SHA-256 `b9c9898ca0e4bbb8f5f9b513d5a59e8f304acb1f97d42848c4d5a5ea0a34fb02`. Addresses below are hexadecimal payload offsets.
+
+* **Hunters.** 23a0c/23a18 load the two materials. 23af8–23b6c assigns 0xf00 to model IDs 9–11 and 23c08–23c48 assigns 0x80d7 to IDs 12–13. The pickup and snake bots select these families at 4a2cc and 4b650. 1d0cc forwards the material and 6eb94–6ebb0 separates the low 12 color bits from the high flags. Android uses red and green RGB bases with its own mesh lighting.
+* **Cell edges.** 40a44 calls 407c0 before drawing the snake. 40860–40a20 walks distinct positions in the 64-entry trail and draws up to five outlines via 0x121. The table at 767f4 is FFFF, FAAA, F888, F666, F444. The inset comes from 3db04–3df68. Use the native reservation and quarter stations where available, otherwise use the body cells. GLES line thickness scales with render width.
+* **Floor and walls.** 35d18, 35f3c–35f7c and 36d5c–36d94 switch the three floor batches between polygons and outlines. Wall triangles use separate color tables at 76360/763b4, indexed buffers set up at 35dd4–35de8 and submissions at 37a28/37a34. Preserve the port's solid wall materials on both faces. The Android outline pass omits dynamic colored objects and debris. Effects keep aging during the initial moving, full-color part of completion.
+* **Clock.** 2da28–2dc04 places the opening icon and digits at virtual y=114, then draws the localized unit in a full-width box at y=130. The coordinate conversion at 22c20/22c38 adds (32,56) on 240×320. The time award at 2ecbc–2eda4 uses three digits and a separate heading. Android centers the combined icon and digit row, retains the opening unit underneath and keeps the outgoing bonus digits next to the icon. The view selector uses a vector camera and the existing touch target.
+* **Timing.** Sample the 16-step palette from the current intro, completion or respawn phase. Repeated renders do not consume extra steps. The post-process expands RGB444 to the full display range. The first wireframe is covered by white. The final fade closes to black.
+
+`VisualTest` runs with the assembly command. It checks timing with repeated draws, ordinary and bonus settlement, death with and without lives, HUD placement, effect expiry, five distinct rim shades and the wall/floor geometry split. These are host checks. Device rendering and frame pacing require separate validation.
 
 ## Campaign-wide frame presentation
 
