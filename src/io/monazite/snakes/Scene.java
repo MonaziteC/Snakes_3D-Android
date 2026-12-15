@@ -113,6 +113,7 @@ final class Scene implements GLSurfaceView.Renderer {
     int transitionHudTex;
     private int briefingTex,briefingWidth,briefingHeight;
     private boolean briefingMaster;
+    private final BriefingCamera briefingCamera = new BriefingCamera();
     Object transitionInkOwner;
     GameViewport transitionInkViewport;
     int transitionMode;
@@ -6692,7 +6693,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 o[5]=((io.monazite.snakes.Scene)o[13]).vp; n[5]=0;
                 n[6]=(int)(((io.monazite.snakes.Scene)o[13]).width); o[6]=null;
                 n[7]=(int)(((io.monazite.snakes.Scene)o[13]).height); o[7]=null;
-                BriefingLayout.fit(vp,data,count,width,height,(int)n[1],(int)n[4]);
+                briefingCamera.apply((Game)o[68],(int)n[1],(int)n[4],vp,view);
                 n[5]=(int)((o[16] instanceof float[]?Float.floatToRawIntBits(((float[])o[16])[(int)n[2]]):((int[])o[16])[(int)n[2]])); o[5]=null;
                 n[2]=(int)(((io.monazite.snakes.Scene)o[13]).height); o[2]=null;
                 n[6]=(int)((o[16] instanceof float[]?Float.floatToRawIntBits(((float[])o[16])[(int)n[3]]):((int[])o[16])[(int)n[3]])); o[6]=null;
