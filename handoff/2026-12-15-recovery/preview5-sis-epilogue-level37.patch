@@ -1,0 +1,348 @@
+--- /dev/null
++++ b/src/io/monazite/snakes/SisEpilogue.java
+@@ -0,0 +1,43 @@
++package io.monazite.snakes;
++
++/** Original final-map state 8 -> 2 -> 9. Does not own progression or saves. */
++final class SisEpilogue {
++    private static final int[] FIRST_ID = {231,233,236,238};
++    private static final int[][] DELTA_Y = {{-20,0},{-30,-10,10},{-20,0},{-20,0}};
++    static final int OPENING=-2, WORLD=-1;
++    int phase=OPENING, phaseTick, yaw;
++    private int worldCallbacks;
++    private boolean done;
++
++    void endOpening() { phase=WORLD; }
++    void advancePlayedWorld() {
++        if (done || phase==OPENING) return;
++        if (phase==WORLD) {
++            // State 2: elapsed integer seconds must be >15 (0x269d8).
++            if (++worldCallbacks * 46874L >= 16_000_000L) phase=0;
++            return;
++        }
++        yaw=(yaw+(phase==0 ? 8 : 16))&4095;
++        if (++phaseTick == (phase==20 ? 96 : 16)) {
++            if (phase==20) done=true;
++            else { ++phase; phaseTick=0; }
++        }
++    }
++    boolean finished() { return done; }
++    int group() { return phase<5 || done ? -1 : (phase-5)/4; }
++    int lineCount() { return group()<0 ? 0 : DELTA_Y[group()].length; }
++    int lineId(int n) { return FIRST_ID[group()]+n; }
++    int lineY(int n) { return 80+DELTA_Y[group()][n]; }
++    int ink() {
++        if (group()<0) return 0;
++        if (phase==5 || phase==9 || phase==13 || phase==17) return phaseTick;
++        if (phase==8 || phase==12 || phase==16) return 15-phaseTick;
++        return 15;
++    }
++    // State 8: 0x2e268/0x2e1a4, independent from the ordinary opening status HUD.
++    static int openingInk(int phase, int tick) {
++        if (phase==1 && tick>=16) return tick>=32 ? 15 : tick&15;
++        if (phase==2 && tick<16) return 15-tick;
++        return 0;
++    }
++}
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -99,7 +99,9 @@
+                 && (game.rawMode == 3 && ("level-15".equals(game.levelName) || "level-16".equals(game.levelName))
+                     || game.rawMode == 7 && game.n == 64 && "level-17".equals(game.levelName));
+         if (auditedSquareRequested && !auditedSquare) throw new IllegalStateException("unverified square opening");
+-        if (!game.bonus && !game.training && !game.ending && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || game.nativeL07PreviewEnabled() && game.dirs == 6)) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && game.n == 64 && "level-26".equals(game.levelName) && game.nativeL26PreviewEnabled())))))) {
++        boolean authoredEpilogue = game.epilogue != null && "level-37".equals(game.levelName)
++                && game.rawMode == 2 && game.n == 32 && game.dirs == 4 && game.spawn==1199;
++        if (!game.bonus && !game.training && (!game.ending || authoredEpilogue) && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || game.nativeL07PreviewEnabled() && game.dirs == 6)) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && game.n == 64 && "level-26".equals(game.levelName) && game.nativeL26PreviewEnabled())))))) {
+             this.dirs = game.dirs == 4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
+             int i = game.spawn;
+             this.lastConfirmed = i;
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -1824,8 +1824,36 @@
+         this.angle = VisualMotion.angle(this.angle, stepAngle() * this.heading, f, 15.0f);
+     }
+ 
++    SisEpilogue epilogue;
++
++    void beginSisEpilogue() {
++        if (!this.ending || !"level-37".equals(this.levelName) || this.n!=32 || this.rawMode!=2
++                || this.dirs!=4 || this.spawn!=1199 || this.levelCamera!=6 || this.epilogue!=null)
++            return;
++        this.epilogue=new SisEpilogue();
++        enableNativeOpeningBodyTrial();
++        this.runtimeCamera=new RuntimeCamera(this,this.levelCamera,0);
++    }
++
+     void stepRound(float delta, int selected, boolean allowStart) {
+         RuntimeCamera camera=this.runtimeCamera;
++        if (this.epilogue!=null) {
++            if (this.epilogue.finished()) return;
++            // The final map has no pickups or foes. Reuse the ordinary native body’s Q14
++            // integration, not a scripted translation or a second presentation-only snake.
++            this.visualClock+=delta;
++            if (camera.opening()) {
++                this.nativeOpeningTrial.openingWorld();
++                camera.advanceWorldCamera(this,0);
++                if (!camera.opening()) { this.wait=false; this.epilogue.endOpening(); }
++            } else {
++                tick();
++                this.nativeOpeningTrial.advanceSettlement(false,0);
++                this.epilogue.advancePlayedWorld();
++                camera.advanceEpilogueCamera(this,this.epilogue.yaw);
++            }
++            return;
++        }
+         if (completionActive()) {
+             this.pickupRetirements.worldUpdate();
+             if (this.l26HeldTrial != null) stepL26Settlement(delta);
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -294,6 +294,10 @@
+         advanceWorldCamera(game, i, -1);
+     }
+ 
++    void advanceEpilogueCamera(Game game, int yawQ12) {
++        advanceWorldCamera(game,0,yawQ12);
++    }
++
+     void advanceDeathCamera(Game game, int i, int i2) {
+         advanceWorldCamera(game, i, i2);
+     }
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -183,7 +183,15 @@
+         return Math.max(0L, System.nanoTime() - this.presentationWorldStamp);
+     }
+ 
++    boolean showingSisEpilogue() {
++        return this.screen==END && this.game!=null && this.game.epilogue!=null;
++    }
++
++    // Keep END for all input, saving and HUD; only Scene sees a world rendering request.
++    int sceneScreen() { return showingSisEpilogue() ? PLAY : this.screen; }
++
+     private boolean worldActive() {
++        if (showingSisEpilogue()) return this.running && !this.renderProbe && !this.game.epilogue.finished();
+         if (settlementDemoFinished) return false;
+         if (this.running && this.screen == PLAY && this.game != null && !this.renderProbe && !this.game.over) {
+             if (this.game.completionActive()) {
+@@ -887,6 +895,7 @@
+         boolean z = this.game.ending;
+         int i2 = PLAY;
+         if (z) {
++            this.game.beginSisEpilogue();
+             this.screen = END;
+             if (!directPreviewEpilogue()) {
+                 record();
+@@ -2139,6 +2148,34 @@
+             }
+         }
+ 
++        private void drawSisEpilogue(Canvas canvas) {
++            SisEpilogue end=Main.this.game.epilogue;
++            RuntimeCamera.CanvasFit fit=RuntimeCamera.worldCanvas((float)getWidth()/getHeight());
++            float sy=fit.sy*getHeight()/320f;
++            float x=viewport.x(getWidth()*0.5f), top=(1f-fit.sy)*getHeight()*0.5f;
++            if (end.phase==SisEpilogue.OPENING) {
++                OriginalIntro intro=Main.this.game.runtimeCamera.chain.intro;
++                int shade=SisEpilogue.openingInk(intro.phase(),intro.counter())*17;
++                if (shade>0) {
++                    int color=0xff000000|shade*0x010101;
++                    String stage=Main.this.t(205).replace("%U","37");
++                    String name=Main.this.t(Main.this.game.nameId);
++                    text(canvas,stage,x,viewport.y(top+sy*10),13f*sy/unit,color,fit.sx*getWidth()/unit);
++                    text(canvas,name,x,viewport.y(top+sy*29),13f*sy/unit,color,fit.sx*getWidth()/unit);
++                }
++                return;
++            }
++            int shade=end.ink()*17;
++            if (shade>0) {
++                int color=0xff000000|shade*0x010101;
++                for(int j=0;j<end.lineCount();j++) {
++                    String value=Main.this.t(end.lineId(j));
++                    if (!value.startsWith("qtn_"))
++                        text(canvas,value,x,viewport.y(top+sy*end.lineY(j)),13f*sy/unit,color,fit.sx*getWidth()/unit);
++                }
++            }
++        }
++
+         void panels(Canvas canvas) {
+             SisMenu.draw(Main.this, canvas);
+         }
+@@ -2216,7 +2253,7 @@
+                         drawStatusScrimBeyondSafe(canvas);
+                     }
+                 } else {
+-                    drawMenuHeaderShade(canvas);
++                    if (!Main.this.showingSisEpilogue()) drawMenuHeaderShade(canvas);
+                 }
+                 canvas.translate(this.viewport.left, this.viewport.top);
+                 canvas.scale(this.unit, this.unit);
+@@ -2256,13 +2293,15 @@
+                         drawOpeningOverlay(canvas);
+                     }
+                 } else {
+-                    panels(canvas);
++                    if (Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())
++                        drawSisEpilogue(canvas);
++                    else panels(canvas);
+                 }
+                 Main.this.syncWorldClock();
+                 if (SisMenu.world(Main.this)) {
+                     Main.this.gl.requestRender();
+                 }
+-                if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT)) {
++                if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())) {
+                     postInvalidateOnAnimation();
+                 }
+             }
+--- a/src/io/monazite/snakes/SisMenu.java
++++ b/src/io/monazite/snakes/SisMenu.java
+@@ -79,7 +79,7 @@
+         else s.pages.render(c,s.elapsed);
+     }
+     static boolean world(Main m){
+-        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO;
++        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.showingSisEpilogue();
+     }
+     void selectBack(){
+         boolean progress=m.prefs.contains("at");
+--- a/src/io/monazite/snakes/SisPages.java
++++ b/src/io/monazite/snakes/SisPages.java
+@@ -333,7 +333,9 @@
+             if(win)label(t(213)+"    +"+((int)Math.ceil(m.game.time)*10),x,H*.43f,9,150*u,DIM,false);
+             label(t(214)+"    "+m.game.score,x,H*.525f,12,150*u,INK,true);
+             row(win?211:115,win?t(m.practice?195:68):tr("重试","Retry"),btm-24*u);row(118,btm);break;
+-        case END:prose(span(231,238),H*.37f,btm-22*u,9,true);row(118,btm);break;
++        case END:
++            if (!m.showingSisEpilogue()) prose(span(231,238),H*.37f,btm-22*u,9,true);
++            row(118,btm);break;
+         default:throw new IllegalStateException("Unexpected panel "+screen);
+         }
+         if(preferred>=0)initial=preferred;
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -3392,7 +3392,7 @@
+                 o[13]=o[67]; n[13]=0;
+                 o[0]=o[68]; n[0]=0;
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 n[14]=(int)(3L); o[14]=null;
+                 n[15]=(int)(0L); o[15]=null;
+                 n[12]=(int)(1L); o[12]=null;
+@@ -3400,7 +3400,7 @@
+             }
+             case 26: {
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 if ((!(n[1]==n[14] && o[1]==o[14]))) { pc2 = 40; continue; }
+             }
+             case 38: {
+@@ -3491,7 +3491,7 @@
+                 ((io.monazite.snakes.Scene)o[13]).probeHoleFaces=(int)n[15];
+                 ((io.monazite.snakes.Scene)o[13]).probeHole=(int)n[15];
+                 o[4]=((io.monazite.snakes.Scene)o[13]).host; n[4]=0;
+-                n[4]=(int)(((io.monazite.snakes.Main)o[4]).screen); o[4]=null;
++                n[4]=(int)(((io.monazite.snakes.Main)o[4]).sceneScreen()); o[4]=null;
+                 n[10]=(int)(4L); o[10]=null;
+                 if ((!(n[4]==n[10] && o[4]==o[10]))) { pc2 = 224; continue; }
+             }
+@@ -3666,7 +3666,7 @@
+             }
+             case 538: {
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 554; continue; }
+             }
+             case 550: {
+@@ -3679,12 +3679,12 @@
+             }
+             case 556: {
+                 o[2]=((io.monazite.snakes.Scene)o[13]).host; n[2]=0;
+-                n[2]=(int)(((io.monazite.snakes.Main)o[2]).screen); o[2]=null;
++                n[2]=(int)(((io.monazite.snakes.Main)o[2]).sceneScreen()); o[2]=null;
+                 if ((n[2]==n[9] && o[2]==o[9])) { pc2 = 588; continue; }
+             }
+             case 568: {
+                 o[2]=((io.monazite.snakes.Scene)o[13]).host; n[2]=0;
+-                n[2]=(int)(((io.monazite.snakes.Main)o[2]).screen); o[2]=null;
++                n[2]=(int)(((io.monazite.snakes.Main)o[2]).sceneScreen()); o[2]=null;
+                 if ((!(n[2]==n[10] && o[2]==o[10]))) { pc2 = 582; continue; }
+             }
+             case 580: {
+@@ -4079,7 +4079,7 @@
+                 n[3]=(int)(((io.monazite.snakes.Scene)o[13]).previousScreen); o[3]=null;
+                 n[37]=(int)(n[7]); o[37]=null;
+                 o[7]=((io.monazite.snakes.Scene)o[13]).host; n[7]=0;
+-                n[7]=(int)(((io.monazite.snakes.Main)o[7]).screen); o[7]=null;
++                n[7]=(int)(((io.monazite.snakes.Main)o[7]).sceneScreen()); o[7]=null;
+                 if ((n[3]==n[7] && o[3]==o[7])) { pc2 = 1428; continue; }
+             }
+             case 1418: {
+@@ -4125,7 +4125,7 @@
+             case 1518: {
+                 ((io.monazite.snakes.Scene)o[13]).cameraGame=((io.monazite.snakes.Game)o[0]);
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 ((io.monazite.snakes.Scene)o[13]).previousScreen=(int)n[1];
+                 ((io.monazite.snakes.Scene)o[13]).lastClock=Float.intBitsToFloat((int)n[6]);
+                 n[1]=Float.floatToRawIntBits(((io.monazite.snakes.Scene)o[13]).cameraDistance); o[1]=null;
+@@ -4380,7 +4380,7 @@
+                 retN=Float.floatToRawIntBits(((io.monazite.snakes.Game)o[68]).gridRowSpacing());
+                 n[10]=(int)(retN); o[10]=null;
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 n[2]=(int)(1L); o[2]=null;
+                 if ((!(n[1]==n[2] && o[1]==o[2]))) { pc2 = 2236; continue; }
+             }
+@@ -4451,7 +4451,7 @@
+             case 2290: {
+                 o[9]=o[2]; n[9]=0;
+                 o[2]=((io.monazite.snakes.Scene)o[13]).host; n[2]=0;
+-                n[2]=(int)(((io.monazite.snakes.Main)o[2]).screen); o[2]=null;
++                n[2]=(int)(((io.monazite.snakes.Main)o[2]).sceneScreen()); o[2]=null;
+                 n[3]=(int)(1L); o[3]=null;
+                 if ((!(n[2]==n[3] && o[2]==o[3]))) { pc2 = 2312; continue; }
+             }
+@@ -4640,7 +4640,7 @@
+                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRadius=Float.intBitsToFloat((int)n[1]);
+                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRow=Float.intBitsToFloat((int)n[10]);
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 n[2]=(int)(1L); o[2]=null;
+                 if ((!(n[1]==n[2] && o[1]==o[2]))) { pc2 = 2746; continue; }
+             }
+@@ -5095,7 +5095,7 @@
+             case 3576: {
+                 n[23]=(int)(n[11]); o[23]=null;
+                 o[11]=((io.monazite.snakes.Scene)o[13]).host; n[11]=0;
+-                n[11]=(int)(((io.monazite.snakes.Main)o[11]).screen); o[11]=null;
++                n[11]=(int)(((io.monazite.snakes.Main)o[11]).sceneScreen()); o[11]=null;
+                 n[36]=(int)(n[12]); o[36]=null;
+                 n[12]=(int)(1L); o[12]=null;
+                 pc2=(!(n[11]==n[12] && o[11]==o[12]))?3610:3598; continue;
+@@ -6165,7 +6165,7 @@
+             case 6248: {
+                 o[3]=((io.monazite.snakes.Game)o[0]).pickupRetirements; n[3]=0;
+                 o[4]=((io.monazite.snakes.Scene)o[13]).host; n[4]=0;
+-                n[4]=(int)(((io.monazite.snakes.Main)o[4]).screen); o[4]=null;
++                n[4]=(int)(((io.monazite.snakes.Main)o[4]).sceneScreen()); o[4]=null;
+                 n[9]=(int)(1L); o[9]=null;
+                 if ((!(n[4]==n[9] && o[4]==o[9]))) { pc2 = 6282; continue; }
+             }
+@@ -6541,7 +6541,7 @@
+             }
+             case 7238: {
+                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
+-                n[1]=(int)(((io.monazite.snakes.Main)o[1]).screen); o[1]=null;
++                n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
+                 pc2=(!(n[1]==n[12] && o[1]==o[12]))?7408:7252; continue;
+             }
+             case 7252: {
