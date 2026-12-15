@@ -1,1 +1,34 @@
+# Preview10 turn fixes
+
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies three source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+
+```sh
+export ANDROID_HOME=/path/to/android-sdk
+bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
+```
+
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. To update an existing checkout of the two-patch combination documented in [turn-combination.md](turn-combination.md), apply only [flat-hex-turn-frames.patch](flat-hex-turn-frames.patch) with `patch -p1`. The assembly script already applies all dependencies in order. Keep the standalone steady-only experiment separate.
+
+## Flat hex movement
+
+On ordinary same-face hex travel with native terrain mode 2 and camera mode 6 or 7, the ground had sub-tick translation while the snout tangent and camera yaw still stepped. Cache the two committed, head-relative mesh samples and rotate each cross-section as a unit. Interpolate the native camera sine/cosine pairs using the HUD phase, clamping at the committed endpoint if a HUD sample is late. Shortest periodic offsets use the actual hex row pitch. Soft hits keep presentation active. Hard-wall freezes, alternate presentation owners, and cutscenes retain their existing gates.
+
+Each cached section is computed once per continuous world tick. Skip ordinary flat floor tiles only when a conservative box is completely outside one clip plane. Walls, items, wireframes and curved surfaces keep their existing drawing paths.
+
+## Host replay
+
+The supplied recording shows level 08 in camera selection 2. TurnReplay drives the real game and mesh projection with scripted opposite inputs at steps 16 and 43, 48 ms world callbacks and a 1080 × 2410 viewport. The baseline is c192226 with both follow-up patches applied. These are reproducible simulated display samples. They do not measure handset FPS or GPU time.
+
+| Level 08, selection 2, regular HUD | Baseline | Patched |
+| --- | ---: | ---: |
+| 120 Hz, unchanged yaw samples in the two turn windows | 71/86 | 0/86 |
+| 120 Hz, largest yaw step | 12.67° | 2.27° |
+| 120 Hz, peak horizontal snout displacement | 32.04 px | 4.02 px |
+| 60 Hz, peak horizontal snout displacement | 32.04 px | 8.04 px |
+| 120 Hz, reverse route including soft impact | 143.57 px | 44.14 px |
+
+The soft impact still produces a fast rebound. For level 08 the replay tests both directions, selections 2 and 3, 60 and 120 Hz, and regular or deliberately delayed HUD samples. Levels 13, 20 and 21 have two additional runs each. Across all 22 runs the baseline and patched hashes of head cell, heading, units, score, tick, speed and progress match. The two level 21 peaks fall from 36.50/36.36 px to 2.97/2.83 px. Levels 13 and 20 retain the earlier results, including existing jumps. For a separate conservative culling test, 223,645 of 434,644 synthetic tile positions were rejected. All six vertices of each rejected tile shared an outside clip plane. This ratio is specific to the test grid.
+
+## Earlier standalone curved roll experiment
+
 Candidate only, not shipped. Base exact Preview10. Endpoint-preserving render-only roll interpolation during steady same-face mode7 on ordinary game path; SIP/SIS fixed-step coordinates and phase stay unchanged. L20 straight stationary-tile peak 47.85→9.56 at 120 Hz and 63.54→18.07 at 60 Hz software EGL. Signed seams and actual turn unchanged. A deliberately delayed HUD 60 Hz pre-turn sample still worsens peak 40.90→44.19, even with improved p90. Do not claim a complete or physical FPS fix. Patch SHA256 400f0e8b130bfe4c0e80041132969d7221ad0565014443603354c5128429e2fc; candidate DEX 1be279d1c4ab9fd86048d4aad8a5f44a4a19b0c6834f229ac79ad0348911ecb1.

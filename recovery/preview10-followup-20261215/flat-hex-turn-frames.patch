@@ -1,0 +1,257 @@
+--- /dev/null
++++ b/src/io/monazite/snakes/FlatTurnFrames.java
+@@ -0,0 +1,103 @@
++package io.monazite.snakes;
++
++import java.util.Arrays;
++
++/** Flat native mesh in head-relative coordinates. Two committed samples
++ * suffice even across a wrapped seam. No simulation state is written here. */
++final class FlatTurnFrames {
++    private static final int SLOTS=65, STRIDE=45;
++    private static final class Pose {
++        final float[] xyz=new float[SLOTS*STRIDE];
++        final int[][] mesh=new int[SLOTS][];
++    }
++    private Pose prior=new Pose(), current=new Pose();
++    private OriginalLiveOpeningBody owner;
++    private int tick;
++    private float phase, yawPhase;
++    private int hudSerial, sampledHud;
++    void hudAdvanced() { hudSerial++; }
++    float yawPhase() { return yawPhase; }
++    boolean active;
++
++    static int nearest(int delta,int period) {
++        return delta>period/2 ? delta-period : delta < -period/2 ? delta+period : delta;
++    }
++    // Mode 2 projects the floor in the y=0 plane at twice chart scale.
++    // Reject only if the whole bounding box is beyond one clip plane.
++    // HEX_RIM has max |x|=4096/4096 and |z|=4729/4096 in world units.
++    static boolean outsideFloor(float[] m,float x,float z) {
++        float w=m[3]*x+m[11]*z+m[15];
++        float maxW=w+1.01f*Math.abs(m[3])+1.16f*Math.abs(m[11])+.001f;
++        return Math.abs(m[0]*x+m[8]*z+m[12])>maxW+1.01f*Math.abs(m[0])+1.16f*Math.abs(m[8])
++            || Math.abs(m[1]*x+m[9]*z+m[13])>maxW+1.01f*Math.abs(m[1])+1.16f*Math.abs(m[9]);
++    }
++    void begin(OriginalLiveOpeningBody actor,int step,boolean adjacent,long elapsed,float accumulator) {
++        float next=elapsed/(float)OriginalWorldClock.PERIOD_NS;
++        // A GL frame can arrive without a new HUD sample. Advance only
++        // within the last committed pair, never past its endpoint.
++        if(owner==actor && adjacent && sampledHud==hudSerial && step-tick>=0 && step-tick<=1)
++            yawPhase=Math.min(1f,yawPhase+Math.max(0f,(step-tick)+next-phase));
++        else yawPhase=accumulator;
++        sampledHud=hudSerial;
++        if(owner!=actor || tick!=step || !adjacent) {
++            Pose old=prior;
++            prior=current;
++            current=old;
++            Arrays.fill(current.mesh,null);
++            if(owner!=actor || tick+1!=step || !adjacent)Arrays.fill(prior.mesh,null);
++            owner=actor;
++            tick=step;
++        }
++        phase=next;
++        active=true;
++    }
++    boolean cached(int slot,int[] mesh) { return current.mesh[slot]==mesh; }
++    void save(int slot,int[] mesh,float[] part,int offset) {
++        System.arraycopy(part,offset,current.xyz,slot*STRIDE,mesh.length);
++        current.mesh[slot]=mesh;
++    }
++    void draw(int slot,int[] mesh,float[] part,int offset) {
++        int base=slot*STRIDE;
++        float[] a=prior.xyz,b=current.xyz;
++        if(prior.mesh[slot]!=mesh || phase>=1f) {
++            System.arraycopy(b,base,part,offset,mesh.length);
++            return;
++        }
++        // The first pair straddles the section origin on every mesh.
++        // Interpolate that origin and rotate the entire section rigidly,
++        // so a changing tangent never shortens the snout or pinches a band.
++        float ax=(a[base]+a[base+3])*.5f, az=(a[base+2]+a[base+5])*.5f;
++        float bx=(b[base]+b[base+3])*.5f, bz=(b[base+2]+b[base+5])*.5f;
++        float ux=b[base+3]-bx,uz=b[base+5]-bz;
++        float vx=a[base+3]-ax,vz=a[base+5]-az;
++        if(ax==bx && az==bz && ux==vx && uz==vz) {
++            System.arraycopy(b,base,part,offset,mesh.length);
++            return;
++        }
++        float w=1f-phase;
++        float x=bx+w*(ax-bx),z=bz+w*(az-bz);
++        float cos=ux*(phase*ux+w*vx)+uz*(phase*uz+w*vz);
++        float sin=w*(ux*vz-uz*vx);
++        float norm=(float)Math.sqrt(cos*cos+sin*sin);
++        if((norm<1e-7f && ux*vx+uz*vz>=0f) || Math.abs(a[base+1]-b[base+1])>.01f) {
++            System.arraycopy(b,base,part,offset,mesh.length);
++            return;
++        }
++        if(ux*vx+uz*vz<0f) {
++            // A sharp bounce can exceed 90 degrees. Keep angular speed
++            // constant there instead of speeding up near the midpoint.
++            double angle=w*Math.atan2(ux*vz-uz*vx,ux*vx+uz*vz);
++            cos=(float)Math.cos(angle);
++            sin=(float)Math.sin(angle);
++        } else {
++            cos/=norm;
++            sin/=norm;
++        }
++        for(int i=0;i<mesh.length;i+=3) {
++            float dx=b[base+i]-bx,dz=b[base+i+2]-bz;
++            part[offset+i]=x+cos*dx-sin*dz;
++            part[offset+i+1]=b[base+i+1];
++            part[offset+i+2]=z+sin*dx+cos*dz;
++        }
++    }
++}
+--- a/src/io/monazite/snakes/OriginalView.java
++++ b/src/io/monazite/snakes/OriginalView.java
+@@ -104,7 +104,7 @@
+         return viewWithRotation(fields,rotation(fields,pitch,yaw,roll),i2,i3,i4);
+     }
+ 
+-    private static int[] betweenTerrainRolls(int from,int to,double u) {
++    private static int[] betweenRotations(int from,int to,double u,boolean yaw) {
+         int c0=OriginalIntro.trig(from,true),s0=OriginalIntro.trig(from,false);
+         int c1=OriginalIntro.trig(to,true),s1=OriginalIntro.trig(to,false);
+         int c=c0,s=s0;
+@@ -119,13 +119,23 @@
+             double norm=d==0?1:(a+(b-a)*u)/d;
+             c=(int)Math.round(cs*norm);s=(int)Math.round(ss*norm);
+         }
++        if(yaw)return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};
+         return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};
+     }
+ 
++    // Blend the actual native sine/cosine pairs. Looking up a rounded
++    // intermediate angle reintroduces quantization as the camera settles.
++    static int[] flatYaw(Fields f,int from,float phase) {
++        int[] m=betweenRotations(from,f.f180,phase,true);
++        if(f.f184!=0||f.f1b8!=0)m=compose(rz(f.f184+f.f1b8),m);
++        if(f.f17c!=0||f.f1b0!=0)m=compose(m,rx(f.f17c+f.f1b0));
++        return viewWithRotation(f,m,f.f168,f.f16c,f.f170);
++    }
++
+     static int[] steadyTerrainRoll(Fields f,int[] a,int[] b,long sub,long span,int x,int y,int z) {
+         if(sub<=0||sub>=span||a[5]==b[5])
+             return view108(f,a[3],a[4],sub>=span?b[5]:a[5],x,y,z);
+-        int[] m=betweenTerrainRolls(a[5]+f.f1b8,b[5]+f.f1b8,(double)sub/span);
++        int[] m=betweenRotations(a[5]+f.f1b8,b[5]+f.f1b8,(double)sub/span,false);
+         if(a[4]!=0||f.f1b4!=0) m=compose(m,ry(a[4]+f.f1b4));
+         if(a[3]!=0||f.f1b0!=0) m=compose(m,rx(a[3]+f.f1b0));
+         return viewWithRotation(f,m,x,y,z);
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -269,6 +269,7 @@
+                 this.firstPlayableHud = false;
+                 f = 0.0f;
+             }
++            flatTurns.hudAdvanced();
+             this.accumulator += Math.max(0.0f, f) * 21.333788f;
+             while (this.accumulator >= 1.0f) {
+                 this.accumulator -= 1.0f;
+@@ -318,6 +319,8 @@
+ 
+     private void advanceWorldCamera(Game game, int i, int i2) {
+         this.renderYawActive = false;
++        cameraYawFrom=chain.camera.view.f180;
++        cameraYawMode=opening()||selection!=i ? -1 : chain.camera.mode;
+         this.visualRawYaw = VisualMotion.angle(this.visualRawYaw, rawYawRadians(game), 0.046874f, 15.0f);
+         sample(game);
+         int iMode = mode(i);
+@@ -390,6 +393,8 @@
+     private int flatFromX,flatFromZ,flatToX,flatToY,flatToZ;
+     private float flatViewShiftX,flatViewShiftZ;
+     private boolean flatDisplayEase;
++    final FlatTurnFrames flatTurns=new FlatTurnFrames();
++    private int cameraYawFrom, cameraYawMode=-1;
+ 
+     // Flat native rounds build ground in a chart relative to the committed
+     // head, which otherwise changes only once per world callback. Shift the
+@@ -402,7 +407,8 @@
+                 owner.sourceFace()!=owner.reservedFace() || ageNs<0 || opening() ||
+                 (mode!=6&&mode!=7) || game.wait||game.launching||game.bonus||
+                 game.training||game.ending||game.dying()||game.done||game.over||
+-                game.respawn!=null||game.flip!=0f||game.peek!=0f||game.hitTint>0f||
++                game.respawn!=null||game.flip!=0f||game.peek!=0f||
++                (game.hitTint>0f && (game.dirs!=6 || owner.onFrozenHardWallPose()))||
+                 this.chain.camera.view.f1b4!=0||game.ticks-game.presentationHardWallTick<=2) {
+             flatDisplayOwner=null;
+             flatDisplayEase=false;
+@@ -411,15 +417,31 @@
+         OriginalLiveOpeningBody.Point p=owner.pose();
+         int t=game.ticks;
+         if(owner!=flatDisplayOwner || mode!=flatDisplayMode || t!=flatDisplayTick) {
++            int dx=p.x-flatToX,dz=p.z-flatToZ;
++            if(game.dirs==6) {
++                dx=FlatTurnFrames.nearest(dx,game.n<<12);
++                dz=FlatTurnFrames.nearest(dz,OriginalLiveOpeningBody.chartZPeriod(game));
++            }
+             flatDisplayEase=owner==flatDisplayOwner && mode==flatDisplayMode &&
+                     flatDisplayTick!=Integer.MIN_VALUE && t==flatDisplayTick+1 && p.y==flatToY &&
+-                    Math.abs(p.x-flatToX)+Math.abs(p.z-flatToZ)<=4096;
+-            flatFromX=flatToX;flatFromZ=flatToZ;
++                    Math.abs(dx)+Math.abs(dz)<=4096;
++            flatFromX=p.x-dx;flatFromZ=p.z-dz;
+             flatToX=p.x;flatToY=p.y;flatToZ=p.z;
+             flatDisplayOwner=owner;flatDisplayTick=t;flatDisplayMode=mode;
+         }
+-        if(!flatDisplayEase)return;
+         long age=Math.min(ageNs,CURVED_FRAME_NS);
++        if(game.dirs==6 && owner.apronRenderRing()==null) {
++            flatTurns.begin(owner,t,flatDisplayEase,age,accumulator);
++            // Interpolate two actual camera samples, including the settling
++            // frames after the last turn. Never run the tracking filter twice.
++            if(cameraYawMode==mode && flatDisplayEase) {
++                int delta=OriginalView.angleDelta(cameraYawFrom,chain.camera.view.f180);
++                if(delta!=0 && Math.abs(delta)<1024)
++                    curvedView=OriginalView.flatYaw(chain.camera.view,cameraYawFrom,flatTurns.yawPhase());
++                renderYawActive=false;
++            }
++        }
++        if(!flatDisplayEase)return;
+         flatViewShiftX=(float)((flatToX-flatFromX)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
+         flatViewShiftZ=(float)((flatToZ-flatFromZ)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
+         bodyOffsetX=-flatViewShiftX;bodyOffsetZ=-flatViewShiftZ;
+@@ -435,6 +457,7 @@
+         int mode=this.chain.camera.mode;
+         bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
+         liveTurnDisplay.clear();
++        flatTurns.active=false;
+         flatViewShiftX=flatViewShiftZ=0f;
+         if (this.terrain.mode==2) {
+             presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -689,6 +689,8 @@
+             terrainRing(f, f2, 0.0f, i, z);
+             return;
+         }
++        if(z && nativeTerrainPass && !selectionPreview && original!=null &&
++                original.flatTurns.active && FlatTurnFrames.outsideFloor(vp,2f*f,2f*f2))return;
+         OriginalFloorSurface.Mesh meshOrdinary = OriginalFloorSurface.ordinary(z);
+         int iDarkRgb = OriginalFloorSurface.darkRgb(i);
+         int i2 = 0;
+@@ -1223,7 +1225,21 @@
+         return game.gridZ(i) * (game.dirs == 6 ? 3547 : 4096);
+     }
+ 
+-    private void liveSection(Game game, OriginalLiveOpeningBody originalLiveOpeningBody, int[] iArr, int i, int i2) {
++    private void liveSection(Game game, OriginalLiveOpeningBody body, int[] mesh, int offset, int back) {
++        FlatTurnFrames frames=original.flatTurns;
++        if(!frames.active) {
++            committedSection(game,body,mesh,offset,back);
++            return;
++        }
++        int slot=mesh==SnakeMesh.TAIL ? 64 : back;
++        if(!frames.cached(slot,mesh)) {
++            committedSection(game,body,mesh,offset,back);
++            frames.save(slot,mesh,part,offset);
++        }
++        frames.draw(slot,mesh,part,offset);
++    }
++
++    private void committedSection(Game game, OriginalLiveOpeningBody originalLiveOpeningBody, int[] iArr, int i, int i2) {
+         float fSin;
+         float f;
+         float fLocalBodyTilt;
