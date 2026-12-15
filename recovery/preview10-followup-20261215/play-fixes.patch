@@ -1,0 +1,1248 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -76,8 +76,6 @@
+     int chapter;
+     String[] english;
+     // Scene retains legacy private diagnostic readers, but shipping has no writer or entry.
+-    static final int frameProbeCase = 0;
+-    static final Game frameProbeGame = null;
+     Game game;
+     GLSurfaceView gl;
+     Hud hud;
+@@ -99,7 +97,6 @@
+     int returnTo;
+     boolean running;
+     Scene scene;
+-    volatile SceneFrameCadence frameCadence;
+     volatile int screen;
+     int selection;
+     boolean sfx;
+@@ -125,6 +122,15 @@
+     Map<String, Bitmap> images = new HashMap();
+     final TouchControls controls = new TouchControls();
+     final String[] tracks = {"ambient_1", "ambient_extras_2", "ambient_melody_3", "ambient_melody_beat_4", "light_beat_5", "med_beat_6", "full_beat_seq_7"};
++    private final PlayLoops playLoops = new PlayLoops(new PlayLoops.Output() {
++        public int start(String key) {
++            Integer sample = samples.get(key);
++            if (sample == null) return 0;
++            float gain = volume * .09f;
++            return sound.play(sample, gain, gain, 1, -1, 1f);
++        }
++        public void stop(int stream) { sound.stop(stream); }
++    });
+     private final ChannelPickupAudio channelPickupAudio = new ChannelPickupAudio();
+     private final CompletionScoreAudio completionScoreAudio = new CompletionScoreAudio();
+     private final CompletionScoreAudio.Streams completionScoreStreams = new CompletionScoreAudio.Streams() { // from class: io.monazite.snakes.Main.1
+@@ -170,21 +176,6 @@
+         return Math.max(0L, System.nanoTime() - this.presentationWorldStamp);
+     }
+ 
+-    // Timings for the opt-in build only. Existing Main monitor owns recorder state.
+-    boolean cadenceEligible(Game g) {
+-        return running && screen == PLAY
+-            && g != null && !g.bonus && !g.training && !g.ending
+-            && g.runtimeCamera != null && !g.runtimeCamera.opening()
+-            && !g.launching && !g.wait && !g.done && !g.over && !g.dying()
+-            && g.respawn == null && g.flip == 0f
+-            && g.ticks-g.presentationHardWallTick>2;
+-    }
+-
+-    long cadenceWorldAge(Game g, long sampledNs) {
+-        return g == presentationGame && g.runtimeCamera == presentationCamera
+-            && presentationWorldStamp != 0 ? sampledNs - presentationWorldStamp : -1L;
+-    }
+-
+     boolean showingSisEpilogue() {
+         return this.screen==END && this.game!=null && this.game.epilogue!=null;
+     }
+@@ -216,6 +207,7 @@
+         }
+         this.pendingWorldTick = null;
+         this.worldClock.pause();
++        playLoops.stop();
+         this.presentationWorldStamp = 0L;
+         stopChannelPickupSound();
+         this.completionScoreAudio.sync(this.game, false, this.completionScoreStreams);
+@@ -223,6 +215,7 @@
+ 
+     /* JADX INFO: Access modifiers changed from: private */
+     public void syncWorldClock() {
++        playLoops.sync(game, running && screen == PLAY && sfx);
+         if (!worldActive()) {
+             if (this.pendingWorldTick != null) {
+                 stopWorldClock();
+@@ -279,6 +272,7 @@
+         this.previousWorldNs = jDeadline;
+         postWorldTick();
+         tickWorldAndOpening(fMin);
++        playLoops.sync(game, running && screen == PLAY && sfx);
+         this.presentationWorldStamp = jDeadline;
+         this.presentationGame = this.game;
+         this.presentationCamera = this.game.runtimeCamera;
+@@ -634,7 +628,6 @@
+     protected void onPause() {
+       synchronized (this) {
+         running = false;
+-        if (frameCadence != null) frameCadence.finishWindow();
+         stopWorldClock();
+         if (screen == PLAY) pauseGame();
+       }
+@@ -752,7 +745,7 @@
+         }
+         this.chapter = Integer.parseInt(str2.substring(HELP, COMPLETE));
+         this.screen = PLAY;
+-        this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingOrdinary(this.order, this.index);
++        this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingStage(this.order, this.index);
+         this.game.enableOriginalWhitePreview(str2);
+         configureCampaignOpening(this.game, str2);
+         this.game.runtimeCamera = new RuntimeCamera(this.game, this.game.levelCamera, this.camera);
+@@ -836,69 +829,6 @@
+         this.screen = PAUSE;
+     }
+ 
+-    static final int SAVE_CADENCE_LOG = 0x631;
+-    private String pendingCadenceExport;
+-    synchronized void toggleCadenceLog() {
+-        if (frameCadence == null) {
+-            LocalFrameLog.clear();
+-            frameCadence = new SceneFrameCadence();
+-        } else {
+-            frameCadence.finishWindow();
+-            frameCadence = null;
+-        }
+-    }
+-    boolean cadenceLogVisible() { return frameCadence != null || LocalFrameLog.hasData(); }
+-
+-    synchronized void chooseCadenceFile() {
+-        if (frameCadence != null) frameCadence.finishWindow();
+-        if (!LocalFrameLog.hasData()) {
+-            android.widget.Toast.makeText(this,tr("还没有记录，先正常玩几秒。","Play for a few seconds first."),android.widget.Toast.LENGTH_LONG).show();
+-            return;
+-        }
+-        android.content.Intent save = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT);
+-        save.addCategory(android.content.Intent.CATEGORY_OPENABLE);
+-        save.setType("text/plain");
+-        save.putExtra(android.content.Intent.EXTRA_TITLE,"Snakes-FPS-log.txt");
+-        save.putExtra(android.content.Intent.EXTRA_LOCAL_ONLY,true);
+-        // Freeze a detached copy before the picker pauses the Activity.
+-        pendingCadenceExport=LocalFrameLog.snapshot();
+-        try { startActivityForResult(save,SAVE_CADENCE_LOG); }
+-        catch(android.content.ActivityNotFoundException ex) {
+-            pendingCadenceExport=null;
+-            android.widget.Toast.makeText(this,tr("此设备没有可用的文件保存器。","No document picker is installed."),android.widget.Toast.LENGTH_LONG).show();
+-        }
+-    }
+-
+-    @Override protected void onActivityResult(int request,int result,android.content.Intent data) {
+-        super.onActivityResult(request,result,data);
+-        // Do not read any other Intent extras or request storage/account permissions.
+-        if(request!=SAVE_CADENCE_LOG)return;
+-        final String report=pendingCadenceExport;
+-        pendingCadenceExport=null;
+-        if(result!=RESULT_OK || data==null || data.getData()==null || report==null || report.isEmpty())return;
+-        final android.net.Uri uri=data.getData();
+-        if (!"content".equals(uri.getScheme())) return;
+-        new Thread(() -> {
+-            boolean success=false;
+-            try (java.io.OutputStream out=getContentResolver().openOutputStream(uri,"wt")) {
+-                if (out!=null) {
+-                    out.write(report.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+-                    out.flush();
+-                    success=true;
+-                }
+-            } catch (java.io.IOException | RuntimeException ex) {
+-                success=false;
+-            }
+-            final boolean ok=success;
+-            runOnUiThread(() -> {
+-                if(!isDestroyed()) android.widget.Toast.makeText(this,ok?
+-                  tr("帧率日志已保存，未上传。","FPS log saved locally."):
+-                  tr("保存没成功，可以再试一次。","Could not save the FPS log. Try again."),
+-                  android.widget.Toast.LENGTH_LONG).show();
+-            });
+-        },"SnakesLocalLogSave").start();
+-    }
+-
+     void camera() {
+         this.camera = (this.camera + PLAY) % OPTIONS;
+         this.prefs.edit().putInt("cam", this.camera).apply();
+@@ -1601,7 +1531,7 @@
+         }
+ 
+         private void drawOpeningOverlay(Canvas c) {
+-          if(game.bonus || game.training || game.ending)return;
++          if(game.training || game.ending)return;
+           OriginalIntro intro=game.runtimeCamera.chain.intro;
+           int phase=intro.phase(), tick=intro.counter();
+           int title=OriginalOpeningOverlay.titleShade(phase,tick);
+@@ -1623,11 +1553,11 @@
+           try {
+             if(title>=0){
+               String name=t(game.nameId);
+-              openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
++              openingLabel(c,game.bonus ? t(206) : t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
+                   OpeningTextSlots.TITLE,title);
+               if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
+             }
+-            if(guide>=0){
++            if(guide>=0 && !game.bonus){
+               openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
+               openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
+             }
+@@ -1768,14 +1698,13 @@
+             return this.cachedPlayStatus;
+         }
+ 
+-        private boolean ordinaryPlayStatus() {
+-            return !game.bonus && !game.training && !game.ending && !game.wait && !game.done
+-                    && !game.over && !game.dying() && game.respawn==null;
++        private boolean livePlayStatus() {
++            return game.livePlayStatus();
+         }
+ 
+         private boolean showLegacyPowerBadge() {
+             return game.power != 0 && (game.power != Main.PLAY ||
+-                    (!ordinaryPlayStatus() && !game.dying() && game.respawn == null
++                    (!livePlayStatus() && !game.dying() && game.respawn == null
+                             && !game.done && !game.over));
+         }
+ 
+@@ -1783,7 +1712,7 @@
+           float clockSize=28;
+           originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+               p.clockLeft,p.clockTop,clockSize,15);
+-          if (!ordinaryPlayStatus()) {
++          if (!livePlayStatus()) {
+             hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
+                 p.centerY,56,game.time<10?0xffff7451:white);
+           } else if (game.power==Main.PLAY) {
+@@ -1844,7 +1773,7 @@
+             numbers(canvas, Main.this.game.score, playScorePlacement.digitsX, playScorePlacement.top, Main.HIGH, 17.0f);
+             this.hudVectors.scoreMultiplier(canvas, PlayScorePlacement.multiplier(Main.this.game.multi), playScorePlacement.multiX - 19.0f, playScorePlacement.top, 38.0f, -11276801);
+             if (!Main.this.game.dying() && Main.this.game.respawn == null) {
+-                float scoreBaseline=ordinaryPlayStatus() ? playScorePlacement.top+OriginalHudVectors.digitInkBaseline(17f,17f*.94f) : Float.NaN;
++                float scoreBaseline=livePlayStatus() ? playScorePlacement.top+OriginalHudVectors.digitInkBaseline(17f,17f*.94f) : Float.NaN;
+                 this.recoveredEffects.overlay(Main.this.game, canvas, this.hudVectors, this.W, this.H, f2+fBarHeight, scoreBaseline);
+             }
+             drawEvolver(canvas, openingHudPlacementOpeningPlacement.barX, f2, fBarWidth, fBarHeight, Main.this.game.bonus ? Main.this.game.time / Main.this.game.limit : Math.max(0.0f, 1.0f - ((float) Main.this.game.progress / Main.this.game.target)));
+@@ -1945,7 +1874,7 @@
+                 canvas.translate(openingHudPlacementOpeningPlacement.originalLeft, openingHudPlacementOpeningPlacement.originalTop);
+                 canvas.scale(openingHudPlacementOpeningPlacement.scale, openingHudPlacementOpeningPlacement.scale);
+                 if (ordinaryCompletionSequence.phase == Main.PAUSE) {
+-                    completionTitle(canvas, Main.this.t(211), 84, ordinaryCompletionSequence.headerShade());
++                    completionTitle(canvas, Main.this.t(game.bonus ? 212 : 211), 84, ordinaryCompletionSequence.headerShade());
+                     openingSprite(canvas, "clock", ordinaryCompletionSequence.preTransferClockFrame(), Main.OVER, 3.0f, 294.0f, 22.0f, 22.0f, 15);
+                 } else if (ordinaryCompletionSequence.phase == Main.SELECT) {
+                     completionTitle(canvas, Main.this.t(213), 84, ordinaryCompletionSequence.headerShade());
+@@ -2070,8 +1999,6 @@
+ 
+         @Override // android.view.View
+         protected void onDraw(Canvas canvas) {
+-            SceneFrameCadence cadence = Main.this.frameCadence;
+-            long hudEntry = cadence == null ? 0L : System.nanoTime();
+             synchronized (Main.this) {
+                 long jNanoTime = System.nanoTime();
+                 float fMin = this.last == 0 ? Main.MENU : Math.min(0.09f, (jNanoTime - this.last) * 1.0E-9f);
+@@ -2159,40 +2086,7 @@
+                     else panels(canvas);
+                 }
+                 Main.this.syncWorldClock();
+-                if (SisMenu.world(Main.this)) {
+-                    boolean measured = cadence != null && Main.this.cadenceEligible(Main.this.game);
+-                    long requestNs = measured ? System.nanoTime() : 0L;
+-                    Main.this.gl.requestRender();
+-                    if (measured) {
+-                        Game g = Main.this.game;
+-                        cadence.level(g);
+-                        cadence.context(g.levelName,g.nativeOpeningBody()!=null,
+-                            g.runtimeCamera.chain.camera.mode,Main.this.scene.width,Main.this.scene.height);
+-                        cadence.hud(g.units, hudEntry, jNanoTime, requestNs);
+-                        if (cadence.wantsDisplay()) {
+-                            android.view.Display display = getDisplay();
+-                            if (display != null) {
+-                                android.view.Display.Mode current = display.getMode();
+-                                float bestAtSize = current.getRefreshRate();
+-                                for (android.view.Display.Mode mode : display.getSupportedModes()) {
+-                                    if (mode.getPhysicalWidth() == current.getPhysicalWidth()
+-                                        && mode.getPhysicalHeight() == current.getPhysicalHeight()) {
+-                                        bestAtSize = Math.max(bestAtSize, mode.getRefreshRate());
+-                                    }
+-                                }
+-                                cadence.display(current.getModeId(), current.getRefreshRate(),
+-                                    display.getRefreshRate(), bestAtSize,
+-                                    Main.this.getApplicationInfo().category);
+-                            }
+-                        }
+-                    } else if (cadence != null) {
+-                        cadence.finishWindow();
+-                        cadence.suspend();
+-                    }
+-                } else if (cadence != null) {
+-                    cadence.finishWindow();
+-                    cadence.suspend();
+-                }
++                if (SisMenu.world(Main.this)) Main.this.gl.requestRender();
+                 if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())) {
+                     postInvalidateOnAnimation();
+                 }
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -40,13 +40,11 @@
+     float cameraPeek;
+     private int completionLightUniform;
+     int count;
+-    boolean countProbeMap;
+     private Game deathTerrainOwner;
+     private OriginalRespawnTimeline deathTerrainSequence;
+     private boolean deathTerrainWritten;
+     int drawFace;
+     int fog;
+-    SceneFramePerfProbe framePerfProbe;
+     int height;
+     RuntimeCamera historyCamera;
+     int historyDecay;
+@@ -61,7 +59,6 @@
+     int historyY;
+     final Main host;
+     float lastClock;
+-    String lastProbeFrame;
+     int lineCount;
+     int mat;
+     int modelView;
+@@ -69,13 +66,6 @@
+     boolean nativeTerrainPass;
+     RuntimeCamera original;
+     RuntimeCamera.CanvasFit originalCanvas;
+-    int probeChannel;
+-    int probeEnergy;
+-    int probeHole;
+-    int probeHoleFaces;
+-    int probeMax;
+-    int probeWallHard;
+-    int probeWallSoft;
+     int program;
+     Game renderedGame;
+     int rgb;
+@@ -370,7 +360,7 @@
+             if (game.completionActive() || SisTransitionPalette.deathActive(game)) {
+                 return true;
+             }
+-            if (!game.bonus && game.runtimeCamera != null && game.runtimeCamera.opening()) {
++            if (game.runtimeCamera != null && game.runtimeCamera.opening()) {
+                 return true;
+             }
+         }
+@@ -3234,12 +3224,12 @@
+         }
+     }
+ 
+-    private static boolean pickupShadow(int i) {
+-        return (i == 0 || i == 2 || PickupMesh.isGiant(i)) ? false : true;
++    static boolean pickupShadow(int i) {
++        // A shield uses the normal floor, for both authored and dropped pickups.
++        return i != 0 && i != 2 && i != 5 && !PickupMesh.isGiant(i);
+     }
+ 
+     void pickup(int i, float f, float f2, float f3, float f4, int i2) {
+-        int i3 = this.count;
+         int i4 = 3;
+         if (i == 5) {
+             mesh("sheild", f, f2 + 0.58f, f3, f4 * 2.0f, 0.86f, 3272191, 0.0f);
+@@ -3289,13 +3279,6 @@
+                 this.original.endCell();
+             }
+         }
+-        if (this.countProbeMap && this.count > i3) {
+-            if (i == 0) {
+-                this.probeEnergy++;
+-            } else if (i == 1 || i == 3) {
+-                this.probeMax++;
+-            }
+-        }
+     }
+ 
+     void includePreviewPoint(float f, float f2, float f3) {
+@@ -3385,10 +3368,6 @@
+         }
+     }
+ 
+-    void render(Game game) {
+-        render(game, null);
+-    }
+-
+     /* JADX WARN: Removed duplicated region for block: B:179:0x0321  */
+     /* JADX WARN: Removed duplicated region for block: B:180:0x0323  */
+     /* JADX WARN: Removed duplicated region for block: B:183:0x0389  */
+@@ -3437,12 +3416,11 @@
+         To view partially-correct add '--show-bad-code' argument
+     */
+     /* Accepted 13c DEX reference control flow, not performance qualified (render). */
+-    private void render(Game g, SceneFramePerfProbe probe) {
++    void render(Game g) {
+         hasCellRims=false;
+         this.auditedDisplay.owner=null;
+         SceneDexRegs state=new SceneDexRegs(70);
+         state.o[67]=this; state.o[68]=g;
+-        state.o[69]=probe;
+         int pc2=0;
+         while (pc2 >= 0) {
+             switch (pc2 >>> 9) {
+@@ -3557,27 +3535,6 @@
+                 ((java.util.ArrayList)o[4]).clear();
+                 ((io.monazite.snakes.Scene)o[13]).renderedGame=((io.monazite.snakes.Game)o[0]);
+                 o[4]=((io.monazite.snakes.Scene)o[13]).host; n[4]=0;
+-                o[4]=((io.monazite.snakes.Main)o[4]).frameProbeGame; n[4]=0;
+-                if ((!(n[4]==n[0] && o[4]==o[0]))) { pc2 = 172; continue; }
+-            }
+-            case 168: {
+-                n[4]=(int)(n[12]); o[4]=null;
+-                pc2=174; continue;
+-            }
+-            case 172: {
+-                n[4]=(int)(n[15]); o[4]=null;
+-                // Direct fall-through to 174
+-            }
+-            case 174: {
+-                ((io.monazite.snakes.Scene)o[13]).countProbeMap=n[4]!=0;
+-                ((io.monazite.snakes.Scene)o[13]).probeChannel=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeMax=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeEnergy=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeWallSoft=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeWallHard=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeHoleFaces=(int)n[15];
+-                ((io.monazite.snakes.Scene)o[13]).probeHole=(int)n[15];
+-                o[4]=((io.monazite.snakes.Scene)o[13]).host; n[4]=0;
+                 n[4]=(int)(((io.monazite.snakes.Main)o[4]).sceneScreen()); o[4]=null;
+                 n[10]=(int)(4L); o[10]=null;
+                 if ((!(n[4]==n[10] && o[4]==o[10]))) { pc2 = 224; continue; }
+@@ -5228,19 +5185,7 @@
+                 if ((!(n[11]==0 && o[11]==null))) { pc2 = 3686; continue; }
+             }
+             case 3622: {
+-                n[1]=(((io.monazite.snakes.Scene)o[13]).countProbeMap)?1:0; o[1]=null;
+-                if ((n[1]==0 && o[1]==null)) { pc2 = 3656; continue; }
+-            }
+-            case 3630: {
+-                n[1]=(int)(((io.monazite.snakes.Scene)o[13]).probeHole); o[1]=null;
+-                n[2]=(int)(1L); o[2]=null;
+-                n[1]=(int)(((int)n[1]) + ((int)n[2])); o[1]=null;
+-                ((io.monazite.snakes.Scene)o[13]).probeHole=(int)n[1];
+-                n[1]=(int)(((io.monazite.snakes.Scene)o[13]).probeHoleFaces); o[1]=null;
+-                n[3]=(int)(((int)n[2]) << ((int)n[6])); o[3]=null;
+-                n[1]=(int)(((int)n[1]) | ((int)n[3])); o[1]=null;
+-                ((io.monazite.snakes.Scene)o[13]).probeHoleFaces=(int)n[1];
+-                // Direct fall-through to 3656
++                pc2=3656; continue;
+             }
+             case 3656: {
+                 n[10]=(int)(n[6]); o[10]=null;
+@@ -5392,26 +5337,6 @@
+                 n[3]=(int)(n[32]); o[3]=null;
+                 n[5]=(int)(n[12]); o[5]=null;
+                 ((io.monazite.snakes.Scene)o[1]).terrainWall(Float.intBitsToFloat((int)n[2]), Float.intBitsToFloat((int)n[3]), (int)n[4], n[5]!=0, n[6]!=0);
+-                n[1]=(((io.monazite.snakes.Scene)o[13]).countProbeMap)?1:0; o[1]=null;
+-                if ((n[1]==0 && o[1]==null)) { pc2 = 4104; continue; }
+-            }
+-            case 4066: {
+-                retN=(((io.monazite.snakes.Game)o[0]).solid((int)n[11]))?1:0;
+-                n[1]=(int)(retN); o[1]=null;
+-                if ((n[1]==0 && o[1]==null)) { pc2 = 4092; continue; }
+-            }
+-            case 4078: {
+-                n[1]=(int)(((io.monazite.snakes.Scene)o[13]).probeWallHard); o[1]=null;
+-                n[2]=(int)(1L); o[2]=null;
+-                n[1]=(int)(((int)n[1]) + ((int)n[2])); o[1]=null;
+-                ((io.monazite.snakes.Scene)o[13]).probeWallHard=(int)n[1];
+-                pc2=4104; continue;
+-            }
+-            case 4092: {
+-                n[2]=(int)(1L); o[2]=null;
+-                n[1]=(int)(((io.monazite.snakes.Scene)o[13]).probeWallSoft); o[1]=null;
+-                n[1]=(int)(((int)n[1]) + ((int)n[2])); o[1]=null;
+-                ((io.monazite.snakes.Scene)o[13]).probeWallSoft=(int)n[1];
+                 pc2=4104; continue;
+             }
+             default: throw new AssertionError("bad accepted Scene PC "+pc2);
+@@ -5689,14 +5614,7 @@
+                 if (((int)n[1] <= (int)n[2])) { pc2 = 4966; continue; }
+             }
+             case 4748: {
+-                n[1]=(((io.monazite.snakes.Scene)o[13]).countProbeMap)?1:0; o[1]=null;
+-                if ((n[1]==0 && o[1]==null)) { pc2 = 4766; continue; }
+-            }
+-            case 4756: {
+-                n[1]=(int)(((io.monazite.snakes.Scene)o[13]).probeChannel); o[1]=null;
+-                n[1]=(int)(((int)n[1]) + ((int)n[2])); o[1]=null;
+-                ((io.monazite.snakes.Scene)o[13]).probeChannel=(int)n[1];
+-                // Direct fall-through to 4766
++                pc2=4766; continue;
+             }
+             case 4766: {
+                 n[1]=(int)(((io.monazite.snakes.Game.Rule)o[7]).progress); o[1]=null;
+@@ -6638,7 +6556,7 @@
+                 // Direct fall-through to 7166
+             }
+             case 7166: {
+-                pc2=(n[69]==0 && o[69]==null)?7176:7170; continue;
++                pc2=7176; continue;
+             }
+             default: throw new AssertionError("bad accepted Scene PC "+pc2);
+             }
+@@ -6652,10 +6570,6 @@
+         while (pc2 >= 7168 && pc2 < 7680) {
+             try {
+             switch(pc2) {
+-            case 7170: {
+-                ((io.monazite.snakes.SceneFramePerfProbe)o[69]).geometryBuilt();
+-                pc2=7176; continue;
+-            }
+             case 7176: {
+                 o[1]=((io.monazite.snakes.Scene)o[13]).buf; n[1]=0;
+                 retO=((java.nio.FloatBuffer)o[1]).clear();
+@@ -6670,10 +6584,6 @@
+                 retO=((java.nio.FloatBuffer)o[1]).position((int)n[4]);
+                 o[1]=retO; n[1]=0;
+                 o[1]=((java.nio.FloatBuffer)o[1]); n[1]=0;
+-                pc2=(n[69]==0 && o[69]==null)?7238:7232; continue;
+-            }
+-            case 7232: {
+-                ((io.monazite.snakes.SceneFramePerfProbe)o[69]).mainBufferCopied();
+                 pc2=7238; continue;
+             }
+             case 7238: {
+@@ -7023,14 +6933,7 @@
+     /* JADX WARN: Type inference failed for: r7v8 */
+     @Override
+     public void onDrawFrame(GL10 ignored) {
+-        SceneFramePerfProbe probe = framePerfProbe;
+-        SceneFrameCadence cadence = host.frameCadence;
+-        long frameStart = probe == null && cadence == null ? 0L : System.nanoTime();
+-        boolean profileStages = probe != null && probe.sampleStages();
+         synchronized (host) {
+-            // A recorder can be stopped or replaced in Options while a GL callback waits.
+-            if (cadence != host.frameCadence) cadence = null;
+-            long acquired = profileStages || cadence != null ? System.nanoTime() : 0L;
+             Game g = host.game;
+             RuntimeCamera camera = g == null ? null : g.runtimeCamera;
+             int introTick = camera == null ? -1 : camera.introTick();
+@@ -7069,27 +6972,13 @@
+             }
+             if (g == null || width <= 0 || height <= 0) {
+                 historyTick = -1;
+-                if (probe != null) probe.suspend();
+-                if (cadence != null) cadence.suspend();
+                 return;
+             }
+             boolean introHistory = !pausedHistory && camera != null && camera.opening() && historyW > 0 && historyH > 0;
+             if (!pausedHistory && (!introHistory || introTick < historyTick)) historyTick = -1;
+             boolean decay = introHistory && camera.introFramebufferMode() == 2 && historyTick >= 0;
+             if (decay) drawHistory(composite || introTick != historyTick);
+-            boolean measured = probe != null && host.screen == 1 && host.running && host.frameProbeGame == null
+-                && camera != null && !camera.opening() && !g.launching && !g.wait && !g.done && !g.over
+-                && !g.dying() && g.respawn == null && g.flip == 0f;
+-            if (probe != null) {
+-                if (measured) probe.start(g, camera.chain.camera.mode, g.face(g.head), width, height, g.units, frameStart);
+-                else probe.suspend();
+-            }
+-            boolean measureStages = measured && profileStages;
+-            long beforeRender = measureStages ? System.nanoTime() : 0L;
+-            render(g, measureStages ? probe : null);
+-            String performance = measured ? probe.finish(g.levelName, g.units, worldBeforeSnake,
+-                count / 6 - worldBeforeSnake, ribCount / 6, measureStages, frameStart, acquired, beforeRender,
+-                measureStages ? System.nanoTime() : 0L) : null;
++            render(g);
+             if (host.screen == 1 && host.running) {
+                 for (OriginalPickupRetirement.Burst b : submittedBursts) g.pickupRetirements.submitted(b);
+             }
+@@ -7103,43 +6992,6 @@
+                 }
+             }
+             if (introHistory) captureHistory(introTick);
+-            if (host.frameProbeGame == g && ((host.screen == 1 && original != null) || host.screen == 4)) {
+-                String line = new StringBuilder().append("case=").append(host.frameProbeCase)
+-                    .append(" camera=").append(original == null ? 0 : original.chain.camera.mode)
+-                    .append(" opening=").append(original != null && original.opening() ? 1 : 0)
+-                    .append(" wait=").append(g.wait ? 1 : 0).append(" head=").append(g.head)
+-                    .append(" heading=").append(g.heading).append(" queue=").append(g.queue)
+-                    .append(" dirs=").append(g.dirs).append(" area=").append(g.area)
+-                    .append(" turns=").append(g.turnEvents).append(" turn=").append(g.lastRelativeTurn)
+-                    .append(" turn_heading=").append(g.lastTurnHeading)
+-                    .append(" triangles=").append(count / 18).append(" lines=").append(lineCount / 12)
+-                    .append(" matrix=").append(Integer.toHexString(Arrays.hashCode(vp)))
+-                    .append(" intro=").append(Math.max(0, introTick))
+-                    .append(" fbmode=").append(camera == null ? 0 : camera.introFramebufferMode())
+-                    .append(" history=").append(decay ? 1 : 0).append(" screen=").append(host.screen)
+-                    .append(" sisComposite=").append(composite ? 1 : 0).append(" sisPost=").append(mode).append(":").append(step)
+-                    .append(" complete=").append(completion == null ? "-" : completion.phase + ":" + inkTick)
+-                    .append(" grid=").append(g.n).append(" terrain=").append(g.rawMode)
+-                    .append(" holes=").append(probeHole).append(" hole_faces=").append(probeHoleFaces)
+-                    .append(" soft=").append(probeWallSoft).append(" hard=").append(probeWallHard)
+-                    .append(" small=").append(probeEnergy).append(" large=").append(probeMax)
+-                    .append(" channel=").append(probeChannel).toString();
+-                if (!line.equals(lastProbeFrame)) {lastProbeFrame = line;Log.i("SnakesProbe", line);}
+-            }
+-            if (performance != null) Log.i("SnakesFramePerf", performance);
+-            if (cadence != null) {
+-                if (host.cadenceEligible(g)) {
+-                    long callbackEnd = System.nanoTime();
+-                    cadence.level(g);
+-                    cadence.context(g.levelName,g.nativeOpeningBody()!=null,camera.chain.camera.mode,width,height);
+-                    cadence.gl(g.units, frameStart, acquired, callbackEnd,
+-                               host.cadenceWorldAge(g, acquired));
+-                    if (cadence.shouldReport(callbackEnd)) cadence.finishWindow();
+-                } else {
+-                    cadence.finishWindow();
+-                    cadence.suspend();
+-                }
+-            }
+         }
+     }
+     private static final class SceneDexRegs {
+--- a/src/io/monazite/snakes/SisPages.java
++++ b/src/io/monazite/snakes/SisPages.java
+@@ -9,7 +9,6 @@
+ final class SisPages {
+     private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5;
+     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
+-    private static final int SAVE_FPS_LOG=899, TOGGLE_FPS_LOG=898;
+     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
+     final Main m;
+     final Main.Hud h;
+@@ -107,8 +106,6 @@
+         case 94:m.volume=(m.volume+1)%11;m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);break;
+         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
+         case CHANGE_VIEW:m.camera();break;
+-        case SAVE_FPS_LOG:m.chooseCadenceFile();break;
+-        case TOGGLE_FPS_LOG:m.toggleCadenceLog();break;
+         case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,0);break;
+         case 203:
+             if(screen!=OPTIONS || (sub!=RESET&&sub!=ERASE))break;
+@@ -244,12 +241,11 @@
+             title(t(71),start-34*u);
+             row(72,start);row(73,start+gap);
+             if(!paused){row(74,start+2*gap);row(106,start+3*gap);row(219,start+4*gap);}
+-            row(TOGGLE_FPS_LOG,tr("录制帧率日志","Record FPS log")+"    "+
+-                (m.frameCadence!=null?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
++            row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+
++                (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
+             row(202,start+(paused?3:6)*gap);
+         }else if(sub==CONTROL){
+-            title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
+-            row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+(m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),btm-48*u);
++            title(t(72),top);prose(instructions(),top+18*u,btm-44*u,8.2f,false);
+             row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
+             row(202,btm);
+         }else if(sub==SOUND){
+@@ -326,13 +322,8 @@
+             label(t(m.game.nameId),x,H*.195f+15*u,11,151*u,INK,true);
+             arrows(H*.807f,true);add(202,t(202),H*.807f+24*u,50,false);initial=1;break;
+         case PAUSE:
+-            title(t(111),H*.5f-(!m.cadenceLogVisible()?69:80)*u);row(112,H*.5f-(!m.cadenceLogVisible()?32:44)*u);
+-            if(!m.cadenceLogVisible()) {
+-                row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
+-            }else{
+-                row(119,H*.5f-20*u);row(113,H*.5f+4*u);
+-                row(SAVE_FPS_LOG,tr("保存帧率日志","Save FPS log"),H*.5f+28*u);row(114,H*.5f+52*u);
+-            }
++            title(t(111),H*.5f-69*u);row(112,H*.5f-32*u);
++            row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
+             break;
+         case INTRO:
+             title(t(119),H*.068f);prose(span(m.game.hint,m.game.hint+6),H*.118f,H*.358f,8.4f,false);
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -100,6 +100,8 @@
+         return this.l07CompletionTrial==null?null:this.l07CompletionTrial.observe();
+     }
+     private L26HeldTrial l26HeldTrial;
++    // Other stages replay turns without admitting new pickups or damage.
++    private final L26HeldTrial finishTurns = new L26HeldTrial();
+     private boolean auditedTimedSquareSettlement;
+     private java.util.function.BooleanSupplier bonusNoticeBusy;
+     private int bonusWorldTicks;
+@@ -375,6 +377,10 @@
+         this.presentationLegFrom = i;
+     }
+ 
++    boolean livePlayStatus() {
++        return !training && !ending && !wait && !done && !over && !dying() && respawn==null;
++    }
++
+     boolean completionActive() {
+         return this.completionScene != null && this.completionScene.active();
+     }
+@@ -1326,7 +1332,6 @@
+             effect(this.head, 4);
+             this.shield = 7.4998403f;
+             say(385);
+-            this.sound.play("invincible1_2");
+         } else {
+             if (this.power == TURN_OUTSIDE) {
+                 effect(this.head, 5);
+@@ -1638,11 +1643,15 @@
+         Code decompiled incorrectly, please refer to instructions dump.
+         To view partially-correct add '--show-bad-code' argument
+     */
+-    private void move(boolean consumeTurn) {
++    private void move(boolean consumeTurn) { move(consumeTurn,false); }
++
++    private void move(boolean consumeTurn, boolean finishing) {
+         this.presentationLegFrom=-1;
+         if (dying()) return;
+         int sourceHeading=this.heading;
+         int forced=forcedTurnReason();
++        if (finishing && forced==TURN_NONE && finishTurn!=0)
++            heading=TouchControls.worldHeading(heading,finishTurn,face(head),dirs);
+         if (consumeTurn && this.queue!=0) {
+             this.lastTurnSuppression=forced;
+             if (forced==TURN_NONE) {
+@@ -1662,7 +1671,7 @@
+         boolean across=face(candidate)!=face(this.head), curveWall=false;
+         if (wall(candidate)) {
+             boolean hard=solid(candidate);
+-            this.sound.play(hard?"solid_wall4_2":"break_wall3_2");
++            if (!finishing) this.sound.play(hard?"solid_wall4_2":"break_wall3_2");
+             if (hard) {
+                 this.presentationHardWallTick=this.ticks;
+                 if (this.rawMode==7) {
+@@ -1671,13 +1680,13 @@
+                     curveWall=true;
+                 }
+             }
+-            hit(hard?16:TURN_OUTSIDE);
++            if (!finishing) hit(hard?16:TURN_OUTSIDE);
+             if (this.wait || this.over || dying()) return;
+-            if (!hard) {
++            if (!hard && !finishing) {
+                 effect(candidate,TURN_HOLE);
+                 this.map[candidate]=0;
+             } else {
+-                if (across) return;
++                if (across && !finishing) return;
+                 for (int turn=1; turn<=this.dirs/2; turn++) {
+                     int h=this.heading+turn;
+                     int first=edgeMode() ? edgeProjectedNext(this.head,h,sourceHeading) : next(this.head,h);
+@@ -1693,7 +1702,7 @@
+                 if (wall(candidate)) return;
+             }
+         }
+-        if (!freeFlip && landing(this.head,candidate)!=candidate) {
++        if (!finishing && !freeFlip && landing(this.head,candidate)!=candidate) {
+             effect(candidate,5);
+             candidate=landing(this.head,candidate);
+             effect(candidate,5);
+@@ -1701,7 +1710,7 @@
+             this.sound.play("tunnel2_2");
+             say(387);
+         }
+-        for (int i=0; i<this.length-(this.length>=this.goal?1:0); i++) {
++        for (int i=0; !finishing && i<this.length-(this.length>=this.goal?1:0); i++) {
+             if (this.body[i]==candidate) { die();return; }
+         }
+         if (this.length<this.goal) this.length++;
+@@ -1721,6 +1730,7 @@
+             this.curvedWallTo=-1;
+             this.curvedWallFrom=-1;
+         }
++        if (finishing) { updateReservedSpeed(this.head); return; }
+         if (this.white!=null) {
+             OriginalWhiteOccupancy.Item item=this.white.touch(this.previousCommittedHead,this.head);
+             if (item!=null) this.pickupRetirements.addPlate(item,face(this.head));
+@@ -2013,6 +2023,7 @@
+             this.pickupRetirements.worldUpdate();
+             if (this.l26HeldTrial != null) stepL26Settlement(delta);
+             else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
++            else advanceFinishMotion();
+             boolean bonusBusy=this.nativeBonusSettlementEnabled() && this.completionScene.phase==0
+                     && this.completionScene.phaseTicks!=0 && this.bonusNoticeBusy.getAsBoolean();
+             boolean firstPhase=this.completionScene.phase==0;
+@@ -2067,6 +2078,34 @@
+         }
+     }
+ 
++    // Keep the last live actor, reservation and trail. Only the world clock
++    // moves this actor. The HUD clock and the camera cannot advance it twice.
++    private void advanceFinishMotion() {
++        int down=finishTurns.before(completionScene.phase);
++        int turn=(down & 2)!=0 ? -1 : down & 1;
++        tick();
++        wordHud.advance();
++        if (nativeOpeningTrial!=null) {
++            int pulse=nativeOpeningTrial.sourceFace()==0 ? -turn : turn;
++            nativeOpeningTrial.advanceSettlement(false,pulse);
++            return;
++        }
++        // Legacy bounded boards retain their own fractional leg and edge rules.
++        if (turn!=0) finishTurn=turn;
++        for (int i=0;i<4;i++) {
++            int old=(int)(frac*4);
++            frac+=(currentQ>>2)/16384f;
++            if ((int)(frac*4)>old) segment();
++            if (frac>=1f) {
++                frac-=1f;
++                move(false,true);
++                finishTurn=0;
++            }
++        }
++    }
++
++    private int finishTurn;
++
+     private void stepL26Settlement(float delta) {
+         int phase = this.completionScene.phase;
+         if (phase == 2 && this.completionScene.phaseTicks == 0) this.completionScene.refreshSettlementEarned(this.score);
+@@ -2178,9 +2217,6 @@
+         }
+         float f2 = this.time;
+         this.time = Math.max(0.0f, this.time - f);
+-        if (f2 >= 5.0f && this.time < 5.0f) {
+-            this.sound.play("time_low1_2");
+-        }
+         boolean z = true;
+         if (f2 > 0.0f && this.time <= 0.0f && !this.bonus) {
+             this.timedOut = true;
+@@ -2188,7 +2224,7 @@
+             die();
+             return;
+         }
+-        this.shield -= f;
++        this.shield = Math.max(0f, this.shield - f);
+         this.invulnerable -= f;
+         this.enemyClock += f;
+         if (this.enemyClock > 0.93748003f) {
+@@ -2221,12 +2257,16 @@
+             } else if(this.l07CompletionTrial!=null) {
+                 this.l07CompletionTrial.captureSpeed(l07RawSpeed);
+                 this.l07CompletionTrial.record(playedPulse,this.nativeOpeningTrial.sourceFace());
++            } else if (ordinaryCompletionEnabled) {
++                int turn=nativeOpeningTrial.sourceFace()==0 ? -playedPulse : playedPulse;
++                finishTurns.active(turn<0 ? 2 : turn>0 ? 1 : 0);
+             }
+             this.nativeOpeningTrial.playWorld();
+             if (this.nativeBonusSettlementEnabled()) checkAuditedBonusFinish(false);
+             else checkCompletion();
+             return;
+         }
++        int beforeTurns=turnEvents;
+         if (this.frac >= 1.0f) {
+             this.frac -= 1.0f;
+             move(true);
+@@ -2245,6 +2285,8 @@
+                 }
+             }
+         }
++        if (ordinaryCompletionEnabled)
++            finishTurns.active(beforeTurns==turnEvents ? 0 : lastRelativeTurn<0 ? 2 : 1);
+         checkCompletion();
+     }
+ }
+--- /dev/null
++++ b/src/io/monazite/snakes/PlayLoops.java
+@@ -0,0 +1,38 @@
++package io.monazite.snakes;
++
++/** The two state-owned SIS sounds. A zero SoundPool handle means retry at next sync. */
++final class PlayLoops {
++    interface Output {
++        int start(String key);
++        void stop(int stream);
++    }
++
++    private final Output output;
++    private Game owner;
++    private int shield, warning;
++
++    PlayLoops(Output output) { this.output=output; }
++
++    private int update(int stream, boolean wanted, String key) {
++        if (wanted) return stream!=0 ? stream : output.start(key);
++        if (stream!=0) output.stop(stream);
++        return 0;
++    }
++
++    void sync(Game game, boolean enabled) {
++        if (game!=owner) stop();
++        owner=game;
++        boolean active=enabled && game!=null && game.livePlayStatus();
++        // SIS 0x418dc checks sound 2 before requesting it. 0x414e0 stops it on expiry.
++        shield=update(shield, active && game.shield>0f, "invincible1_2");
++        // 0x2692c / 0x26b08 subtract elapsed whole seconds before comparing with 5.
++        warning=update(warning, active && game.time>0f && game.time<=4f, "time_low1_2");
++    }
++
++    void stop() {
++        if (shield!=0) output.stop(shield);
++        if (warning!=0) output.stop(warning);
++        shield=warning=0;
++        owner=null;
++    }
++}
+--- a/src/io/monazite/snakes/OriginalOpeningMaterial.java
++++ b/src/io/monazite/snakes/OriginalOpeningMaterial.java
+@@ -9,7 +9,7 @@
+     }
+ 
+     static boolean active(Game game) {
+-        return (game.bonus || game.training || game.ending || game.runtimeCamera == null || !game.runtimeCamera.opening()) ? false : true;
++        return (game.training || game.ending || game.runtimeCamera == null || !game.runtimeCamera.opening()) ? false : true;
+     }
+ 
+     static boolean completionOutline(Game game) {
+--- a/src/io/monazite/snakes/OrdinaryCompletionSequence.java
++++ b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+@@ -78,14 +78,15 @@
+         return (int) Math.ceil(Math.max(0.0f, f));
+     }
+ 
+-    static boolean hasFollowingOrdinary(String[] strArr, int i) {
++    static boolean hasFollowingStage(String[] strArr, int i) {
+         do {
+             i++;
+             if (i >= strArr.length) {
+                 return false;
+             }
+         } while (!strArr[i].startsWith("level-"));
+-        return !strArr[i].equals("level-37");
++        // The last boss still settles before the optional bonus and ending.
++        return true;
+     }
+ 
+     boolean active() {
+--- a/src/io/monazite/snakes/LocalFrameLog.java
++++ /dev/null
+@@ -1,36 +0,0 @@
+-package io.monazite.snakes;
+-
+-import java.util.ArrayDeque;
+-
+-/** Explicit opt-in; bounded in-memory metrics only. No file I/O or networking here. */
+-final class LocalFrameLog {
+-    private static final int MAX_WINDOWS=32,MAX_LINE=4096;
+-    private static final ArrayDeque<String> windows=new ArrayDeque<>();
+-    private static long skipped;
+-    private LocalFrameLog() {}
+-    static synchronized void clear(){windows.clear();skipped=0;}
+-    static synchronized boolean hasData(){return !windows.isEmpty();}
+-    static synchronized void add(String line){
+-        if(line==null || line.length()>MAX_LINE)return;
+-        if(windows.size()==MAX_WINDOWS){windows.removeFirst();skipped++;}
+-        windows.addLast(line);
+-    }
+-    static String safeLevel(String s){
+-        if(s==null)return "other";
+-        if(s.matches("level-[0-9]{2}(_boss[1-6])?")||s.matches("bonus_[0-9]{2}"))return s;
+-        return "other";
+-    }
+-    static synchronized String snapshot(){
+-        if(windows.isEmpty())return "";
+-        StringBuilder out=new StringBuilder(1024)
+-            .append("Snakes FPS diagnostics | v1 | opt-in local export\n")
+-            .append("egl_display_present=UNMEASURED. HUD and GL callbacks are not actual presented FPS.\n")
+-            .append("Only ordinary play. Opening, pause, cutscene, flips, death, and the first two ticks after a hard wall are excluded.\n")
+-            .append("Relative durations only; no raw touches, player data, device identifiers or settings.\n")
+-            .append("len_band=0 <=4; 1 = 5..8; 2 = 9..16; 3 = 17..32; 4 >=33. Multiple requests are a coalescing proxy, not counted display drops.\n")
+-            .append("HUD and GL interval buckets ms: <=9, <=13, <=18, <=26, <=36, <=55, <1000, >=1000.\\n")
+-            .append("older_windows_evicted=").append(skipped).append('\n');
+-        for(String line:windows)out.append(line).append('\n');
+-        return out.toString();
+-    }
+-}
+--- a/src/io/monazite/snakes/SceneFrameCadence.java
++++ /dev/null
+@@ -1,159 +0,0 @@
+-package io.monazite.snakes;
+-
+-/** Local opt-in chronology. All calls are under Main's existing monitor. */
+-final class SceneFrameCadence {
+-    private static final int CAP = 32;
+-    private static final long SECOND_NS = 1_000_000_000L;
+-    private static final long REPORT_NS = 8 * SECOND_NS;
+-    private final long[] requestNs = new long[CAP];
+-    private final int[] requestBin = new int[CAP];
+-    private final Bin[] bins = {new Bin(),new Bin(),new Bin(),new Bin(),new Bin()};
+-    private int first, size, displayMode=-1, displayReads, displayChanges;
+-    private long lastHud, lastGl, dropped;
+-    private int lastHudBin=-1, lastGlBin=-1;
+-    private float modeHz=-1, reportedHz=-1, supportedHz=-1;
+-    private int category=-1;
+-    private Object owner;
+-    private long began=-1,ended=-1;
+-    private String stage="other";
+-    private int view=-1,width,height;
+-    private boolean nativeBody;
+-
+-    void context(String level,boolean body,int camera,int w,int h) {
+-        // Runs outside the default-off branch only when the user opted in.
+-        if(level==null)level="other";
+-        if(stage.equals(level) && nativeBody==body && view==camera && width==w && height==h)return;
+-        finishWindow();
+-        stage=level;
+-        nativeBody=body;view=camera;width=w;height=h;
+-    }
+-    void finishWindow() {
+-        if(began<0 || ended<began)return;
+-        StringBuilder out=new StringBuilder(900)
+-            .append("phase=ordinary_play_wall_free level=").append(LocalFrameLog.safeLevel(stage))
+-            .append(" body=").append(nativeBody ? "native" : "legacy")
+-            .append(" view=").append(view)
+-            .append(" size_bucket=").append((width+32)/64*64).append('x').append((height+32)/64*64);
+-        append(out,ended);
+-        LocalFrameLog.add(out.toString());
+-    }
+-    private int hudSamples;
+-
+-    private static final class Stat {
+-        long n,sum,max;
+-        void add(long ns) { if(ns>=0) { n++;sum+=ns;max=Math.max(max,ns); } }
+-        void gap(long ns) { if(ns>0 && ns<SECOND_NS) add(ns); }
+-        void append(StringBuilder out,String label) {
+-            out.append(' ').append(label).append('=');
+-            if(n==0)out.append('-');
+-            else out.append(sum/n/1000).append('/').append(max/1000);
+-        }
+-        void clear(){n=sum=max=0;}
+-    }
+-
+-    private static final class Bin {
+-        final Stat hudGap=new Stat(), hudLock=new Stat(), hudBody=new Stat(),
+-                glGap=new Stat(), glLock=new Stat(), glBody=new Stat(), reqLead=new Stat(), worldAge=new Stat();
+-        final long[] hudCadence=new long[8],glCadence=new long[8];
+-        long hud,gl,reqEvents,multiReq,noReq,otherUnitReq;
+-        static void cadence(long[] bucket,long gap) {
+-            if(gap<=0)return;
+-            int i=gap<=9_000_000?0:gap<=13_000_000?1:gap<=18_000_000?2:
+-                   gap<=26_000_000?3:gap<=36_000_000?4:gap<=55_000_000?5:gap<1_000_000_000?6:7;
+-            bucket[i]++;
+-        }
+-        void clear(){
+-            hud=gl=reqEvents=multiReq=noReq=otherUnitReq=0;
+-            java.util.Arrays.fill(hudCadence,0L);
+-            java.util.Arrays.fill(glCadence,0L);
+-            hudGap.clear();hudLock.clear();hudBody.clear();glGap.clear();glLock.clear();glBody.clear();
+-            reqLead.clear();worldAge.clear();
+-        }
+-    }
+-
+-    static int band(int units){return units<=4?0:units<=8?1:units<=16?2:units<=32?3:4;}
+-
+-    void level(Object level){
+-        if(owner!=level) {
+-            finishWindow();
+-            reset();
+-            owner=level;
+-        }
+-    }
+-
+-    void suspend(){ first=size=0;lastHudBin=lastGlBin=-1; }
+-    void reset(){
+-        suspend();dropped=0;
+-        for(Bin bin:bins)bin.clear();
+-        displayReads=displayChanges=hudSamples=0;displayMode=category=-1;modeHz=reportedHz=supportedHz=-1;began=ended=-1;
+-    }
+-
+-    boolean wantsDisplay(){return (hudSamples++&127)==0;}
+-
+-    void display(int mode,float nominal,float reported,float bestAtSize,int installedCategory){
+-        if(mode<=0 || nominal<=0f || reported<=0f) return;
+-        if(displayReads++>0 && (displayMode!=mode || modeHz!=nominal || reportedHz!=reported)) displayChanges++;
+-        displayMode=mode;modeHz=nominal;reportedHz=reported;supportedHz=bestAtSize;category=installedCategory;
+-    }
+-
+-    void hud(int units,long entered,long acquired,long requested){
+-        if(requested<acquired || acquired<entered)return;
+-        int bucket=band(units);Bin b=bins[bucket];
+-        b.hud++;b.hudLock.add(acquired-entered);b.hudBody.add(requested-acquired);
+-        if(lastHudBin==bucket){b.hudGap.gap(entered-lastHud);Bin.cadence(b.hudCadence,entered-lastHud);}
+-        lastHud=entered;lastHudBin=bucket;
+-        if(size==CAP){first=(first+1)%CAP;size--;dropped++;}
+-        int slot=(first+size)%CAP;
+-        requestNs[slot]=requested;requestBin[slot]=bucket;size++;
+-    }
+-
+-    void gl(int units,long entered,long acquired,long ended,long sampledWorldAge){
+-        if(ended<acquired || acquired<entered)return;
+-        if(began<0)began=entered;
+-        this.ended=ended;
+-        int bucket=band(units);Bin b=bins[bucket];
+-        b.gl++;b.glLock.add(acquired-entered);b.glBody.add(ended-acquired);
+-        if(sampledWorldAge>=0 && sampledWorldAge<SECOND_NS)b.worldAge.add(sampledWorldAge);
+-        if(lastGlBin==bucket){b.glGap.gap(entered-lastGl);Bin.cadence(b.glCadence,entered-lastGl);}
+-        lastGl=entered;lastGlBin=bucket;
+-        int seen=0,from=-1;
+-        long lead=0;
+-        // A newer HUD request may have arrived while this GL callback was
+-        // blocked on Main. Never attribute it to a callback already started.
+-        while(size>0 && requestNs[first]<=entered){
+-            seen++;lead=entered-requestNs[first];from=requestBin[first];
+-            first=(first+1)%CAP;size--;
+-        }
+-        b.reqEvents+=seen;
+-        if(seen>1)b.multiReq++;
+-        if(seen==0)b.noReq++;
+-        else if(from!=bucket)b.otherUnitReq++;
+-        else b.reqLead.gap(lead);
+-    }
+-
+-    boolean shouldReport(long now) { return began>=0 && now-began>=REPORT_NS; }
+-
+-    void append(StringBuilder out,long now){
+-        out.append(" callbacks_not_presents=1 wall_ms=").append((now-began)/1_000_000)
+-           .append(" display_mode=").append(displayMode)
+-           .append(" mode_hz=").append(modeHz).append(" display_report_hz=").append(reportedHz)
+-           .append(" same_mode_size_max_hz=").append(supportedHz)
+-           .append(" display_samples=").append(displayReads).append(" display_changes=").append(displayChanges)
+-           .append(" hud_ring_overflow=").append(dropped).append(" timing_us=avg/max");
+-        for(int i=0;i<bins.length;i++){
+-            Bin b=bins[i];
+-            if(b.hud==0 && b.gl==0)continue;
+-            out.append(" {len_band=").append(i).append(" hud=").append(b.hud).append(" gl=").append(b.gl)
+-               .append(" earlier_req=").append(b.reqEvents).append(" multiple_earlier_req=").append(b.multiReq)
+-               .append(" no_earlier_req=").append(b.noReq).append(" other_unit_req=").append(b.otherUnitReq);
+-            b.hudGap.append(out,"hud_gap");b.hudLock.append(out,"hud_lock");
+-            b.hudBody.append(out,"hud_body");b.glGap.append(out,"gl_gap");b.glLock.append(out,"gl_lock");b.glBody.append(out,"gl_callback_body");
+-            b.reqLead.append(out,"latest_req_to_gl_entry");b.worldAge.append(out,"world_age_at_gl");
+-            out.append(" hud_intervals=").append(java.util.Arrays.toString(b.hudCadence))
+-               .append(" gl_intervals=").append(java.util.Arrays.toString(b.glCadence));
+-            out.append('}');
+-        }
+-        reset();
+-    }
+-}
+-
+--- a/src/io/monazite/snakes/SceneFramePerfProbe.java
++++ /dev/null
+@@ -1,134 +0,0 @@
+-package io.monazite.snakes;
+-
+-/* loaded from: classes.dex */
+-final class SceneFramePerfProbe {
+-    private static final long DISCONTINUITY = 1000000000;
+-    private static final long MINUTE = 60000000000L;
+-    private Bin bin;
+-    private int camera;
+-    private long copy;
+-    private int face;
+-    private long first;
+-    private long geom;
+-    private int height;
+-    private long last;
+-    private Object owner;
+-    private int sequence;
+-    private int width;
+-    private final Bin[] bins = new Bin[3];
+-    private int prev = -1;
+-
+-    SceneFramePerfProbe() {
+-    }
+-
+-    private static final class Bin {
+-        long build;
+-        long copy;
+-        long frames;
+-        long gapCount;
+-        long gapMax;
+-        long gapSum;
+-        long lock;
+-        long longGaps;
+-        int max;
+-        int min;
+-        long rib;
+-        long samples;
+-        long setup;
+-        long snake;
+-        long submit;
+-        long world;
+-
+-        private Bin() {
+-            this.min = 64;
+-        }
+-
+-        void add(int i, int i2, int i3, int i4) {
+-            this.frames++;
+-            this.min = Math.min(i, this.min);
+-            this.max = Math.max(i, this.max);
+-            this.world += i2;
+-            this.snake += i3;
+-            this.rib += i4;
+-        }
+-    }
+-
+-    boolean sampleStages() {
+-        int i = this.sequence;
+-        this.sequence = i + 1;
+-        return (i & 7) == 0;
+-    }
+-
+-    void suspend() {
+-        this.prev = -1;
+-    }
+-
+-    void start(Object obj, int i, int i2, int i3, int i4, int i5, long j) {
+-        if (this.owner != obj || this.camera != i || this.face != i2 || this.width != i3 || this.height != i4) {
+-            this.owner = obj;
+-            this.camera = i;
+-            this.face = i2;
+-            this.width = i3;
+-            this.height = i4;
+-            this.first = j;
+-            this.prev = -1;
+-            for (int i6 = 0; i6 < this.bins.length; i6++) {
+-                this.bins[i6] = new Bin();
+-            }
+-        }
+-        int i7 = i5 > 4 ? i5 <= 24 ? 1 : 2 : 0;
+-        this.bin = this.bins[i7];
+-        if (this.prev == i7) {
+-            long j2 = j - this.last;
+-            if (j2 >= DISCONTINUITY) {
+-                this.bin.longGaps++;
+-            } else if (j2 > 0) {
+-                this.bin.gapCount++;
+-                this.bin.gapSum += j2;
+-                this.bin.gapMax = Math.max(this.bin.gapMax, j2);
+-            }
+-        }
+-        this.prev = i7;
+-        this.last = j;
+-    }
+-
+-    void geometryBuilt() {
+-        this.geom = System.nanoTime();
+-    }
+-
+-    void mainBufferCopied() {
+-        this.copy = System.nanoTime();
+-    }
+-
+-    private static long us(long j, long j2) {
+-        if (j2 == 0) {
+-            return -1L;
+-        }
+-        return (j / j2) / 1000;
+-    }
+-
+-    String finish(String str, int i, int i2, int i3, int i4, boolean z, long j, long j2, long j3, long j4) {
+-        this.bin.add(i, i2, i3, i4);
+-        if (z) {
+-            this.bin.samples++;
+-            this.bin.lock += j2 - j;
+-            this.bin.setup += j3 - j2;
+-            this.bin.build += this.geom - j3;
+-            this.bin.copy += this.copy - this.geom;
+-            this.bin.submit += j4 - this.copy;
+-        }
+-        if (j - this.first < MINUTE) {
+-            return null;
+-        }
+-        StringBuilder sbAppend = new StringBuilder(480).append("level=").append(str).append(" view=").append(this.camera).append(" face=").append(this.face).append(" size=").append(this.width).append('x').append(this.height).append(" wall_ms=").append((j - this.first) / 1000000).append(" metrics=callbacks/not_presents stage_stride=8 gl_submit=CPU_with_rib_copy");
+-        for (Bin bin : this.bins) {
+-            if (bin.frames > 0) {
+-                sbAppend.append(" [units=").append(bin.min).append("..").append(bin.max).append(" n=").append(bin.frames).append(" sampled=").append(bin.samples).append(" same_bin_gaps=").append(bin.gapCount).append(" gap_us=").append(us(bin.gapSum, bin.gapCount)).append(" max_gap_us=").append(bin.gapMax / 1000).append(" gap_ge_1s=").append(bin.longGaps).append(" lock_us=").append(us(bin.lock, bin.samples)).append(" setup_us=").append(us(bin.setup, bin.samples)).append(" build_us=").append(us(bin.build, bin.samples)).append(" main_copy_us=").append(us(bin.copy, bin.samples)).append(" submit_us=").append(us(bin.submit, bin.samples)).append(" vertices=").append(bin.world / bin.frames).append('/').append(bin.snake / bin.frames).append('/').append(bin.rib / bin.frames).append(']');
+-            }
+-        }
+-        this.owner = null;
+-        this.prev = -1;
+-        this.bin = null;
+-        return sbAppend.toString();
+-    }
+-}

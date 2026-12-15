@@ -1,13 +1,20 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies eight source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies nine source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 109527c, apply only [draw-distance.patch](draw-distance.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from ad84877, apply only [play-fixes.patch](play-fixes.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+
+## Play sounds, shield floor, bonus HUD and completion motion
+
+* SIS payload offsets refer to the SHA-256 below. UTF-16 names at 5109c and 511d4 load into slots 2 and 4 via 50df0–50e08 and 50f10–50f28. The shield path checks slot 2 at 418dc–418fc, uses the repeat branch at 40c10–40c40 and stops at 414d0–414e0. The low time warning compares remaining whole seconds with 5 and requests slot 4 with count 255 at 2692c–26970 and 26b08–26b4c. See 26b78–26b90 for its stop. Android keeps one SoundPool loop per active effect, stops both on pause and re-evaluates them on resume. It uses the game timer with the same whole-second threshold.
+* Exclude pickup 5 from the black tile overlay in both authored and dropped item passes. Bonus play uses the regular clock, shield slot, score alignment and opening layout with its own title and time-based bar. Options now contains Skip intro directly. Remove the FPS recorder, export action, file callback and frame instrumentation.
+* When no existing settlement controller owns the actor, the world clock now advances the existing reservation or bounded-board leg and replays recorded turns. These extra movement updates do not award pickups or deal damage. The original four campaign controllers and bonus controller retain their own scoring. The last boss now settles before routing to the optional bonus or ending.
+* `FinishTest` loads the real launcher configuration, forces the objective at the start of play and checks actor and camera progression through all six phases on 36 levels in campaign and practice. It also checks all six bonus HUD states, the shield shadow and simulated sound handles. A separate local geometry check inserted a shield on each map and verified that the original vertices were unchanged apart from the 216 shield vertices. Phone playback and frame timing remain unverified.
 
 ## Perspective horizon, section orientation and play HUD
 

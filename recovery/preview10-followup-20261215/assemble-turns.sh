@@ -36,6 +36,8 @@ apply_delta "$here/horizon-hud.patch"
 verify_sources horizon-hud 4d3144331b363e03f026022af022483396e4ca2c09e4c483117795012eb77f82
 apply_delta "$here/draw-distance.patch"
 verify_sources draw-distance 6ba3227b54a2867c660b4f1f4d738c3190de2f2318618cd4a70dd990826ed221
+apply_delta "$here/play-fixes.patch"
+verify_sources play-fixes 18f9198e0b85afdaf4122d9b91d3171c1090077877c39db8a7743d832aae0ba4
 sed -e 's/versionCode="23"/versionCode="24"/' -e 's/0.13-recovery-preview9/0.13-recovery-preview10/' AndroidManifest-preview9.xml > AndroidManifest.xml
 cp -RL "$repo/assets" "$repo/res" .
 if [[ ${2:-} == --test ]]; then
@@ -43,10 +45,11 @@ if [[ ${2:-} == --test ]]; then
     mkdir classes host
     find src -name '*.java' | LC_ALL=C sort > sources
     java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -cp "$jar" -d classes @sources
-    java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -cp "classes:$jar" -d host "$here/TurnReplay.java" "$here/FlipReplay.java" "$here/CampaignFrames.java" "$here/VisualTest.java" "$here/HorizonTest.java"
+    java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -cp "classes:$jar" -d host "$here/TurnReplay.java" "$here/FlipReplay.java" "$here/CampaignFrames.java" "$here/VisualTest.java" "$here/HorizonTest.java" "$here/FinishTest.java"
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.TurnReplay
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.FlipReplay
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.CampaignFrames
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.VisualTest
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.HorizonTest
+    java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.FinishTest
 fi
