@@ -1407,6 +1407,8 @@ public class Main extends Activity {
             if (this.layoutScreen != Main.this.screen || this.bounds.isEmpty()) {
                 return;
             }
+            if (Main.this.screen == Main.SELECT && this.sisMenu != null
+                    && this.sisMenu.moveSelectFocus(i, i2)) return;
             float[] fArr = new float[this.bounds.size()];
             float[] fArr2 = new float[this.bounds.size()];
             for (int i3 = Main.MENU; i3 < this.bounds.size(); i3 += Main.PLAY) {

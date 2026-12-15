@@ -70,6 +70,28 @@ final class SisPages {
         h.layoutScreen=-1;h.menuTouches.clear();h.invalidate();
     }
     void options(int idx){show(OPTIONS,NORMAL,idx);}
+    private int keyIndex(int command){
+        for(int i=0;i<keys.size();i++)if(keys.get(i).command==command)return i;
+        return -1;
+    }
+    boolean moveSelectFocus(int dx,int dy){
+        if(m.screen!=SELECT||screen!=SELECT||dirty)return false;
+        // SIS menu 1018 has two focusable items, even though the touch
+        // adaptation splits the start row into three separate hit boxes.
+        int start=keyIndex(196),back=keyIndex(GO_BACK);
+        if(start<0||back<0)return false;
+        int current=h.focusScreen==SELECT&&h.focus==back?back:start;
+        h.focus=dy<0?start:dy>0?back:current;
+        h.focusScreen=SELECT;
+        h.keyFocus=true;
+        if(dx!=0 && dy==0 && current==start){
+            act(dx<0?PREV:NEXT);
+            dirty=true;
+            h.layoutScreen=-1;
+        }
+        h.invalidate();
+        return true;
+    }
     boolean back(){
         if(m.screen==SELECT){leave();parent.selectBack();return true;}
         if(m.screen==LANG){options(2);return true;}

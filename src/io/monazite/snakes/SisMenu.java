@@ -82,6 +82,7 @@ final class SisMenu {
     static boolean world(Main m){
         return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.epilogueMapActive();
     }
+    boolean moveSelectFocus(int dx, int dy){return pages.moveSelectFocus(dx,dy);}
     void selectBack(){
         boolean progress=m.prefs.contains("at");
         list=ROOT; m.menu();show(progress?RESUME:START,progress?2:1);
