@@ -1390,6 +1390,62 @@ final class Scene implements GLSurfaceView.Renderer {
     private final OriginalLiveOpeningBody.DisplaySample auditedDisplay =
             new OriginalLiveOpeningBody.DisplaySample();
 
+    private static float sleeveSide(float[] v,int a,int b,int c) {
+        return (v[b]-v[a])*(v[c+2]-v[a+2])-(v[b+2]-v[a+2])*(v[c]-v[a]);
+    }
+
+    // Two consecutive visible sections normally use the native even ring
+    // stride. A fast arc can make that chord cross its own lateral edges.
+    private boolean crossedSquareSleeve() {
+        float[] v=this.part;
+        return sleeveSide(v,6,21,12)*sleeveSide(v,6,21,27)<-1e-10f
+                && sleeveSide(v,12,27,6)*sleeveSide(v,12,27,21)<-1e-10f;
+    }
+
+    private final float[] squareSleeveFirst = new float[15];
+
+    // Only split a crossed ordinary same-face sleeve, using the already
+    // sampled native odd record. Don't swap sides or move any authored
+    // center/angle, and don't disturb regular rib cadence or gameplay.
+    private boolean splitCrossedSquareSleeve(Game game, OriginalMode3RenderRing ring,
+            OriginalLiveOpeningBody.Point anchor, int residual, int back,
+            OriginalLiveOpeningBody.Point end, OriginalLiveOpeningBody.Point endAngle,
+            int priorX, int priorZ, int color, int edge) {
+        if (this.rigidSnakeColumns || game.rawMode!=3 || game.wait || game.launching || game.dying()
+                || game.done || game.over || game.respawn!=null || game.flip!=0f
+                || game.ticks-game.presentationHardWallTick<=2 || !crossedSquareSleeve()) return false;
+        OriginalLiveOpeningBody.Point middle = ring.center(back-1,residual);
+        OriginalLiveOpeningBody.Point middleAngle = ring.visualAngles(back-1,residual);
+        if (anchor.y!=middle.y || middle.y!=end.y) return false;
+        System.arraycopy(this.part,0,squareSleeveFirst,0,15);
+        sectionX=priorX; sectionZ=priorZ;
+        auditedSquareSection(SnakeMesh.RING,15,game,anchor,middle,middleAngle);
+        boolean firstOk=!crossedSquareSleeve();
+        if(firstOk) {
+            advanceSnakeSection();
+            auditedSquareSection(SnakeMesh.RING,15,game,anchor,end,endAngle);
+            boolean secondOk=!crossedSquareSleeve();
+            System.arraycopy(squareSleeveFirst,0,this.part,0,15);
+            if(secondOk) {
+                sectionX=priorX; sectionZ=priorZ;
+                auditedSquareSection(SnakeMesh.RING,15,game,anchor,middle,middleAngle);
+                faceSet(SnakeMesh.BODY_F,color);
+                if(this.ribStencil) {
+                    for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex,edge);
+                }
+                ridges(OriginalSnakeRib.LONGITUDINAL,edge);
+                advanceSnakeSection();
+                auditedSquareSection(SnakeMesh.RING,15,game,anchor,end,endAngle);
+                faceSet(SnakeMesh.BODY_F,color);
+                ridges(this.ribStencil ? OriginalSnakeRib.LONGITUDINAL : SnakeMesh.RING_EDGE,edge);
+                return true;
+            }
+        }
+        sectionX=priorX; sectionZ=priorZ;
+        auditedSquareSection(SnakeMesh.RING,15,game,anchor,end,endAngle);
+        return false;
+    }
+
     private void auditedSquareSnake(Game game, OriginalLiveOpeningBody live) {
         this.rigidSnakeColumns = this.original.terrain.mode == 7;
         boolean outline = OriginalOpeningMaterial.snakeOutline(game);
@@ -1406,8 +1462,15 @@ final class Scene implements GLSurfaceView.Renderer {
         faceSet(SnakeMesh.HEAD_F, color);
         ridges(SnakeMesh.HEAD_EDGE, edge);
         for (int back = 2; back < last; back += 2) {
-            auditedSquareSection(SnakeMesh.RING, 15, game, anchor, ring.center(back, residual), ring.visualAngles(back, residual));
-            faceSet(SnakeMesh.BODY_F, OriginalOpeningMaterial.bodyBandColor(color, (back >> 1) - 1));
+            int priorX=sectionX, priorZ=sectionZ;
+            OriginalLiveOpeningBody.Point end=ring.center(back,residual), endAngle=ring.visualAngles(back,residual);
+            auditedSquareSection(SnakeMesh.RING,15,game,anchor,end,endAngle);
+            int bandColor=OriginalOpeningMaterial.bodyBandColor(color,(back>>1)-1);
+            if (splitCrossedSquareSleeve(game,ring,anchor,residual,back,end,endAngle,priorX,priorZ,bandColor,edge)) {
+                advanceSnakeSection();
+                continue;
+            }
+            faceSet(SnakeMesh.BODY_F,bandColor);
             if (this.ribStencil) {
                 for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex, edge);
                 ridges(OriginalSnakeRib.LONGITUDINAL, edge);
