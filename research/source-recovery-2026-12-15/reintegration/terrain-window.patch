@@ -1,0 +1,119 @@
+--- a/sources/io/monazite/snakes/Scene.java
++++ b/sources/io/monazite/snakes/Scene.java
+@@ -89,6 +89,42 @@
+     boolean selectionPreview;
+     private float terrainFadeRadius;
+     private float terrainFadeRow;
++    private boolean terrainEdgeFade;
++    private float terrainEdgeMinX, terrainEdgeMaxX, terrainEdgeMinZ, terrainEdgeMaxZ;
++    private float terrainEdgeCellX, terrainEdgeCellZ, terrainEdgeInvRow;
++
++    private void beginSharedTerrainFade(Game g, int radius, int hx, int hz, float row) {
++        terrainEdgeFade = host.screen == Main.PLAY && !selectionPreview && !g.training && original != null;
++        if (!terrainEdgeFade) return;
++        int lo=-radius, hi=radius;
++        if(original.terrain.mode==2) {
++            lo=Math.max(lo,-(g.n/2)); hi=Math.min(hi,(g.n-1)/2);
++        }
++        boolean clipX=boundedBoard()||curve.curved()||g.edgeMode();
++        boolean clipZ=boundedBoard()||g.edgeMode();
++        float rimZ=g.dirs==6?BoardGeometry.halfWorld(BoardGeometry.HEX_RIM[5])/row:.5f;
++        terrainEdgeMinX=(clipX?Math.max(lo,-hx):lo)-.5f;
++        terrainEdgeMaxX=(clipX?Math.min(hi,g.n-1-hx):hi)+.5f;
++        terrainEdgeMinZ=(clipZ?Math.max(lo,-hz):lo)-rimZ;
++        terrainEdgeMaxZ=(clipZ?Math.min(hi,g.n-1-hz):hi)+rimZ;
++        terrainEdgeInvRow=1f/row;
++    }
++
++    private void setSharedTerrainCell(float x,float z,int dx,int dz,float row) {
++        if (terrainEdgeFade) {
++            terrainEdgeCellX=x-dx;
++            terrainEdgeCellZ=z-dz*row;
++        }
++    }
++
++    private float terrainEdgeLight(float x,float z) {
++        x-=terrainEdgeCellX;
++        z=(z-terrainEdgeCellZ)*terrainEdgeInvRow;
++        float room=Math.min(Math.min(x-terrainEdgeMinX,terrainEdgeMaxX-x),
++                            Math.min(z-terrainEdgeMinZ,terrainEdgeMaxZ-z));
++        float t=Math.max(0f,Math.min(1f,room/3f));
++        return t*t*(3f-2f*t);
++    }
+     boolean terrainWire;
+     Canvas transitionCanvas;
+     Bitmap transitionHud;
+@@ -483,7 +519,9 @@
+     }
+ 
+     void v(float f, float f2, float f3, int i, float f4) {
+-        if (this.terrainFadeRadius > 0.0f) {
++        if (this.terrainEdgeFade) {
++            f4 *= terrainEdgeLight(f,f3);
++        } else if (this.terrainFadeRadius > 0.0f) {
+             f4 *= SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius);
+         }
+         project(f, f2, f3);
+@@ -558,7 +596,7 @@
+         int i3 = this.lineCount;
+         this.lineCount = i3 + 1;
+         fArr3[i3] = this.projected[2];
+-        float fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * 0.53333336f;
++        float fFade = (terrainEdgeFade ? terrainEdgeLight(f,f3) : SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius)) * 0.53333336f;
+         float[] fArr4 = this.lines;
+         int i4 = this.lineCount;
+         this.lineCount = i4 + 1;
+@@ -683,7 +721,8 @@
+         for (int i3 = 0; i3 < floorCorners.xz.length; i3 += 2) {
+             float fHalfWorld = BoardGeometry.halfWorld(floorCorners.xz[i3]) + f;
+             float fHalfWorld2 = BoardGeometry.halfWorld(floorCorners.xz[i3 + 1]) + f2;
+-            float fFade = this.terrainFadeRadius > 0.0f ? SisPresentationMath.fade(fHalfWorld, fHalfWorld2, this.terrainFadeRow, this.terrainFadeRadius) : 1.0f;
++            float fFade = terrainEdgeFade ? terrainEdgeLight(fHalfWorld,fHalfWorld2)
++                    : this.terrainFadeRadius > 0.0f ? SisPresentationMath.fade(fHalfWorld, fHalfWorld2, this.terrainFadeRow, this.terrainFadeRadius) : 1.0f;
+             project(fHalfWorld, 0.0f, fHalfWorld2);
+             int i4 = i3 * 2;
+             this.floorProjection[i4] = this.projected[0];
+@@ -3168,6 +3207,14 @@
+     */
+     /* Accepted 13c DEX reference control flow, not performance qualified (render). */
+     private void render(Game g, SceneFramePerfProbe probe) {
++        terrainEdgeFade=false;
++        try {
++            renderRecovered(g,probe);
++        } finally {
++            terrainEdgeFade=false;
++        }
++    }
++    private void renderRecovered(Game g, SceneFramePerfProbe probe) {
+         SceneDexRegs state=new SceneDexRegs(70);
+         state.o[67]=this; state.o[68]=g;
+         state.o[69]=probe;
+@@ -4525,6 +4572,9 @@
+             }
+             case 2854: {
+                 ((io.monazite.snakes.Scene)o[13]).nativeTerrainPass=n[1]!=0;
++                // Accepted renderer: radius r15, chart hx/r12 and hz/r11, row r10.
++                ((io.monazite.snakes.Scene)o[13]).beginSharedTerrainFade(((io.monazite.snakes.Game)o[0]),
++                    (int)n[15],(int)n[12],(int)n[11],Float.intBitsToFloat((int)n[10]));
+                 n[1]=(((io.monazite.snakes.Scene)o[13]).selectionPreview)?1:0; o[1]=null;
+                 pc2=(n[1]==0 && o[1]==null)?2870:2866; continue;
+             }
+@@ -4817,6 +4867,10 @@
+             }
+             case 3488: {
+                 n[2]=Float.floatToRawIntBits((Float.intBitsToFloat((int)n[2])) - (Float.intBitsToFloat((int)n[33]))); o[2]=null;
++                // Chart offsets still in r3/r4 before the tile type reuses r4.
++                ((io.monazite.snakes.Scene)o[13]).setSharedTerrainCell(
++                    Float.intBitsToFloat((int)n[7]),Float.intBitsToFloat((int)n[2]),
++                    (int)n[3],(int)n[4],Float.intBitsToFloat((int)n[10]));
+                 n[20]=(int)(n[4]); o[20]=null;
+                 retN=((io.monazite.snakes.Game)o[0]).tile((int)n[1]);
+                 n[4]=(int)(retN); o[4]=null;
+@@ -5130,6 +5184,7 @@
+                 n[63]=(int)(n[51]); o[63]=null;
+                 n[10]=(int)(n[6]); o[10]=null;
+                 n[1]=(int)(0L); o[1]=null;
++                ((io.monazite.snakes.Scene)o[13]).terrainEdgeFade=false;
+                 ((io.monazite.snakes.Scene)o[13]).nativeTerrainPass=n[1]!=0;
+                 pc2=4364; continue;
+             }

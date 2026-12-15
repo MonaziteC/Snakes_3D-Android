@@ -1,0 +1,22 @@
+--- a/sources/io/monazite/snakes/Game.java
++++ b/sources/io/monazite/snakes/Game.java
+@@ -317,7 +317,7 @@
+             for (int i4 = TURN_NONE; i4 < 32; i4 += TURN_HOLE) {
+                 this.pools[i4] = dataInputStream.readUnsignedByte();
+             }
+-            this.neutral = (int) (((((this.base * 4096) * 26214) >> 18) * 52428) >> 18);
++            this.neutral = (int) (((((long) this.base * 4096L * 26214L) >> 18) * 52428L) >> 18);
+             this.map = new byte[this.area * TURN_OUTSIDE];
+             dataInputStream.readFully(this.map);
+             int unsignedShort2 = dataInputStream.readUnsignedShort();
+--- a/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -59,7 +59,7 @@
+         }
+ 
+         private static int mul(int i, int i2) {
+-            return (int) ((i * i2) >> 12);
++            return (int) (((long) i * (long) i2) >> 12);
+         }
+ 
+         Point times(int i) {
