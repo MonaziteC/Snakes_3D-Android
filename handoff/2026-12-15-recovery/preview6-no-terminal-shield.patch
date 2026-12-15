@@ -1,0 +1,24 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1900,6 +1900,12 @@
+                     && !game.over && !game.dying() && game.respawn==null;
+         }
+ 
++        private boolean showLegacyPowerBadge() {
++            return game.power != 0 && (game.power != Main.PLAY ||
++                    (!ordinaryPlayStatus() && !game.dying() && game.respawn == null
++                            && !game.done && !game.over));
++        }
++
+         private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
+           float clockSize=28;
+           originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+@@ -2004,7 +2010,7 @@
+                 });
+                 this.playBindings.set(this.playBindings.size() - Main.PLAY, TouchControls.Action.START);
+             }
+-            if (Main.this.game.power != 0 && (Main.this.game.power!=Main.PLAY || !ordinaryPlayStatus())) {
++            if (showLegacyPowerBadge()) {
+                 if (Main.this.game.power == Main.PLAY) {
+                     str = "shield";
+                 } else {
