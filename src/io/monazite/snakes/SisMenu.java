@@ -142,7 +142,32 @@ final class SisMenu {
             dismiss();
         }
         logoAlpha=m.screen==Main.MENU?66:40;
-        repeat(c,null,width,tall);
+        if(m.screen==Main.MENU && list==ROOT) repeatRoot(c,width,tall);
+        else repeat(c,null,width,tall);
+    }
+
+    private void repeatRoot(Canvas c,float width,float tall){
+        if(width<=0||tall<=0)return;
+        // Retain the existing HD tile size, density, and alpha. Only the
+        // root-page placement is adapted from the native A/B screen scroll.
+        float lw=Math.min(width*.94f,tall*.50f),lh=lw*65f/167f;
+        double travel=RootMenuScroll.travel(elapsed,width,tall);
+        float originX=RootMenuScroll.offset(travel,width);
+        float originY=RootMenuScroll.offset(travel,tall);
+        for(int panel=0;panel<2;panel++){
+            int phase=RootMenuScroll.staggered(travel,tall,panel)?1:0;
+            for(int j=0;j<4;j++){
+                float top=originY+(panel+j*.25f)*tall;
+                if(top>=tall||top+lh<=0)continue;
+                float left=originX+(((j^phase)&1)==0?.5f:0f)*width-lw*.5f;
+                if(left>0)left-=width;
+                for(;left<width;left+=width){
+                    if(left+lw<=0)continue;
+                    dest.set(left,top,left+lw,top+lh);
+                    drawLogo(c,logo);
+                }
+            }
+        }
     }
 
     void briefingBackground(Scene scene){
