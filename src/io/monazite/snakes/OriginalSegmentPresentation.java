@@ -31,6 +31,9 @@ final class OriginalSegmentPresentation {
         To view partially-correct add '--show-bad-code' argument
     */
     private static boolean eligible(Game g,boolean curved){
+    // The legacy curved branch can interpolate only the legacy leg fraction.
+    // The native body already owns the curved camera's frame interpolation.
+    if(curved && g!=null && g.nativeOpeningBody()!=null) return false;
     boolean shortLeg=g!=null&&g.length==1&&(curved?g.rawMode==7:g.rawMode==2)
         &&RuntimeCamera.shortLeg(g)>=0;
     if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||(curved?g.rawMode!=7:g.rawMode!=2||(!shortLeg&&g.dirs!=4))
