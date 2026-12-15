@@ -1,0 +1,352 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -101,6 +101,29 @@
+     private L26HeldTrial l26HeldTrial;
+     private boolean l02SettlementDemo;
+     private boolean auditedTimedSquareSettlement;
++    private java.util.function.BooleanSupplier bonusNoticeBusy;
++    private int bonusWorldTicks;
++    private int bonusClockStart64=-1;
++
++    boolean nativeBonusSettlementEnabled() { return this.bonusNoticeBusy!=null; }
++    void enableAuditedBonusSettlement(java.util.function.BooleanSupplier noticeBusy) {
++        if (!this.bonus || this.rawMode!=2 || this.training || this.ending || this.respawn!=null
++                || this.ticks!=0 || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
++                || this.l26HeldTrial!=null || !this.wait || (this.dirs!=4 && this.dirs!=6))
++            throw new IllegalStateException("unverified bonus settlement");
++        this.bonusNoticeBusy=java.util.Objects.requireNonNull(noticeBusy);
++        try {
++            enableNativeOpeningBodyTrial();
++            this.l26HeldTrial=new L26HeldTrial();
++        } catch (RuntimeException | Error failure) {
++            this.bonusNoticeBusy=null;
++            throw failure;
++        }
++    }
++
++    private int bonusAbsoluteClock64(int callbackTick) {
++        return (int)((callbackTick * OriginalWorldClock.PERIOD_NS * 64L) / 1_000_000_000L);
++    }
+ 
+     // Reuses the same exact actor and held-frame ledger as the other proven
+     // campaign paths. Topology checks are not a blanket admission for other
+@@ -167,7 +190,7 @@
+         }
+     }
+     boolean nativeL26PreviewEnabled() {
+-        return recordsLiveSettlementSpeed() && !this.auditedTimedSquareSettlement;
++        return recordsLiveSettlementSpeed() && !this.auditedTimedSquareSettlement && !this.bonus;
+     }
+     boolean nativeRecordedTimedOpening() { return this.l26HeldTrial != null || this.l07CompletionTrial != null; }
+     void l26CaptureSpeed(TouchControls.Action speed) {
+@@ -289,6 +312,20 @@
+             this.currentQ=2048;
+             this.flash=8;
+             this.hitTint=8f/60;
++        } else if (this.nativeBonusSettlementEnabled()) {
++            float previousInvulnerability=this.invulnerable;
++            this.invulnerable=0;
++            hit(z ? 16 : TURN_OUTSIDE);
++            this.invulnerable=previousInvulnerability;
++            if (this.dying() && this.death.state==OriginalDeathFlow.SHRINK) {
++                // Native impact arms the burst on this callback, not on the next.
++                this.currentQ=4096;
++                this.units=OriginalDeathFlow.shrinkLength(this.units);
++                this.energy=this.units;
++                this.death.startExplosion();
++                this.death.advanceExplosion();
++                this.sound.play("die2_1");
++            }
+         } else hit(z ? 16 : TURN_OUTSIDE);
+         if (z || dying()) {
+             return;
+@@ -1159,7 +1196,7 @@
+     }
+ 
+     void die() {
+-        if (this.done || this.over || !this.death.begin()) {
++        if (this.done && !(this.nativeBonusSettlementEnabled() && this.completionActive()) || this.over || !this.death.begin()) {
+             return;
+         }
+         stopChannelPickupAudio();
+@@ -1167,8 +1204,12 @@
+         if (this.nativeOpeningTrial != null) {
+             this.nativeOpeningTrial.clearInput();
+         }
+-        this.brake = false;
+-        this.boost = false;
++        // Before state15 the original still consumes held controls during
++        // the visible burst; the handoff, not the collision, clears UI.
++        if (!this.nativeBonusSettlementEnabled() || this.done) {
++            this.brake = false;
++            this.boost = false;
++        }
+         this.peek = 0.0f;
+     }
+ 
+@@ -1499,6 +1540,10 @@
+             return;
+         }
+         if (this.bonus) {
++            if (this.nativeBonusSettlementEnabled()) {
++                checkAuditedBonusFinish(false);
++                return;
++            }
+             if (this.time > 0.0f) {
+                 return;
+             }
+@@ -1513,6 +1558,22 @@
+         } else {
+             this.score += ((int) Math.ceil(this.time)) * 10;
+         }
++    }
++
++    private int bonusRemainingSecondsAt(int tick) {
++        return this.bonusClockStart64<0 ? this.limit :
++               Math.max(0,this.limit-((this.bonusAbsoluteClock64(tick)-this.bonusClockStart64)>>6));
++    }
++
++    private void checkAuditedBonusFinish(boolean finishedBurst) {
++        if (this.done || this.over || this.bonusClockStart64<0 ||
++            (!finishedBurst && bonusRemainingSecondsAt(this.bonusWorldTicks-1)>0)) return;
++        int initialRemaining=bonusRemainingSecondsAt(this.bonusWorldTicks);
++        this.time=initialRemaining;
++        this.done=true;
++        stopChannelPickupAudio();
++        this.completionScene=OrdinaryCompletionSequence.startBonus(this.time,this.score,
++                this.completionCampaignEntryScore,this.runtimeCamera.chain.camera.view.f1b4,this.limit);
+     }
+ 
+     void encounter(int i) {
+@@ -1867,6 +1928,7 @@
+             return false;
+         }
+         this.wait = false;
++        if (this.nativeBonusSettlementEnabled()) this.bonusClockStart64=this.bonusAbsoluteClock64(this.bonusWorldTicks);
+         return true;
+     }
+ 
+@@ -1895,6 +1957,7 @@
+     }
+ 
+     void stepRound(float delta, int selected, boolean allowStart) {
++        if (this.nativeBonusSettlementEnabled()) this.bonusWorldTicks++;
+         RuntimeCamera camera=this.runtimeCamera;
+         if (this.epilogue!=null) {
+             if (this.epilogue.finished()) return;
+@@ -1918,7 +1981,12 @@
+             if (this.l26HeldTrial != null) stepL26Settlement(delta);
+             else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
+             else if (this.l06DemoHeld != null) l06DemoSettlementWorld(delta);
+-            this.completionScene.advance(this.sound);
++            boolean bonusBusy=this.nativeBonusSettlementEnabled() && this.completionScene.phase==0
++                    && this.completionScene.phaseTicks!=0 && this.bonusNoticeBusy.getAsBoolean();
++            boolean firstPhase=this.completionScene.phase==0;
++            this.completionScene.advance(this.sound,bonusBusy);
++            if (this.nativeBonusSettlementEnabled() && firstPhase && this.completionScene.phase!=0)
++                this.completionScene.freezeBonusClock(bonusRemainingSecondsAt(this.bonusWorldTicks));
+             if (!this.completionScene.active()) this.score=this.completionScene.totalScore;
+             if (camera!=null) camera.advanceWorldCamera(this,selected);
+             return;
+@@ -1975,7 +2043,12 @@
+             this.boost = controlBoost;
+             this.brake = controlBrake;
+         }
+-        this.nativeOpeningTrial.advanceSettlement(phase < 2, pulse);
++        if (this.nativeBonusSettlementEnabled() && this.dying()) {
++            this.nativeOpeningTrial.advanceDefeatedBonusScalar(pulse);
++            if (this.death.state==OriginalDeathFlow.EXPLODING) this.death.advanceExplosion();
++        } else {
++            this.nativeOpeningTrial.advanceSettlement(phase < 2, pulse);
++        }
+         this.wordHud.advance();
+         if (this.white != null) this.white.endWorld();
+     }
+@@ -2038,7 +2111,7 @@
+             advanceRespawn();
+             return;
+         }
+-        if (dying()) {
++        if (dying() && !this.nativeBonusSettlementEnabled()) {
+             this.pickupRetirements.worldUpdate();
+             advanceDeath();
+             return;
+@@ -2094,6 +2167,13 @@
+             seekers();
+         }
+         if (this.wait || this.over || dying()) {
++            if (this.nativeBonusSettlementEnabled() && dying()) {
++                this.l26HeldTrial.active(this.l26LiveSpeed);
++                tick();
++                this.nativeOpeningTrial.advanceDefeatedBonusScalar(0);
++                boolean completed=this.death.state==OriginalDeathFlow.EXPLODING && this.death.advanceExplosion();
++                checkAuditedBonusFinish(completed);
++            }
+             return;
+         }
+         int l07RawSpeed=this.l07CompletionTrial==null ? 0 : (this.boost?4:0)|(this.brake?32:0);
+@@ -2120,7 +2200,8 @@
+                 this.l06DemoHeld.active(playedPulse>0 ? 1 : playedPulse<0 ? 2 : 0);
+             }
+             this.nativeOpeningTrial.playWorld();
+-            checkCompletion();
++            if (this.nativeBonusSettlementEnabled()) checkAuditedBonusFinish(false);
++            else checkCompletion();
+             return;
+         }
+         if (this.frac >= 1.0f) {
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -313,6 +313,7 @@
+             if ((zDying || !game.dying()) && (z || !game.done)) {
+                 return;
+             }
++            if (game.nativeBonusSettlementEnabled() && game.dying() && !game.done) return;
+             clearInput();
+         }
+     }
+@@ -332,7 +333,8 @@
+ 
+     private boolean advanceOrdinaryCampaign() {
+         Game game = this.game;
+-        if (this.screen != PLAY || !this.running || this.practice || this.renderProbe || game == null || game.over || game.dying() || !game.done || game.bonus || game.training || game.ending || game.completionScene == null || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
++        if (this.screen != PLAY || !this.running || this.practice || this.renderProbe || game == null || game.over || game.dying() && !game.nativeBonusSettlementEnabled() || !game.done || game.training || game.ending || game.completionScene == null
++                || game.bonus && !game.completionScene.bonusSettlement() || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
+             return false;
+         }
+         if (isSettlementDemo()) {
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -101,7 +101,7 @@
+         if (auditedSquareRequested && !auditedSquare) throw new IllegalStateException("unverified square opening");
+         boolean authoredEpilogue = game.epilogue != null && "level-37".equals(game.levelName)
+                 && game.rawMode == 2 && game.n == 32 && game.dirs == 4 && game.spawn==1199;
+-        if (!game.bonus && !game.training && (!game.ending || authoredEpilogue) && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || game.nativeL07PreviewEnabled() && game.dirs == 6)) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && game.n == 64 && "level-26".equals(game.levelName) && game.nativeL26PreviewEnabled())))))) {
++        if ((!game.bonus || game.nativeBonusSettlementEnabled()) && !game.training && (!game.ending || authoredEpilogue) && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || (game.nativeL07PreviewEnabled() || game.nativeBonusSettlementEnabled()) && game.dirs == 6)) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && game.n == 64 && "level-26".equals(game.levelName) && game.nativeL26PreviewEnabled())))))) {
+             this.dirs = game.dirs == 4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
+             int i = game.spawn;
+             this.lastConfirmed = i;
+@@ -403,6 +403,13 @@
+ 
+     private void advance(boolean z) { advance(z, false); }
+ 
++    void advanceDefeatedBonusScalar(int pulse) {
++        if (!this.game.nativeBonusSettlementEnabled() || !this.game.dying())
++            throw new IllegalStateException("defeated bonus body only");
++        if (pulse!=0) this.targetRaw=rotated(this.raw,pulse);
++        this.progress += (this.game.currentQ>>2)*4;
++    }
++
+     void advanceRecordedL06Settlement(int pulse) {
+         if (pulse != 0) {
+             int nextRaw=rotated(this.raw,pulse);
+@@ -428,6 +435,17 @@
+                     this.progress -= 16384;
+                     this.quarter = 0;
+                     commit(z,recordedL06);
++                    if (this.game.nativeBonusSettlementEnabled()) {
++                        this.retained=Math.max(1,Math.min(63,this.game.units));
++                        if (this.game.dying()) {
++                            this.progress += (3-i)*(this.game.currentQ>>2);
++                            this.headIndex=(this.headIndex+1)&63;
++                            this.trail[this.headIndex]=new Station(this.confirmed,this.start,this.delta,this.raw,
++                                    this.quarter,this.game.face(this.confirmed),this.game.face(this.reservation));
++                            publish();
++                            return;
++                        }
++                    }
+                     if (this.auditedSquareRing != null) {
+                         this.auditedSquareRing.reserve(this.start, this.delta, this.raw, this.game.face(this.reservation));
+                         this.retained = Math.max(1, Math.min(63, this.game.units));
+diff --git a/src/io/monazite/snakes/OrdinaryCompletionSequence.java b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+--- a/src/io/monazite/snakes/OrdinaryCompletionSequence.java
++++ b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+@@ -5,15 +5,17 @@
+ /* loaded from: classes.dex */
+ final class OrdinaryCompletionSequence {
+     static final int NEXT = 12;
++    private static final int BONUS = 15;
+     static final String SCORE_CUE = "score1_2";
+-    final int clockSeconds;
++    int clockSeconds;
+     int phase;
+     int phaseTicks;
+     final int priorCampaignScore;
+     final int remainingSeconds;
+     int scoreBeforeTimeBonus;
+     private boolean scoreCue;
+-    final boolean showTimeBonus;
++    private boolean bonusSettlement;
++    boolean showTimeBonus;
+     final int stageLimit;
+     int stageTotal;
+     int state;
+@@ -35,6 +37,21 @@
+             throw new IllegalArgumentException("score history");
+         }
+         return new OrdinaryCompletionSequence(f, i, i2, i3, i4);
++    }
++
++    static OrdinaryCompletionSequence startBonus(float time,int score,int previous,int yaw,int stageLimit) {
++        OrdinaryCompletionSequence result=start(time,score,previous,yaw,stageLimit);
++        result.bonusSettlement=true;
++        result.state=BONUS;
++        return result;
++    }
++
++    boolean bonusSettlement() { return this.bonusSettlement; }
++
++    void freezeBonusClock(int seconds) {
++        if (!this.bonusSettlement || this.phase!=1 || this.phaseTicks!=0) throw new IllegalStateException("bonus phase-0 boundary");
++        this.clockSeconds=Math.max(0,seconds);
++        this.showTimeBonus=this.clockSeconds!=0;
+     }
+ 
+     private OrdinaryCompletionSequence(float f, int i, int i2, int i3, int i4) {
+@@ -80,7 +97,8 @@
+     }
+ 
+     boolean fieldFilter() {
+-        return this.state == 6 && this.updates >= 65;
++        return this.bonusSettlement ? this.state==BONUS && (this.phase>2 || this.phase==2 && this.phaseTicks>0)
++                : this.state == 6 && this.updates >= 65;
+     }
+ 
+     int transferQ() {
+@@ -220,7 +238,9 @@
+         advance(null);
+     }
+ 
+-    void advance(Game.Audio audio) {
++    void advance(Game.Audio audio) { advance(audio,false); }
++
++    void advance(Game.Audio audio,boolean bonusNoticeBusy) {
+         if (active()) {
+             int i = 1;
+             if (this.phase == 4 || this.phase == 5) {
+@@ -242,7 +262,9 @@
+             this.yawQ12 = (this.yawQ12 + (this.phase == 0 ? 8 : (this.phase == 3 || this.phase == 4) ? 24 : 16)) & 4095;
+             this.updates++;
+             this.phaseTicks++;
+-            if (this.phaseTicks < (this.phase != 0 ? this.phase <= 2 ? 16 : this.phase == 3 ? 40 : this.phase == 4 ? 41 : 88 : 48)) {
++            if (this.phase==0 && this.bonusSettlement
++                    ? (this.phaseTicks<2 || bonusNoticeBusy)
++                    : this.phaseTicks < (this.phase != 0 ? this.phase <= 2 ? 16 : this.phase == 3 ? 40 : this.phase == 4 ? 41 : 88 : 48)) {
+                 return;
+             }
+             this.phaseTicks = 0;
+diff --git a/src/io/monazite/snakes/OriginalOpeningMaterial.java b/src/io/monazite/snakes/OriginalOpeningMaterial.java
+--- a/src/io/monazite/snakes/OriginalOpeningMaterial.java
++++ b/src/io/monazite/snakes/OriginalOpeningMaterial.java
+@@ -13,7 +13,7 @@
+     }
+ 
+     static boolean completionOutline(Game game) {
+-        return (game.bonus || game.training || game.ending || game.completionScene == null || !game.completionScene.fieldFilter()) ? false : true;
++        return !game.training && !game.ending && game.completionScene!=null && game.completionScene.fieldFilter();
+     }
+ 
+     static boolean snakeOutline(Game game) {
