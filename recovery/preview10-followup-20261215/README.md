@@ -1,13 +1,19 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies three source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies four source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. To update an existing checkout of the two-patch combination documented in [turn-combination.md](turn-combination.md), apply only [flat-hex-turn-frames.patch](flat-hex-turn-frames.patch) with `patch -p1`. The assembly script already applies all dependencies in order. Keep the standalone steady-only experiment separate.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. To update an existing checkout of the two-patch combination documented in [turn-combination.md](turn-combination.md), apply [flat-hex-turn-frames.patch](flat-hex-turn-frames.patch) followed by [curved-edge-frames.patch](curved-edge-frames.patch) with `patch -p1`. The assembly script already applies all dependencies in order. Keep the standalone steady-only experiment separate.
+
+## Curved exterior crossing
+
+Already assembled 9200796 sources need only the curved-edge patch. The camera now keeps its previous world anchor across a continuous exterior crossing. Both signed legs use the same elapsed time as the head and body sections. Apply one native pitch step per world update and ease back to the HUD camera over six updates. New actors, discontinuities and hard impacts invalidate the history.
+
+FlipReplay covers two level 20 face crossings at 60 and 120 Hz, camera selections 2 and 3, regular and delayed HUD. In the 120 Hz selection 2 replay, the camera forward axis previously held for 48/58 samples. It now holds for 0/58. Peak angular change drops from 38.31 to 7.06 degrees and peak projected snout movement from 49.32 to 10.08 px. All eight simulation hashes remain 699ed73c. These are scripted host measurements, not physical frame rates.
 
 ## Flat hex movement
 

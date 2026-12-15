@@ -1,0 +1,207 @@
+--- /dev/null
++++ b/src/io/monazite/snakes/ApronFrames.java
+@@ -0,0 +1,81 @@
++package io.monazite.snakes;
++
++import io.monazite.snakes.OriginalLiveOpeningBody.Point;
++import io.monazite.snakes.SignedApronSplineQ12.Slot;
++
++/** Render the two legs of an exterior face crossing on a single world clock. */
++final class ApronFrames {
++    private OriginalLiveOpeningBody owner;
++    private int lastTick, settle;
++    private boolean wasCrossing;
++    private long age;
++    private int[] previous=new int[64*5],current=new int[64*5];
++    private long valid, prior;
++    int px,py,pz,pitch,yaw;
++
++    void clear() { owner=null; valid=prior=0; settle=0; wasCrossing=false; }
++
++    void sample(OriginalLiveOpeningBody b,SignedApronRenderRing ring,int tick,
++            int[] from,int[] to,boolean continuous) {
++        boolean crossing=ring!=null && ring.active();
++        if(owner!=b || !continuous || lastTick+1!=tick)clear();
++        if(!crossing && settle==0) { clear(); return; }
++        owner=b;
++        lastTick=tick;
++        int[] tmp=previous; previous=current; current=tmp;
++        prior=valid; valid=0;
++        if(crossing) {
++            Point e=ring.headAngles(b.progressQ14());
++            save(0,b.pose(),e,b.pose());
++            if(!wasCrossing) {
++                System.arraycopy(current,0,previous,0,5);
++                previous[3]=RuntimeCamera.restingPitch(b.sourceFace());
++                prior|=1L;
++            }
++            // HUD callbacks can miss a world step or consume it twice.
++            // Follow exactly one native camera step per committed pitch.
++            if(continuous)to[3]=OriginalCamera.stepAngle(from[3],e.x);
++            settle=6;
++        } else {
++            int target=RuntimeCamera.restingPitch(b.reservedFace());
++            if(wasCrossing) {
++                System.arraycopy(previous,0,current,0,5);
++                current[3]=target;
++                valid=1L;
++            }
++            int tracked=OriginalCamera.stepAngle(from[3],target);
++            to[3]=tracked+OriginalView.angleDelta(tracked,to[3])/settle;
++            settle--;
++        }
++        wasCrossing=crossing;
++        if(!continuous)prior=0;
++        if(ring!=null) {
++            int residual=b.quarterResidualQ12();
++            for(int i=1;i<b.retained();i++){
++                Slot slot=ring.slot(b.ringCursor(),i);
++                if(slot!=null)save(i,SignedApronRenderRing.center(slot,residual),
++                        SignedApronRenderRing.angles(slot,residual),b.pose());
++            }
++        }
++    }
++    private void save(int back,Point p,Point e,Point head) {
++        int j=back*5;
++        // Relative coordinates cancel camera translation on the shared anchor.
++        current[j]=p.x-head.x;current[j+1]=p.y-head.y;current[j+2]=p.z-head.z;
++        current[j+3]=e.x;current[j+4]=e.y;
++        valid|=1L<<back;
++    }
++    void phase(long elapsed) { age=elapsed; }
++    private int mix(int j,boolean angle) {
++        int a=previous[j],b=current[j];
++        int d=angle?OriginalView.angleDelta(a,b):b-a;
++        return a+(int)(d*age/OriginalWorldClock.PERIOD_NS);
++    }
++    boolean section(OriginalLiveOpeningBody b,int back) {
++        if(b!=owner || (valid&prior&(1L<<back))==0)return false;
++        Point head=b.pose();int i=back*5;
++        px=head.x+mix(i,false); py=head.y+mix(i+1,false); pz=head.z+mix(i+2,false);
++        pitch=mix(i+3,true);yaw=mix(i+4,true);
++        return true;
++    }
++}
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -224,10 +224,8 @@
+         return (rawYawQ12(game) * 3.1415927f) / 2048.0f;
+     }
+ 
+-    private int bodySampleTick=Integer.MIN_VALUE;
+ 
+     void sample(Game game) {
+-        bodySampleTick=game.ticks;
+         float fHeadX = headX(game);
+         float fHeadZ = headZ(game);
+         int iRound = Math.round(fHeadX * 4096.0f);
+@@ -463,16 +461,17 @@
+             presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
+             return;
+         }
+-        if (presentSignedApronPhase(game,ageNs,anotherPresentationOwner,mode,f)) {
+-            curvedFrameTick=Integer.MIN_VALUE;
+-            curvedFrameEase=false;
+-            return;
+-        }
++        OriginalLiveOpeningBody owner=game.nativeOpeningBody();
++        SignedApronRenderRing apron=ordinaryRoute && owner!=null && terrain.mode==7
++                && !opening() && !owner.onFrozenHardWallPose()?owner.apronRenderRing():null;
++        boolean crossing=apron!=null && apron.active();
++        if(crossing && !sampledCurvedHead)anchorCurvedView(game);
+         if (!sampledCurvedHead || anotherPresentationOwner || ageNs<0 || (mode!=6&&mode!=7)
+                 || game.wait||game.launching||game.bonus||game.training||game.ending
+                 || game.dying()||game.done||game.over||game.respawn!=null||game.flip!=0f
+                 || game.peek!=0f||f.f1b4!=0||game.hitTint>0f
+                 || game.ticks-game.presentationHardWallTick<=2) {
++            apronFrames.clear();
+             curvedFrameTick=Integer.MIN_VALUE;
+             curvedFrameEase=false;
+             return;
+@@ -481,18 +480,18 @@
+         if (tick!=curvedFrameTick || heading!=curveFrameHeading
+                 || face!=curveFrameFace || mode!=curveFrameMode) {
+             curvedFrameEase=curvedFrameTick!=Integer.MIN_VALUE && tick==curvedFrameTick+1
+-                    && face==curveFrameFace && mode==curveFrameMode
++                    && (face==curveFrameFace || crossing) && mode==curveFrameMode
+                     && Math.abs(curvedAnchorX-curvedTo[0])<=8192
+                     && Math.abs(curvedAnchorY-curvedTo[1])<=8192
+                     && Math.abs(curvedAnchorZ-curvedTo[2])<=8192;
+             System.arraycopy(curvedTo,0,curvedFrom,0,6);
+             curvedTo[0]=curvedAnchorX;curvedTo[1]=curvedAnchorY;curvedTo[2]=curvedAnchorZ;
+             curvedTo[3]=f.f17c;curvedTo[4]=f.f180;curvedTo[5]=f.f184;
++            apronFrames.sample(owner,apron,tick,curvedFrom,curvedTo,curvedFrameEase);
+             // Only the slowly changing terrain tilt of an already straight,
+             // same-face native leg participates. Keep turn and signed-apron
+             // phase/admission unmodified.
+-            OriginalLiveOpeningBody owner=game.nativeOpeningBody();
+-            curvedSteadyRoll=ordinaryRoute && terrain.mode==7 && curvedFrameEase
++            curvedSteadyRoll=!crossing && ordinaryRoute && terrain.mode==7 && curvedFrameEase
+                     && owner!=null && !owner.inputPending() && heading==curveFrameHeading
+                     && curvedFrom[3]==curvedTo[3] && curvedFrom[4]==curvedTo[4];
+             if(curvedSteadyRoll) {
+@@ -504,6 +503,7 @@
+         }
+         if (!curvedFrameEase) return;
+         long age=Math.min(ageNs,CURVED_FRAME_NS);
++        apronFrames.phase(age);
+         int x=curveLerp(0,age,false),y=curveLerp(1,age,false),z=curveLerp(2,age,false);
+         if(curvedSteadyRoll)
+             curvedView=OriginalView.steadyTerrainRoll(f,curvedFrom,curvedTo,age,CURVED_FRAME_NS,x,y,z);
+@@ -519,40 +519,7 @@
+             liveTurnDisplay.prepare(game,age);
+     }
+ 
+-    private final int[] apronCameraColumn=new int[16];
+-
+-    // HUD sampling and GL can straddle the world callback by one frame.
+-    // During the actual signed partial turn, render the native camera's
+-    // single committed target step for this very actor sample, not a
+-    // previous-angle/new-mesh combination. Never advance the camera state.
+-    private boolean presentSignedApronPhase(Game game,long ageNs,boolean other,int mode,OriginalView.Fields f) {
+-        if (other || ageNs<0 || mode!=6 || opening() || game.wait||game.training||
+-                game.launching||game.bonus||game.ending||game.dying()||game.done||game.over||
+-                game.respawn!=null||game.flip!=0f||game.peek!=0f||f.f1b4!=0||game.hitTint>0f||
+-                game.ticks-game.presentationHardWallTick<=2) return false;
+-        OriginalLiveOpeningBody owner=game.nativeOpeningBody();
+-        SignedApronRenderRing ring=owner==null?null:owner.apronRenderRing();
+-        if(ring==null)return false;
+-        OriginalLiveOpeningBody.Point e=ring.headAngles(owner.progressQ14());
+-        if(e==null)return false;
+-        OriginalLiveOpeningBody.Point p=owner.pose();
+-        int pitch=f.f17c,yaw=f.f180,roll=f.f184;
+-        if(p.x!=body.position[0]||p.y!=body.position[1]||p.z!=body.position[2]||
+-                body.angles[0]!=e.x) {
+-            if (bodySampleTick==Integer.MIN_VALUE || game.ticks-bodySampleTick!=1)
+-                return false;
+-            pitch=OriginalCamera.stepAngle(pitch,e.x);
+-            float yawTarget=VisualMotion.angle(this.visualRawYaw,rawYawRadians(game),0.046874f,15f);
+-            yaw=OriginalCamera.stepAngle(yaw,Math.round(yawTarget*2048f/3.1415927f));
+-            roll=OriginalCamera.stepAngle(roll,-terrain.tilt(p.x));
+-        }
+-        terrain.sampleColumn(p.x,apronCameraColumn);
+-        int z=terrain.zTranslation(p.z);
+-        curvedView=OriginalView.view108(f,pitch,yaw,roll,
+-                -columnOrigin(apronCameraColumn,0,p.y,z),-columnOrigin(apronCameraColumn,4,p.y,z),
+-                -columnOrigin(apronCameraColumn,8,p.y,z));
+-        return true;
+-    }
++    final ApronFrames apronFrames=new ApronFrames();
+ 
+     void translateCurvedBody(float[] v,int from,int end) {
+         if (bodyOffsetX==0f && bodyOffsetY==0f && bodyOffsetZ==0f) return;
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1246,6 +1246,12 @@
+         OriginalLiveOpeningBody.Station station = originalLiveOpeningBody.station(i2);
+         OriginalLiveOpeningBody.Point pointPose = originalLiveOpeningBody.pose();
+         int residual = originalLiveOpeningBody.quarterResidualQ12();
++        ApronFrames frames=original.apronFrames;
++        if(frames.section(originalLiveOpeningBody,i2)) {
++            chartSnakeSection(iArr,i,game,pointPose,frames.px,frames.py,frames.pz,
++                    frames.pitch,frames.yaw,true);
++            return;
++        }
+         SignedApronRenderRing apron=originalLiveOpeningBody.apronRenderRing();
+         if (apron!=null) {
+             if(i2==0) {
