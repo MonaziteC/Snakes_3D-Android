@@ -1,0 +1,436 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -82,6 +82,12 @@
+     private final SisPresentationMath.Horizon horizon = new SisPresentationMath.Horizon();
+     private boolean useHorizon;
+ 
++    boolean localTile(Game game,int dx,int dz) {
++        // The extended horizon repeats the floor, never the player's trail.
++        int half=game.n/2;
++        return !useHorizon || (dx>=-half && dx<game.n-half && dz>=-half && dz<game.n-half);
++    }
++
+     private void prepareHorizon() {
+         useHorizon = terrainFadeRadius > 0f && original != null && !selectionPreview
+                 && original.terrain.mode == 2 && original.chain.camera.mode != 0
+@@ -600,7 +606,7 @@
+             // raster interpolation, as in 0x8f3c/0x8fe0. Native orthographic uses a fixed W.
+             float depth = vp[3] * projected[0] + vp[7] * projected[1] + vp[11] * projected[2] + vp[15];
+             int depthQ12 = (int) Math.floor(depth * 4096.0);
+-            fFade = sisWireGray(depthQ12);
++            fFade = sisWireGray(depthQ12) * (terrainFadeRadius>0f ? terrainShade(f,f3) : 1f);
+         } else {
+             fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * 0.53333336f;
+         }
+@@ -1246,22 +1252,20 @@
+         return -1;
+     }
+ 
+-    static float liveChartOffset(Game game, int i) {
+-        int i2 = game.n << 12;
++    static float liveChartOffset(Game game,int delta) {
++        return chartDelta(game,delta,game.n<<12)/4096f;
++    }
++
++    private static int chartDelta(Game game,int i,int i2) {
+         if (!game.edgeMode()) {
+             int i3 = i2 / 2;
+             i = Math.floorMod(i + i3, i2) - i3;
+         }
+-        return i / 4096.0f;
++        return i;
+     }
+ 
+-    private static float liveChartOffsetZ(Game game, int q12) {
+-        if (!game.edgeMode() && game.dirs == 6) {
+-            int period = OriginalLiveOpeningBody.chartZPeriod(game);
+-            int half = period / 2;
+-            q12 = Math.floorMod(q12 + half, period) - half;
+-        } else return liveChartOffset(game, q12);
+-        return q12 / 4096f;
++    static float liveChartOffsetZ(Game game,int delta) {
++        return chartDelta(game,delta,OriginalLiveOpeningBody.chartZPeriod(game))/4096f;
+     }
+ 
+     static int cellXQ12(Game game, int i) {
+@@ -1302,11 +1306,16 @@
+         chartSnakeSection(mesh,offset,game,head,point.x,point.y,point.z,euler.x,euler.y,interpolatedYaw);
+     }
+ 
++    private int sectionX, sectionZ;
+     private void chartSnakeSection(int[] mesh,int offset,Game game,OriginalLiveOpeningBody.Point head,
+             int px,int py,int pz,int pitch,int yaw,boolean interpolatedYaw) {
+         int sign = RuntimeCamera.faceNormal(this.activeFace);
+-        float x = liveChartOffset(game, px - head.x);
+-        float z = liveChartOffsetZ(game, pz - head.z);
++        // Unwrap the chain one joint at a time. At half a board, wrapping
++        // every joint to the head would connect opposite sides of the map.
++        if(mesh==SnakeMesh.HEAD) sectionX=sectionZ=0;
++        sectionX+=chartDelta(game,px-head.x-sectionX,game.n<<12);
++        sectionZ+=chartDelta(game,pz-head.z-sectionZ,OriginalLiveOpeningBody.chartZPeriod(game));
++        float x=sectionX/4096f, z=sectionZ/4096f;
+         // 3ee84-3f0c0 / 3f67c-3f784: native Ry(-yaw) * Rx(-pitch) * 1/4.
+         // Native trig masks to 4096, keeping signed-angle aliases identical.
+         int cy=interpolatedYaw ? original.sections.cosYaw : OriginalIntro.trig(-yaw,true);
+@@ -1335,6 +1344,7 @@
+         if (this.rigidSnakeColumns) this.original.endCell();
+     }
+ 
++    private final SettlementFrames settlementFrames=new SettlementFrames();
+     private long worldPresentationNs;
+     private boolean legacyCurvePresentation;
+     private final OriginalLiveOpeningBody.DisplaySample auditedDisplay =
+@@ -4360,6 +4370,7 @@
+                 ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
+                 if(this.auditedDisplay.owner!=null)
+                     ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
++                settlementFrames.begin((Game)o[0],original,selectionPreview ? -1 : worldPresentationNs,vp,view);
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+                 o[1]=((io.monazite.snakes.RuntimeCamera)o[1]).chain; n[1]=0;
+                 o[1]=((io.monazite.snakes.OriginalIntroCamera)o[1]).camera; n[1]=0;
+@@ -4438,7 +4449,8 @@
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+             }
+             case 2180: {
+-                n[1]=(((io.monazite.snakes.Game)o[0]).done)?1:0; o[1]=null;
++                Game round=(Game)o[0];
++                n[1]=round.done && !round.completionActive() ? 1 : 0; o[1]=null;
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+             }
+             case 2188: {
+@@ -4460,7 +4472,7 @@
+                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+             }
+             case 2228: {
+-                if ((!(n[37]==0 && o[37]==null))) { pc2 = 2236; continue; }
++                if (n[37]!=0 && !((Game)o[0]).completionActive()) { pc2 = 2236; continue; }
+             }
+             case 2232: {
+                 n[1]=(int)(1L); o[1]=null;
+@@ -5175,6 +5187,7 @@
+                 if ((!(n[5]==0 && o[5]==null))) { pc2 = 3610; continue; }
+             }
+             case 3602: {
++                if (!localTile((Game)o[0],(int)n[21],(int)n[20])) { pc2=3610; continue; }
+                 retN=io.monazite.snakes.SisEffects.tint(((io.monazite.snakes.Game)o[0]), (int)n[1], (int)n[10], (int)n[3]);
+                 n[10]=(int)(retN); o[10]=null;
+                 // Direct fall-through to 3610
+@@ -5207,7 +5220,8 @@
+                 // Direct fall-through to 3704
+             }
+             case 3704: {
+-                if (!terrainWire && !selectionPreview && host.sceneScreen()==Main.PLAY)
++                if (!terrainWire && !selectionPreview && host.sceneScreen()==Main.PLAY
++                        && localTile((Game)o[0],(int)n[21],(int)n[20]))
+                     occupiedRim(Float.intBitsToFloat((int)n[7]), Float.intBitsToFloat((int)n[2]),
+                             n[32]!=0, SisEffects.rim((Game)o[0], (int)n[1]));
+                 n[11]=(int)(2L); o[11]=null;
+@@ -6504,6 +6518,7 @@
+                     scene.original.translateCurvedBody(scene.data,solid,scene.count);
+                     scene.original.translateCurvedBody(scene.lines,edges,scene.lineCount);
+                     scene.original.translateCurvedBody(scene.ribData,ribs,scene.ribCount);
++                    scene.settlementFrames.actor(scene,solid,edges,ribs);
+                 }
+                 n[12]=(int)(2L); o[12]=null;
+                 pc2=7148; continue;
+@@ -6942,6 +6957,12 @@
+             Object inkOwner = completion != null ? completion : death != null ? death : camera;
+             int inkTick = completion != null ? completion.updates : death == null ? introTick
+                     : death.state == 3 ? 96 : death.phase * 16 + death.tickInPhase;
++            // During the orbit and palette flash only the pause icon remains
++            // once the multiplier has faded. Reuse its full-screen texture.
++            if(completion!=null && SisEffects.multiplierFrame(g)<0) {
++                if(completion.phase<3) inkTick=-2;
++                else if(completion.phase==5 && completion.transferQ()>=48) inkTick=-3;
++            }
+             boolean composite = nativeTransition(g) && prepareTransitionInk(g, inkOwner, inkTick);
+             if (composite) {
+                 transitionPalette.sample(completion, death, introTick);
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1538,7 +1538,7 @@
+           int guide=OriginalOpeningOverlay.hintShade(phase,tick);
+           int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
+           OpeningHudPlacement p=openingPlacement();
+-          if(OriginalOpeningOverlay.evolverVisible(phase,tick))
++          if(OriginalOpeningOverlay.hasBar(game) && OriginalOpeningOverlay.evolverVisible(phase,tick))
+             drawEvolver(c,p.barX,p.barY(phase,tick),p.barWidth(),p.barHeight(),
+                 OriginalOpeningOverlay.displayEvolverFill(phase,tick));
+           if(OriginalOpeningOverlay.clockVisible(phase,tick)){
+@@ -1568,10 +1568,35 @@
+                 value/=10;
+               }
+               openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
++              drawOpeningLives(c,phase,tick,game.lives);
+             }
+           }finally{c.restore();}
+         }
+ 
++        private void drawOpeningLives(Canvas c,int phase,int tick,int lives) {
++          if(lives<=0 || OriginalOpeningOverlay.lifeShade(phase,tick,0)<0) return;
++          if(lives<=3){
++            int count=OriginalDeathLifeLayout.centers(2,0,lives-1,240,320,deathLifeCenters);
++            for(int i=0;i<count;i++){
++              int shade=OriginalOpeningOverlay.lifeShade(phase,tick,i);
++              if(shade>=0) openingSprite(c,"life",0,1,deathLifeCenters[2*i]-28,220,56,17,shade);
++            }
++            return;
++          }
++          int shade=OriginalOpeningOverlay.lifeShade(phase,tick,0);
++          openingSprite(c,"life",0,1,75,220,56,17,shade);
++          int number=OriginalOpeningOverlay.lifeNumber(phase,tick,lives);
++          if(number>=0){
++            int tint=0xff000000 | (shade*0x111111);
++            int save=c.save();
++            c.translate(134,220);
++            c.scale(1.2f,1.2f);
++            hudVectors.scoreMultiplier(c,number,0,0,MultiplierReadout.sourceWidth(
++                MultiplierReadout.value(number).length()),tint);
++            c.restoreToCount(save);
++          }
++        }
++
+         private void openingLabel(Canvas canvas, String str, int i, int i2) {
+             if (str.isEmpty()) {
+                 return;
+@@ -1769,14 +1794,24 @@
+             float f2 = openingHudPlacementOpeningPlacement.playBarY;
+             float fBarWidth = openingHudPlacementOpeningPlacement.barWidth();
+             float fBarHeight = openingHudPlacementOpeningPlacement.barHeight();
+-            PlayScorePlacement playScorePlacement = new PlayScorePlacement(this.W, openingHudPlacementOpeningPlacement.playScoreTop);
+-            numbers(canvas, Main.this.game.score, playScorePlacement.digitsX, playScorePlacement.top, Main.HIGH, 17.0f);
+-            this.hudVectors.scoreMultiplier(canvas, PlayScorePlacement.multiplier(Main.this.game.multi), playScorePlacement.multiX - 19.0f, playScorePlacement.top, 38.0f, -11276801);
+-            if (!Main.this.game.dying() && Main.this.game.respawn == null) {
+-                float scoreBaseline=livePlayStatus() ? playScorePlacement.top+OriginalHudVectors.digitInkBaseline(17f,17f*.94f) : Float.NaN;
+-                this.recoveredEffects.overlay(Main.this.game, canvas, this.hudVectors, this.W, this.H, f2+fBarHeight, scoreBaseline);
++            PlayScorePlacement score = new PlayScorePlacement(openingHudPlacementOpeningPlacement,game.score);
++            numbers(canvas,game.score,score.digitsX,score.top,score.count,score.digitWidth);
++            int multiplier=PlayScorePlacement.multiplier(game.multi);
++            int saved=canvas.save();
++            canvas.translate(score.multiX,score.multiTop);
++            canvas.scale(score.multiScale,score.multiScale);
++            hudVectors.scoreMultiplier(canvas,multiplier,0,0,
++                    MultiplierReadout.sourceWidth(MultiplierReadout.value(multiplier).length()),0xffffffff);
++            canvas.restoreToCount(saved);
++            boolean hasBar=OriginalOpeningOverlay.hasBar(game);
++            if (!game.dying() && game.respawn == null) {
++                float scoreBaseline=livePlayStatus() ? score.top+OriginalHudVectors.digitInkBaseline(
++                        score.digitWidth,score.digitWidth*.94f) : Float.NaN;
++                this.recoveredEffects.overlay(game,canvas,this.hudVectors,this.W,this.H,
++                        hasBar ? f2+fBarHeight : score.top+score.digitWidth*.94f,scoreBaseline);
+             }
+-            drawEvolver(canvas, openingHudPlacementOpeningPlacement.barX, f2, fBarWidth, fBarHeight, Main.this.game.bonus ? Main.this.game.time / Main.this.game.limit : Math.max(0.0f, 1.0f - ((float) Main.this.game.progress / Main.this.game.target)));
++            if(hasBar) drawEvolver(canvas,openingHudPlacementOpeningPlacement.barX,f2,fBarWidth,fBarHeight,
++                    Math.max(0f,1f-(float)game.progress/game.target));
+             drawPlayStatus(canvas, playStatus());
+             if (Main.this.game.wait) {
+                 float f3 = this.H * 0.48f;
+@@ -1804,8 +1839,16 @@
+                 label(canvas, Main.this.t(385) + "  " + ((int) Math.ceil(Main.this.game.shield)), f - 13.0f, 16.0f, -11276801);
+             }
+             if (Main.this.game.toast > 0.0f && Main.this.game.shield == 0.0f) {
+-                float fNoticeAlpha = VisualMotion.noticeAlpha(Main.this.game.toast);
+-                label(canvas, Main.this.t(Main.this.game.notice), (f - 17.0f) - ((1.0f - fNoticeAlpha) * 5.0f), 18.0f, (((int) (fNoticeAlpha * 255.0f)) << 24) | 16186367);
++                if(game.notice==389) {
++                    // SIS slot 4, RGB444 0x5f1. The notice stack is centred at H/4 + H/16.
++                    float alpha=Math.min(1f,game.toast*Game.HZ/16f);
++                    label(canvas,t(389),H*5f/16f,10f*openingHudPlacementOpeningPlacement.scale,
++                            (Math.round(alpha*255f)<<24) | 0x55ff11);
++                } else {
++                    float fNoticeAlpha = VisualMotion.noticeAlpha(game.toast);
++                    label(canvas,t(game.notice),(f-17f)-((1f-fNoticeAlpha)*5f),18f,
++                            (((int)(fNoticeAlpha*255f))<<24) | 16186367);
++                }
+             }
+             if (!Main.this.game.wait && !Main.this.game.dying()) {
+                 drawLetterWords(canvas);
+--- a/src/io/monazite/snakes/PlayScorePlacement.java
++++ b/src/io/monazite/snakes/PlayScorePlacement.java
+@@ -1,24 +1,23 @@
+ package io.monazite.snakes;
+ 
+-/* loaded from: classes.dex */
+ final class PlayScorePlacement {
+-    static final float DIGIT_W = 17.0f;
+-    static final float GROUP_W = 165.0f;
+-    static final float MULTI_W = 38.0f;
+-    final float digitsX;
+-    final float multiX;
+-    final float multiY;
+-    final float top;
++    final float digitsX, digitWidth, multiX, multiTop, multiScale, top;
++    final int count;
+ 
+-    // SIS 0x2b8e8 / 0x462e4: always draw the prefix and at least one.
++    // 0x2b8a8..0x2b940. The multiplier has an independent anchor at 144+32.
+     static int multiplier(int value) {
+         return Math.max(1, value);
+     }
+ 
+-    PlayScorePlacement(float f, float f2) {
+-        this.digitsX = (f - GROUP_W) * 0.5f;
+-        this.top = f2;
+-        this.multiX = this.digitsX + 119.0f + 8.0f + 19.0f;
+-        this.multiY = this.top + 8.0f;
++    PlayScorePlacement(OpeningHudPlacement hud,int score) {
++        int digits=6;
++        for(int extra=score/1000000;extra>0;extra/=10) digits++;
++        count=digits;
++        digitsX=hud.barX;
++        digitWidth=hud.barWidth()/digits;
++        top=hud.playScoreTop;
++        multiX=hud.originalLeft+176f*hud.scale;
++        multiScale=.75f*hud.scale;
++        multiTop=top+(digitWidth*.94f-14f*multiScale)*.5f;
+     }
+ }
+--- a/src/io/monazite/snakes/OpeningHudPlacement.java
++++ b/src/io/monazite/snakes/OpeningHudPlacement.java
+@@ -24,7 +24,7 @@
+         this.originalTop = ((1.0f - canvasFit.sy) - canvasFit.shiftY) * f2 * 0.5f;
+         this.barX = this.originalLeft + (this.scale * 74.0f);
+         this.playScoreTop = (this.scale * 21.0f) + 8.0f;
+-        this.playBarY = this.playScoreTop + 23.0f;
++        this.playBarY = this.playScoreTop + 17f * scale;
+         PlayStatusPlacement playStatusPlacement = new PlayStatusPlacement(f, f2);
+         this.playClockX = playStatusPlacement.clockLeft;
+         this.playClockY = playStatusPlacement.clockTop;
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -1163,7 +1163,8 @@
+     void say(int i) {
+         if (this.nativeBonusSettlementEnabled() && i==394) this.bonusNoticeQueued=true;
+         this.notice = i;
+-        this.toast = 1.25f;
++        // Slot 4 holds for 20 world ticks and then fades over 16.
++        this.toast = i==389 ? 36f/HZ : 1.25f;
+     }
+ 
+     void effect(int i, int i2) {
+--- a/src/io/monazite/snakes/OriginalOpeningOverlay.java
++++ b/src/io/monazite/snakes/OriginalOpeningOverlay.java
+@@ -24,6 +24,22 @@
+         return (i != 1 || i2 < 32) ? outroShade(i, i2) : Math.min(15, i2 - 32);
+     }
+ 
++    // 0x2dc08..0x2dfec, positions from the table at payload offset 0x76148.
++    static int lifeShade(int phase, int tick, int icon) {
++        if(phase!=1) return outroShade(phase,tick);
++        int age=tick-64-8*icon;
++        return age<0 ? -1 : Math.min(15,2*age);
++    }
++
++    static int lifeNumber(int phase,int tick,int lives) {
++        if(lives<=3 || lifeShade(phase,tick,1)<0) return -1;
++        return phase==1 && tick<80 ? lives*(tick-72)/8 : lives;
++    }
++
++    static boolean hasBar(Game game) {
++        return !game.bonus;
++    }
++
+     static int secondsShade(int i, int i2) {
+         return (i != 1 || i2 < 48) ? outroShade(i, i2) : Math.min(15, i2 - 48);
+     }
+--- /dev/null
++++ b/src/io/monazite/snakes/SettlementFrames.java
+@@ -0,0 +1,99 @@
++package io.monazite.snakes;
++
++/** Display-only interpolation. The simulation, palette and score still step at SIS cadence. */
++final class SettlementFrames {
++    private static final class Snapshot {
++        final float[] vp=new float[16], view=new float[16];
++        float[] mesh=new float[0], lines=new float[0], ribs=new float[0];
++        int n, l, r;
++        float x,z;
++        void camera(RuntimeCamera c,float[] projection,float[] model) {
++            System.arraycopy(projection,0,vp,0,16);
++            System.arraycopy(model,0,view,0,16);
++            x=c.geometryX;
++            z=c.geometryZ;
++            n=l=r=-1;
++        }
++        static float[] capture(float[] out,float[] src,int offset,int length) {
++            if(out.length<length) out=new float[length+512];
++            System.arraycopy(src,offset,out,0,length);
++            return out;
++        }
++    }
++    private Snapshot from=new Snapshot(), to=new Snapshot();
++    private OrdinaryCompletionSequence owner;
++    private int tick,mode;
++    private boolean continuous;
++    private float shiftX,shiftZ,weight;
++
++    void begin(Game g,RuntimeCamera camera,long age,float[] vp,float[] view) {
++        weight=0;
++        if(!g.completionActive() || age<0 || camera.opening()) {
++            owner=null;
++            return;
++        }
++        OrdinaryCompletionSequence seq=g.completionScene;
++        int selection=camera.chain.camera.mode;
++        if(owner!=seq || tick!=seq.updates || mode!=selection) {
++            continuous=owner==seq && tick+1==seq.updates && mode==selection;
++            owner=seq;
++            tick=seq.updates;
++            mode=selection;
++            Snapshot swap=from; from=to; to=swap;
++            to.camera(camera,vp,view);
++            shiftX=shiftZ=0;
++            if(continuous && camera.terrain.mode==2) {
++                // Flat vertices are relative to the current head. Move the
++                // ground back toward the old origin, compensating the actor below.
++                shiftX=2*Scene.liveChartOffset(g,Math.round((to.x-from.x)*4096));
++                shiftZ=2*Scene.liveChartOffsetZ(g,Math.round((to.z-from.z)*4096));
++                if(Math.abs(shiftX)+Math.abs(shiftZ)>3f) continuous=false;
++            }
++        }
++        if(!continuous) return;
++        weight=1f-Math.min(1f,age/(float)OriginalWorldClock.PERIOD_NS);
++        if(weight==0) return;
++        matrix(vp,from.vp,to.vp);
++        matrix(view,from.view,to.view);
++    }
++
++    private void matrix(float[] m,float[] previous,float[] current) {
++        for(int i=0;i<16;i++) m[i]=current[i]+weight*(previous[i]-current[i]);
++        for(int i=0;i<4;i++) m[12+i]+=weight*(m[i]*shiftX+m[8+i]*shiftZ);
++    }
++
++    void actor(Scene s,int solid,int edge,int rib) {
++        if(owner==null) return;
++        int n=s.count-solid, l=s.lineCount-edge, r=s.ribCount-rib;
++        if(to.n<0) {
++            to.mesh=Snapshot.capture(to.mesh,s.data,solid,to.n=n);
++            to.lines=Snapshot.capture(to.lines,s.lines,edge,to.l=l);
++            to.ribs=Snapshot.capture(to.ribs,s.ribData,rib,to.r=r);
++        }
++        if(weight==0) return;
++        // Never mix dissimilar strips when the length or topology changes.
++        boolean same=n==from.n && n==to.n && l==from.l && l==to.l && r==from.r && r==to.r;
++        if(same) {
++            for(int i=0;i<n;i+=6) {
++                if(Math.abs(from.mesh[i]-to.mesh[i])>3f || Math.abs(from.mesh[i+1]-to.mesh[i+1])>3f
++                        || Math.abs(from.mesh[i+2]-to.mesh[i+2])>3f) { same=false; break; }
++            }
++        }
++        positions(s.data,solid,n,from.mesh,same);
++        positions(s.lines,edge,l,from.lines,same);
++        positions(s.ribData,rib,r,from.ribs,same);
++    }
++
++    private void positions(float[] v,int start,int length,float[] prev,boolean same) {
++        for(int i=0;i<length;i+=6) {
++            int j=start+i;
++            if(same) {
++                v[j]+=weight*(prev[i]-v[j]);
++                v[j+1]+=weight*(prev[i+1]-v[j+1]);
++                v[j+2]+=weight*(prev[i+2]-v[j+2]);
++            }
++            v[j]-=weight*shiftX;
++            v[j+2]-=weight*shiftZ;
++        }
++    }
++}

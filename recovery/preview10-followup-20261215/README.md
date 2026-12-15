@@ -1,13 +1,22 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies nine source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies ten source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from ad84877, apply only [play-fixes.patch](play-fixes.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 4e9d762, apply only [results-hud.patch](results-hud.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+
+## Settlement frames and HUD
+
+* Keep each snake joint in the chart nearest its predecessor. Head-relative wrapping alone connected opposite sides of small maps when a body exceeded half the map width. Draw the occupied rim and tint only on the local copy of a repeated tile.
+* Preserve play draw distance and fade during the orbit and wireframe phases. Sample consecutive projections, snake vertices and ribs at display time. Flat worlds require equal and opposite adjustments for the relative ground origin and the actor. Reset on paused clocks, missed updates or camera changes. Reuse the transition texture while only the pause icon or the final static total is visible. Simulation and scoring keep their original cadence. Host samples cannot measure device frame rate.
+* SIS 2b744–2b870 bypasses the objective bar for flag 1 (295a0–295d4). The Android bonus timer fraction has been removed in play and opening. 2b8a8–2b940 and da2c–dac4 show six digits minimum and a separate multiplier. Fit the score to the 93-unit bar, including longer scores. Keep the Android safe area and use the supplied capture for the white multiplier scale.
+* 2dc08–2dfec and the position table at payload 76148 show 1–3 icons staggered by eight ticks from tick 64. For more lives draw one icon and count up from tick 72 to 80. This row belongs to the opening.
+* Pickup 433b4–433cc requests slot 4. Resource, slot and RGB444 tables at payload 762dc, 76308 and 76334 map it to Chinese resource 389 and color 5f1. 24e68–24eb0, 22008–220ac and 2b4f0–2b5a4 give the 20-tick hold, fade and vertical centre at 5/16 of the screen. Android approximates the fade with alpha.
+* ResultsTest checks half-width crossings on levels 01–04, repeat filtering, presentation endpoints on flat and curved maps, life timings, score layout, bonus bar suppression and pickup notices.
 
 ## Play sounds, shield floor, bonus HUD and completion motion
 
