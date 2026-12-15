@@ -1,0 +1,73 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -854,6 +854,10 @@
+         }
+     }
+ 
++    private boolean directPreviewEpilogue() {
++        return this.previewEntry!=null && this.previewEntry.directEpilogue();
++    }
++
+     void open(int i) {
+         String str;
+         clearInput();
+@@ -873,8 +877,10 @@
+         int i2 = PLAY;
+         if (z) {
+             this.screen = END;
+-            record();
+-            this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
++            if (!directPreviewEpilogue()) {
++                record();
++                this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
++            }
+             tune("game_end_1");
+             return;
+         }
+@@ -935,6 +941,7 @@
+     }
+ 
+     void menu() {
++        if (directPreviewEpilogue()) { finish(); return; }
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.screen = MENU;
+         this.game = load("level-01");
+@@ -982,6 +989,7 @@
+ 
+     @Override // android.app.Activity
+     public synchronized void onBackPressed() {
++        if (directPreviewEpilogue()) { finish(); return; }
+         if (isL26Demo()) { finish(); return; }
+         if (this.hud == null) {
+             super.onBackPressed();
+--- a/src/io/monazite/snakes/ScenePreviewRoute.java
++++ b/src/io/monazite/snakes/ScenePreviewRoute.java
+@@ -14,7 +14,8 @@
+         OPEN_17("opening-17", "level-17", "第 17 关 · 原版开场", 0x00a22617),
+         OPEN_20("opening-20", "level-20", "第 20 关 · 原版开场", 0x00a22620),
+         CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 从开场开始玩", 0x00a22626),
+-        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6);
++        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6),
++        EPILOGUE("epilogue", "level-37", "最后的尾声", 0x00a22737);
+ 
+         final String token, level, title;
+         final int buttonId;
+@@ -26,8 +27,10 @@
+         }
+         boolean campaign() { return this == CAMPAIGN_26 || this == CAMPAIGN_07; }
+         boolean settlementDemo() { return this == DEMO_26; }
++        boolean directEpilogue() { return this == EPILOGUE; }
+         boolean squareOpening() { return this == OPEN_15 || this == OPEN_16 || this == OPEN_17; }
+         String prefsName() {
++            if (directEpilogue()) return "scene-preview-epilogue-v1";
+             if (settlementDemo()) return "scene-preview-l26-settlement-demo-v1";
+             return this == CAMPAIGN_26 ? "scene-preview-l26-campaign-v1"
+                     : this == CAMPAIGN_07 ? "scene-preview-l07-campaign-v1" : "scene-preview-opening-v1";
+@@ -35,6 +38,7 @@
+         int findStart(String[] order) {
+             if (order == null) return -1;
+             int stage = findUnique(order, level);
++            if (directEpilogue()) return stage>=0 && stage==order.length-1 ? stage : -1;
+             if ((!campaign() && !settlementDemo()) || stage < 0) return stage;
+             int next = findUnique(order, this == CAMPAIGN_07 ? "intro18" : "level-27");
+             if (next != stage + 1) return -1;
