@@ -1,0 +1,54 @@
+--- a/AndroidManifest.xml
++++ b/AndroidManifest.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview" android:versionCode="15" android:versionName="0.13-recovery-preview">
++<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview" android:versionCode="16" android:versionName="0.13-recovery-preview2">
+     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+     <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+     <application android:label="Snakes 3D 预览" android:icon="@mipmap/launcher_icon" android:roundIcon="@mipmap/launcher_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:enableOnBackInvokedCallback="false">
+--- a/build.sh
++++ b/build.sh
+@@ -14,5 +14,5 @@
+ if ! test -f debug.jks; then
+  keytool -genkeypair -keystore debug.jks -alias androiddebugkey -storepass android -keypass android -dname "CN=Snakes local debug" -keyalg RSA -keysize 2048 -validity 10000
+ fi
+-"$bt/apksigner" sign --ks debug.jks --ks-pass pass:android --out build/Snakes-0.13-Recovery-Preview.apk build/aligned.apk
+-"$bt/apksigner" verify --verbose build/Snakes-0.13-Recovery-Preview.apk
++"$bt/apksigner" sign --ks debug.jks --ks-pass pass:android --out build/Snakes-0.13-Recovery-Preview2.apk build/aligned.apk
++"$bt/apksigner" verify --verbose build/Snakes-0.13-Recovery-Preview2.apk
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -362,7 +362,7 @@
+         this.historyTick = -1;
+         this.historyCamera = null;
+         if (i > 0 && i2 > 0) {
+-            this.originalCanvas = RuntimeCamera.worldCanvas(i / i2);
++            this.originalCanvas = RuntimeCamera.worldCanvas((float) i / i2);
+             this.historyX = 0;
+             this.historyY = 0;
+             this.historyW = i;
+--- a/src/io/monazite/snakes/SisPresentationMath.java
++++ b/src/io/monazite/snakes/SisPresentationMath.java
+@@ -48,8 +48,8 @@
+     }
+ 
+     static void fitProjection(float[] fArr, int i, int i2, int i3, int i4) {
+-        float f = i / i2;
+-        float f2 = i3 / i4;
++        float f = (float) i / i2;
++        float f2 = (float) i3 / i4;
+         float fMin = Math.min(1.0f, f / f2);
+         float fMin2 = Math.min(1.0f, f2 / f);
+         for (int i5 = 0; i5 < 16; i5 += 4) {
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1814,7 +1814,7 @@
+             if (!Main.this.game.dying() && Main.this.game.respawn == null) {
+                 this.recoveredEffects.overlay(Main.this.game, canvas, this.hudVectors, this.W, this.H, f2 + fBarHeight);
+             }
+-            drawEvolver(canvas, openingHudPlacementOpeningPlacement.barX, f2, fBarWidth, fBarHeight, Main.this.game.bonus ? Main.this.game.time / Main.this.game.limit : Math.max(0.0f, 1.0f - (Main.this.game.progress / Main.this.game.target)));
++            drawEvolver(canvas, openingHudPlacementOpeningPlacement.barX, f2, fBarWidth, fBarHeight, Main.this.game.bonus ? Main.this.game.time / Main.this.game.limit : Math.max(0.0f, 1.0f - ((float) Main.this.game.progress / Main.this.game.target)));
+             drawPlayStatus(canvas, playStatus());
+             boolean zActive = Main.this.game.wordHud.nokia.active();
+             int i2 = Main.MENU;
