@@ -1,0 +1,52 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1199,18 +1199,41 @@
+         }
+     }
+ 
+-    // The opted-in square players use the measured native quarterly rewrite.
+-    // Preserve accepted liveSnake geometry when no audited square ring exists.
++    // Only audited L15/L16/L17 use the authored head/ring cross-section.
++    // Their axes are already represented by SIS Rx/Ry, not by the generic
++    // legacy section's visible-face x/y flip. The same matrix must build BOTH
++    // ends of each sleeve: correcting the head alone twists its first band.
+     private void auditedSquareSection(int[] mesh, int offset, Game game,
+             OriginalLiveOpeningBody.Point head, OriginalLiveOpeningBody.Point point,
+             OriginalLiveOpeningBody.Point euler) {
+         int sign = RuntimeCamera.faceNormal(this.activeFace);
+-        float yaw = euler.y * (float)(2 * Math.PI / 4096);
+-        float tilt = -euler.x * (float)(2 * Math.PI / 4096);
+-        if (sign < 0) tilt += (float)Math.PI;
+-        section(mesh, offset, liveChartOffset(game, point.x - head.x),
+-                liveChartOffsetZ(game, point.z - head.z), -sign * (float)Math.sin(yaw),
+-                sign * (float)Math.cos(yaw), sign * point.y / 8192f, tilt);
++        float x = liveChartOffset(game, point.x - head.x);
++        float z = liveChartOffsetZ(game, point.z - head.z);
++        // 3ee84-3f0c0 / 3f67c-3f784: native Ry(-yaw) * Rx(-pitch) * 1/4.
++        // Native trig masks to 4096, keeping signed-angle aliases identical.
++        int cy=OriginalIntro.trig(-euler.y,true), sy=OriginalIntro.trig(-euler.y,false);
++        int cx=OriginalIntro.trig(-euler.x,true), sx=OriginalIntro.trig(-euler.x,false);
++        int m00=cy>>2, m01=(sy*sx)>>14, m02=(sy*cx)>>14;
++        int m11=cx>>2, m12=(-sx)>>2;
++        int m20=(-sy)>>2, m21=(cy*sx)>>14, m22=(cy*cx)>>14;
++        if (this.rigidSnakeColumns) this.original.beginCell(x,z);
++        for (int i=0;i<mesh.length;i+=3) {
++            int vx=mesh[i], vy=mesh[i+1], vz=mesh[i+2], o=offset+i;
++            this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)/8192f;
++            this.part[o+1]=sign*(point.y+((m11*vy+m12*vz)>>12))/8192f;
++            this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)/8192f;
++            if (this.rigidSnakeColumns) {
++                project(this.part[o],this.part[o+1],this.part[o+2]);
++                System.arraycopy(this.projected,0,this.snakePartWorld,o,3);
++                int k=(o/3)*4;
++                int[] col=this.original.cellMatrix;
++                this.snakePartBasis[k]=col[0]/2048f;
++                this.snakePartBasis[k+1]=(col[1]*sign)/2048f;
++                this.snakePartBasis[k+2]=col[4]/2048f;
++                this.snakePartBasis[k+3]=(col[5]*sign)/2048f;
++            }
++        }
++        if (this.rigidSnakeColumns) this.original.endCell();
+     }
+ 
+     private void auditedSquareSnake(Game game, OriginalLiveOpeningBody live) {
