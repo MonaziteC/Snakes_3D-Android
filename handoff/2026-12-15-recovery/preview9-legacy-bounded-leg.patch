@@ -1,0 +1,111 @@
+--- a/src/io/monazite/snakes/OriginalSegmentPresentation.java
++++ b/src/io/monazite/snakes/OriginalSegmentPresentation.java
+@@ -58,6 +58,53 @@
+     return true;
+   }
+ 
++    // Bounded square charts already booked a legacy same-face leg.
++    // A draw may sample that leg, never reserve the next cell or consume input.
++    static boolean legacyBoundedEligible(Game g,long age) {
++        if(age<0||g.rawMode!=3||g.dirs!=4||!g.edgeMode()||g.nativeOpeningBody()!=null||
++                g.runtimeCamera==null||g.runtimeCamera.opening()||g.wait||g.training||
++                g.launching||g.bonus||g.ending||g.dying()||g.done||g.over||g.respawn!=null||
++                g.hitTint>0f||g.flip!=0f||g.peek!=0f||g.ticks-g.presentationHardWallTick<=2||
++                g.time<=0.19f||g.frac<0f||g.frac>=1f)
++            return false;
++        int mode=g.runtimeCamera.chain.camera.mode;
++        if((mode!=6&&mode!=7)||g.runtimeCamera.chain.camera.view.f1b4!=0||g.length<2)
++            return false;
++        int from=g.presentationLegFrom,to=g.head;
++        if(from!=g.body[1]||!g.onMap(from)||!g.onMap(to)||g.face(from)!=g.face(to)||
++                g.gap(from)||g.gap(to)||g.wall(from)||g.wall(to)||
++                Math.abs(g.gridX(to)-g.gridX(from))+Math.abs(g.gridZ(to)-g.gridZ(from))!=1)
++            return false;
++        for(int foe:g.foes)if(foe>=0)return false;
++        return true;
++    }
++
++    static final class LegacyBoundedSample {
++        private Game owner;
++        private RuntimeCamera camera;
++        private int tick=Integer.MIN_VALUE;
++        private int advance;
++
++        float fraction(Game g,long age) {
++            if(owner!=g||camera!=g.runtimeCamera||tick!=g.ticks) {
++                owner=g; camera=g.runtimeCamera; tick=g.ticks;
++                int q=g.currentQ;
++                if(g.boost&&g.fuel>0f) q=Math.min(12288,q+512);
++                else {
++                    int target=g.brake&&g.fuel>0f?2048:g.targetQ;
++                    q+=q>=target?-Math.max(250,(q-4096)>>4):512;
++                }
++                advance=(Math.max(0,q)>>2)*4;
++            }
++            // No speed-control event changes the already started display
++            // sample mid-tick; the real engine consumes input at its normal
++            // tick. Do not sample an unbooked leg or call Game.move().
++            long dt=Math.min(age,OriginalWorldClock.PERIOD_NS);
++            return Math.min(Math.nextDown(1f),g.frac+
++                    ((advance*dt)/OriginalWorldClock.PERIOD_NS)/16384f);
++        }
++    }
++
+     static int nextQFloor(int i) {
+         return Math.max(0, Math.min(12288, i - Math.max(250, (i - 4096) >> 4)));
+     }
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -587,6 +587,18 @@
+         translateFrame(modelView,dx/4096f,dy/4096f,dz/4096f);
+     }
+ 
++    void alignLegacyBounded(Game game,float[] vp,float[] modelView) {
++        // Per-column Mode3 is the original linear bounded chart. geometryX/Z
++        // are the same sampled pose already selected for this draw's mesh.
++        OriginalView.Fields f=chain.camera.view;
++        int x=-((Math.round(geometryX*4096f)-(terrain.centerX<<12))<<1);
++        int y=-bodyY(game);
++        int z=-terrain.zTranslation(Math.round(geometryZ*4096f));
++        float dx=(x-f.f168)/4096f,dy=(y-f.f16c)/4096f,dz=(z-f.f170)/4096f;
++        translateFrame(vp,dx,dy,dz);
++        translateFrame(modelView,dx,dy,dz);
++    }
++
+     private static void translateFrame(float[] m,float x,float y,float z) {
+         for(int i=0;i<4;i++)m[12+i]+=m[i]*x+m[4+i]*y+m[8+i]*z;
+     }
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1328,7 +1328,9 @@
+     }
+ 
+     private long worldPresentationNs;
+-    private boolean legacyCurvePresentation;
++    private boolean legacyCurvePresentation,legacyBoundedPresentation;
++    private final OriginalSegmentPresentation.LegacyBoundedSample legacyBoundedSample=
++            new OriginalSegmentPresentation.LegacyBoundedSample();
+     private final OriginalLiveOpeningBody.DisplaySample auditedDisplay =
+             new OriginalLiveOpeningBody.DisplaySample();
+ 
+@@ -3525,6 +3527,11 @@
+                 // Direct fall-through to 130
+             }
+             case 130: {
++                Game shown=(Game)o[0];
++                this.legacyBoundedPresentation=this.host.ordinaryGameplayPresentation()
++                        && OriginalSegmentPresentation.legacyBoundedEligible(shown,this.worldPresentationNs);
++                if(this.legacyBoundedPresentation)
++                    n[11]=Float.floatToRawIntBits(this.legacyBoundedSample.fraction(shown,this.worldPresentationNs));
+                 ((io.monazite.snakes.Scene)o[13]).ribCount=(int)n[15];
+                 ((io.monazite.snakes.Scene)o[13]).lineCount=(int)n[15];
+                 ((io.monazite.snakes.Scene)o[13]).count=(int)n[15];
+@@ -4378,6 +4385,8 @@
+                 ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
+                 if(this.auditedDisplay.owner!=null)
+                     ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
++                else if(this.legacyBoundedPresentation)
++                    ((RuntimeCamera)o[1]).alignLegacyBounded((Game)o[0],(float[])o[3],(float[])o[4]);
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+                 o[1]=((io.monazite.snakes.RuntimeCamera)o[1]).chain; n[1]=0;
+                 o[1]=((io.monazite.snakes.OriginalIntroCamera)o[1]).camera; n[1]=0;
