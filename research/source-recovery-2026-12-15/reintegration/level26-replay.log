@@ -1,0 +1,15 @@
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=117
+PREVIEW_ROUTING_PASS 4 distinct native button IDs, ordinary intent/unknown level blocked, L01/03/20 444 opening/first-input matches
+L26_ANDROID_CROSS 143 [-4096, -870, 221184]
+L26_ANDROID_CROSS 881 [139264, 994, 172032]
+L26_ANDROID_CROSS 944 [114688, -4078, 98304]
+L26_ANDROID_CROSS 986 [139264, -1576, 172032]
+L26_ANDROID_CROSS 1099 [49152, 382, 131072]
+L26_ANDROID_CROSS 1115 [49152, 742, 77824]
+L26_ANDROID_CROSS 1417 [-4096, -2842, 196608]
+L26_ANDROID_TAPE_REPLAY_PASS rows=1562 crosses=7
+L26_ACCEPTED_AUDIO_LOGIC_PASS two P4/P5 start/stop pairs and one completion cue (host sink only)
+L26_ANDROID_SETTLEMENT PASS rows=249 actor=163665 final=164305 level-27_once Main_clear_retains_actor P2_reads_slot0

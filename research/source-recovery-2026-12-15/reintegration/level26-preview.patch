@@ -1,0 +1,500 @@
+--- a/sources/io/monazite/snakes/Game.java
++++ b/sources/io/monazite/snakes/Game.java
+@@ -80,6 +80,22 @@
+     int nameId;
+     private boolean nativeOpeningRespawnPending;
+     private OriginalLiveOpeningBody nativeOpeningTrial;
++    private L26HeldTrial l26HeldTrial;
++    private int l26LiveSpeed;
++    void enableL26HeldTrial() {
++        if (!"level-26".equals(this.levelName) || this.rawMode != 7 || this.dirs != 4
++                || this.n != 64 || !this.doubleSided || !this.ordinaryCompletionEnabled) {
++            throw new IllegalStateException("authored L26 campaign only");
++        }
++        enableNativeOpeningBodyTrial();
++        this.l26HeldTrial = new L26HeldTrial();
++    }
++    boolean nativeL26PreviewEnabled() { return this.l26HeldTrial != null; }
++    void l26CaptureSpeed(TouchControls.Action speed) {
++        if (this.l26HeldTrial != null && !this.done) {
++            this.l26LiveSpeed = speed == TouchControls.Action.BOOST ? 4 : speed == TouchControls.Action.SLOW ? 32 : 0;
++        }
++    }
+     final int neutral;
+     int nokia;
+     int notice;
+@@ -194,7 +210,7 @@
+     }
+ 
+     void nativeOpeningTrialVisit() throws NumberFormatException {
+-        visitReservedCell();
++        visitReservedCell(this.l26HeldTrial == null);
+     }
+ 
+     void nativeOpeningTrialCells(int i, int i2) {
+@@ -1077,6 +1093,8 @@
+         this.ordinaryCompletionEnabled = game.ordinaryCompletionEnabled;
+         this.completionCampaignEntryScore = game.completionCampaignEntryScore;
+         this.nativeOpeningRespawnPending = game.nativeOpeningTrial != null && this.levelName.equals(game.levelName);
++        if (this.nativeOpeningRespawnPending && game.l26HeldTrial != null)
++            this.l26HeldTrial = new L26HeldTrial();
+         this.respawn = originalRespawnTimeline;
+         this.death.state = 3;
+         this.death.fade = game.death.fade;
+@@ -1522,12 +1540,14 @@
+         this.targetQ = Math.min(24576, this.targetQ + 2048);
+     }
+ 
+-    private void visitReservedCell() throws NumberFormatException {
++    private void visitReservedCell() { visitReservedCell(true); }
++
++    private void visitReservedCell(boolean allowCompletion) throws NumberFormatException {
+         OriginalWhiteOccupancy.Item item;
+         if (this.white != null && (item = this.white.touch(this.previousCommittedHead, this.head)) != null) {
+             this.pickupRetirements.addPlate(item, face(this.head));
+         }
+-        visitReservedAfterWhite();
++        visitReservedAfterWhite(allowCompletion);
+     }
+ 
+     /* JADX WARN: Removed duplicated region for block: B:50:0x00be  */
+@@ -1536,7 +1556,9 @@
+         Code decompiled incorrectly, please refer to instructions dump.
+         To view partially-correct add '--show-bad-code' argument
+     */
+-    private void visitReservedAfterWhite() {
++    private void visitReservedAfterWhite() { visitReservedAfterWhite(true); }
++
++    private void visitReservedAfterWhite(boolean allowCompletion) {
+         Rule partial=partialEndpoint(this.previousCommittedHead,this.head);
+         Rule path=partial==null?pathAt(this.head):null;
+         for (Rule q:this.rules) {
+@@ -1593,7 +1615,7 @@
+                 }
+             }
+         }
+-        checkCompletion();
++        if (allowCompletion) checkCompletion();
+     }
+ 
+     void seekers() throws NumberFormatException {
+@@ -1699,9 +1721,8 @@
+         }
+         int i2 = this.ticks + TURN_HOLE;
+         this.ticks = i2;
+-        if ((i2 & 7) == 0) {
+-            this.fuel = Math.min(100.0f, this.fuel + 1.0f);
+-        }
++        if (this.l26HeldTrial != null) this.nativeOpeningTrial.advanceFuelCadence();
++        else if ((i2 & 7) == 0) this.fuel = Math.min(100.0f, this.fuel + 1.0f);
+     }
+ 
+     boolean startAfterOpening(boolean z) {
+@@ -1733,6 +1754,7 @@
+         RuntimeCamera camera=this.runtimeCamera;
+         if (completionActive()) {
+             this.pickupRetirements.worldUpdate();
++            if (this.l26HeldTrial != null) stepL26Settlement(delta);
+             this.completionScene.advance(this.sound);
+             if (!this.completionScene.active()) this.score=this.completionScene.totalScore;
+             if (camera!=null) camera.advanceWorldCamera(this,selected);
+@@ -1772,6 +1794,29 @@
+         }
+     }
+ 
++    private void stepL26Settlement(float delta) {
++        int phase = this.completionScene.phase;
++        if (phase == 2 && this.completionScene.phaseTicks == 0) this.completionScene.l26RefreshEarned(this.score);
++        if (phase == 0) this.time = Math.max(0.0f, this.time - delta);
++        int newly = this.l26HeldTrial.before(phase);
++        int pulse = (newly & 2) != 0 ? -1 : (newly & 1) != 0 ? 1 : 0;
++        if (this.nativeOpeningTrial.sourceFace() == 0) pulse = -pulse;
++        this.pickupWorldUpdates++;
++        if (this.white != null) this.white.beginWorld();
++        boolean controlBoost = this.boost, controlBrake = this.brake;
++        try {
++            this.boost = (this.l26HeldTrial.held & 4) != 0;
++            this.brake = (this.l26HeldTrial.held & 32) != 0;
++            tick();
++        } finally {
++            this.boost = controlBoost;
++            this.brake = controlBrake;
++        }
++        this.nativeOpeningTrial.l26Settlement(phase < 2, pulse);
++        this.wordHud.advance();
++        if (this.white != null) this.white.endWorld();
++    }
++
+     private void advanceOpeningCamera(RuntimeCamera runtimeCamera, int i) {
+         runtimeCamera.advanceWorldCamera(this, i);
+         if (runtimeCamera.opening() || !this.wait || this.bonus || this.training || this.ending) {
+@@ -1855,9 +1900,15 @@
+         tick();
+         this.speed = (((this.currentQ >> TURN_OUTSIDE) * 4) * HZ) / 16384.0f;
+         if (this.nativeOpeningTrial != null) {
++            int playedPulse = 0;
+             if (this.queue != 0 && !this.nativeOpeningTrial.inputPending()) {
+-                this.nativeOpeningTrial.latch(this.queue);
++                playedPulse = this.queue;
++                this.nativeOpeningTrial.latch(playedPulse);
+                 shiftTurns();
++            }
++            if (this.l26HeldTrial != null) {
++                int handed = this.nativeOpeningTrial.sourceFace() == 1 ? playedPulse : -playedPulse;
++                this.l26HeldTrial.active(this.l26LiveSpeed | (handed > 0 ? 1 : handed < 0 ? 2 : 0));
+             }
+             this.nativeOpeningTrial.playWorld();
+             checkCompletion();
+--- /dev/null
++++ b/sources/io/monazite/snakes/L26HeldTrial.java
+@@ -0,0 +1,19 @@
++package io.monazite.snakes;
++final class L26HeldTrial {
++ final int[] history=new int[512];
++ int writer,reader,held,debounced;
++ private void push(){history[writer]=held;writer=(writer+1)&511;}
++ void active(int m){if((m&~39)!=0)throw new IllegalArgumentException("unknown L26 held key");held=debounced=m;push();}
++ int before(int phase){
++   if(phase<2){push();return 0;}
++   if(phase==2)reader=0;
++   int next=history[reader];
++   debounced&=~(held^next);
++   held=next;
++   reader=(reader+1)&511;
++   if(reader>=writer)reader-=writer;
++   int armed=held&~debounced;
++   debounced|=armed;
++   return armed;
++ }
++}
+--- a/sources/io/monazite/snakes/Main.java
++++ b/sources/io/monazite/snakes/Main.java
+@@ -76,6 +76,8 @@
+     int chapter;
+     String[] english;
+     private boolean explicitNativeOpeningPreview;
++    private ScenePreviewRoute.Entry previewEntry;
++    private boolean launchingPreviewEntry;
+     int frameProbeCase;
+     volatile Game frameProbeGame;
+     Game game;
+@@ -282,6 +284,7 @@
+         if (this.multiTouchProbe != 0) {
+             z2 = false;
+         }
++        if (!z && game.nativeL26PreviewEnabled()) game.l26CaptureSpeed(this.controls.speed());
+         game.stepRound(f, i, z2);
+         if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
+             reloadDeathAttempt(game);
+@@ -460,7 +463,11 @@
+         }
+         immersive();
+         getWindow().addFlags(128);
+-        this.prefs = getSharedPreferences("snakes", MENU);
++        if (ScenePreviewRoute.PACKAGE.equals(getPackageName())) {
++            this.previewEntry = ScenePreviewRoute.request(getPackageName(), getIntent().getAction(),
++                    getIntent().getStringExtra(ScenePreviewRoute.EXTRA));
++        }
++        this.prefs = getSharedPreferences(this.previewEntry == null ? "snakes" : this.previewEntry.prefsName(), MENU);
+         this.language = this.prefs.getString("language", "31");
+         this.english = read("lang/01");
+         this.strings = read("lang/" + this.language);
+@@ -531,6 +538,13 @@
+             });
+             setContentView(frameLayout);
+             frameLayout.requestApplyInsets();
++            if (this.previewEntry != null) {
++                if (!startScenePreview()) {
++                    android.widget.Toast.makeText(this, "此预览的关卡数据不完整", android.widget.Toast.LENGTH_LONG).show();
++                    finish();
++                }
++                return;
++            }
+             if ((getApplicationInfo().flags & INTRO) != 0 && (stringExtra = getIntent().getStringExtra("probe_level")) != null) {
+                 for (int i5 = MENU; i5 < this.order.length; i5 += PLAY) {
+                     if (this.order[i5].equals(stringExtra) && !stringExtra.startsWith("intro") && !stringExtra.equals("level-37")) {
+@@ -697,6 +711,31 @@
+         open(i);
+     }
+ 
++    private boolean startScenePreview() {
++        if (this.previewEntry == null) return false;
++        int start = this.previewEntry.findStart(this.order);
++        if (start < 0) return false;
++        this.launchingPreviewEntry = true;
++        try {
++            begin(start, false, !this.previewEntry.campaign());
++        } finally {
++            this.launchingPreviewEntry = false;
++        }
++        return true;
++    }
++
++    private void configureStandalonePreview(Game attempt, String level, boolean legacyDebuggable) {
++        if (attempt.bonus || attempt.training || attempt.ending) return;
++        boolean explicit = this.launchingPreviewEntry && this.previewEntry != null
++                && this.previewEntry.level.equals(level);
++        if (explicit && this.previewEntry.campaign() && !this.practice && attempt.ordinaryCompletionEnabled) {
++            attempt.enableL26HeldTrial();
++        } else if ((legacyDebuggable || explicit) && nativeOpeningPreviewLevel(level)) {
++            attempt.enableNativeOpeningBodyTrial();
++            attempt.ordinaryCompletionEnabled = false;
++        }
++    }
++
+     void open(int i) {
+         String str;
+         clearInput();
+@@ -731,10 +770,7 @@
+         this.screen = PLAY;
+         this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingOrdinary(this.order, this.index);
+         this.game.enableOriginalWhitePreview(str2);
+-        if (nativeOpeningPreviewLevel(str2) && !this.game.bonus && !this.game.training && !this.game.ending && (getApplicationInfo().flags & INTRO) != 0) {
+-            this.game.enableNativeOpeningBodyTrial();
+-            this.game.ordinaryCompletionEnabled = false;
+-        }
++        configureStandalonePreview(this.game, str2, (getApplicationInfo().flags & INTRO) != 0);
+         this.game.runtimeCamera = new RuntimeCamera(this.game, this.game.levelCamera, this.camera);
+         save();
+         if (this.game.bonus) {
+--- a/sources/io/monazite/snakes/OrdinaryCompletionSequence.java
++++ b/sources/io/monazite/snakes/OrdinaryCompletionSequence.java
+@@ -11,14 +11,14 @@
+     int phaseTicks;
+     final int priorCampaignScore;
+     final int remainingSeconds;
+-    final int scoreBeforeTimeBonus;
++    int scoreBeforeTimeBonus;
+     private boolean scoreCue;
+     final boolean showTimeBonus;
+     final int stageLimit;
+-    final int stageTotal;
++    int stageTotal;
+     int state;
+     final int timeBonus;
+-    final int totalScore;
++    int totalScore;
+     int updates;
+     int yawQ12;
+ 
+@@ -49,6 +49,12 @@
+         this.stageTotal = this.scoreBeforeTimeBonus + this.timeBonus;
+         this.totalScore = i2 + this.stageTotal;
+         this.yawQ12 = i3 & 4095;
++    }
++
++    void l26RefreshEarned(int cumulativeScore) {
++        this.scoreBeforeTimeBonus = cumulativeScore - this.priorCampaignScore;
++        this.stageTotal = this.scoreBeforeTimeBonus + this.timeBonus;
++        this.totalScore = this.priorCampaignScore + this.stageTotal;
+     }
+ 
+     private static int seconds(float f) {
+--- a/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -89,7 +89,7 @@
+ 
+     OriginalLiveOpeningBody(Game game) {
+         this.game = game;
+-        if (!game.bonus && !game.training && !game.ending && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && ((game.rawMode == 2 && game.dirs == 4) || (game.rawMode == 7 && game.dirs == 6 && game.doubleSided)))) {
++        if (!game.bonus && !game.training && !game.ending && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && ((game.rawMode == 2 && game.dirs == 4) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && game.n == 64 && "level-26".equals(game.levelName))))))) {
+             this.dirs = game.dirs == 4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
+             int i = game.spawn;
+             this.lastConfirmed = i;
+@@ -251,11 +251,18 @@
+         this.targetRaw = this.raw;
+     }
+ 
++    private int fuelCadence;
++    void advanceFuelCadence() {
++        this.fuelCadence = (this.fuelCadence + 1) & 7;
++        if (this.fuelCadence == 0 && this.game.fuel < 100.0f) this.game.fuel++;
++    }
++
+     void openingWorld() {
+         if (this.playable) {
+             throw new IllegalStateException("opening twice");
+         }
+         this.game.currentQ += this.game.currentQ >= this.game.targetQ ? -Math.max(250, (this.game.currentQ - 4096) >> 4) : 512;
++        if (this.game.nativeL26PreviewEnabled()) advanceFuelCadence();
+         advance(false);
+     }
+ 
+@@ -268,8 +275,18 @@
+         return !this.game.dying() || (!z && this.game.nativeOpeningRespawnWorld());
+     }
+ 
+-    private void advance(boolean z) throws NumberFormatException {
+-        for (int i = 0; i < 4 && motionAllowed(z) && !this.game.done && !this.game.over; i++) {
++    void l26Settlement(boolean collect, int pulse) {
++        if (pulse != 0) {
++            this.input = pulse;
++            this.targetRaw = rotated(this.raw, pulse);
++        }
++        advance(collect, true);
++    }
++
++    private void advance(boolean z) { advance(z, false); }
++
++    private void advance(boolean z, boolean settlement) throws NumberFormatException {
++        for (int i = 0; i < 4 && motionAllowed(z) && (!this.game.done || settlement) && !this.game.over; i++) {
+             this.progress += this.game.currentQ >> 2;
+             while (this.progress >= (this.quarter + 1) * 4096) {
+                 this.quarter++;
+--- /dev/null
++++ b/sources/io/monazite/snakes/ScenePreviewChooser.java
+@@ -0,0 +1,84 @@
++package io.monazite.snakes;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.graphics.Insets;
++import android.os.Build;
++import android.os.Bundle;
++import android.view.View;
++import android.view.WindowInsets;
++import android.widget.Button;
++import android.widget.LinearLayout;
++import android.widget.ScrollView;
++import android.widget.TextView;
++
++/** Launcher in the standalone preview manifest only. No engine, GL view or custom hit testing here. */
++public final class ScenePreviewChooser extends Activity {
++    private ScrollView scroll;
++    private boolean launching;
++
++    @Override public void onCreate(Bundle state) {
++        super.onCreate(state);
++        if (!ScenePreviewRoute.PACKAGE.equals(getPackageName())) {
++            finish();
++            return;
++        }
++
++        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
++        scroll = new ScrollView(this);
++        scroll.setFillViewport(true);
++        scroll.setClipToPadding(false);
++        float density = getResources().getDisplayMetrics().density;
++        int pad = Math.round(20 * density);
++        final LinearLayout list = new LinearLayout(this);
++        list.setOrientation(LinearLayout.VERTICAL);
++        list.setPadding(pad, pad, pad, pad);
++        scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
++        if (Build.VERSION.SDK_INT >= 30) {
++            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
++                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
++                list.setPadding(pad + safe.left, pad + safe.top, pad + safe.right, pad + safe.bottom);
++                return insets;
++            });
++        }
++
++        TextView title = new TextView(this);
++        title.setText("Snakes 3D 预览");
++        title.setTextSize(28f);
++        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
++        list.addView(title, new LinearLayout.LayoutParams(-1, -2));
++        TextView note = new TextView(this);
++        note.setText("直接开始，不用等待游戏主菜单。预览存档与正式版分开。");
++        note.setTextSize(16f);
++        list.addView(note, new LinearLayout.LayoutParams(-1, -2));
++
++        for (ScenePreviewRoute.Entry entry : ScenePreviewRoute.Entry.values()) {
++            Button button = new Button(this);
++            button.setId(entry.buttonId);
++            button.setText(entry.title);
++            button.setAllCaps(false);
++            button.setTextSize(17f);
++            button.setMinimumHeight(Math.round(52 * density));
++            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(-1, -2);
++            row.topMargin = Math.round(10 * density);
++            list.addView(button, row);
++            button.setOnClickListener(view -> launch(entry));
++        }
++        setContentView(scroll);
++        scroll.requestApplyInsets();
++    }
++
++    private void launch(ScenePreviewRoute.Entry entry) {
++        if (launching) return;
++        launching = true;
++        Intent intent = new Intent(this, Main.class);
++        intent.setAction(ScenePreviewRoute.ACTION);
++        intent.putExtra(ScenePreviewRoute.EXTRA, entry.token);
++        startActivity(intent);
++    }
++
++    @Override protected void onResume() {
++        super.onResume();
++        launching = false;
++    }
++}
+--- /dev/null
++++ b/sources/io/monazite/snakes/ScenePreviewRoute.java
+@@ -0,0 +1,50 @@
++package io.monazite.snakes;
++
++/** Internal routes for the separately installed cutscene preview. No generic level extras. */
++final class ScenePreviewRoute {
++    static final String PACKAGE = "io.monazite.snakes.scenepreview";
++    static final String ACTION = PACKAGE + ".action.OPEN_PREVIEW";
++    static final String EXTRA = PACKAGE + ".extra.PREVIEW";
++    enum Entry {
++        OPEN_01("opening-01", "level-01", "第 1 关 · 原版开场", 0x00a22601),
++        OPEN_03("opening-03", "level-03", "第 3 关 · 原版开场", 0x00a22603),
++        OPEN_20("opening-20", "level-20", "第 20 关 · 原版开场", 0x00a22620),
++        CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 通关后进入第 27 关", 0x00a22626);
++
++        final String token, level, title;
++        final int buttonId;
++        Entry(String token, String level, String title, int buttonId) {
++            this.token = token;
++            this.level = level;
++            this.title = title;
++            this.buttonId = buttonId;
++        }
++        boolean campaign() { return this == CAMPAIGN_26; }
++        String prefsName() {
++            return campaign() ? "scene-preview-l26-campaign-v1" : "scene-preview-opening-v1";
++        }
++        int findStart(String[] order) {
++            if (order == null) return -1;
++            int stage = findUnique(order, level);
++            if (!campaign() || stage < 0) return stage;
++            int next = findUnique(order, "level-27");
++            return next == stage + 1 ? stage : -1;
++        }
++    }
++    static Entry request(String appId, String action, String token) {
++        if (!PACKAGE.equals(appId) || !ACTION.equals(action) || token == null) return null;
++        for (Entry entry : Entry.values()) if (entry.token.equals(token)) return entry;
++        return null;
++    }
++    private static int findUnique(String[] order, String level) {
++        int stage = -1;
++        for (int i = 0; i < order.length; i++) {
++            if (level.equals(order[i])) {
++                if (stage >= 0) return -1;
++                stage = i;
++            }
++        }
++        return stage;
++    }
++    private ScenePreviewRoute() {}
++}
+--- /dev/null
++++ b/AndroidManifest.preview.xml
+@@ -0,0 +1,14 @@
++<?xml version="1.0" encoding="utf-8"?>
++<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview">
++    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
++    <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
++    <application android:label="Snakes 3D 预览" android:icon="@mipmap/launcher_icon" android:roundIcon="@mipmap/launcher_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:enableOnBackInvokedCallback="false">
++        <activity android:name="io.monazite.snakes.ScenePreviewChooser" android:exported="true" android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar">
++            <intent-filter>
++                <action android:name="android.intent.action.MAIN"/>
++                <category android:name="android.intent.category.LAUNCHER"/>
++            </intent-filter>
++        </activity>
++        <activity android:name="io.monazite.snakes.Main" android:exported="false" android:screenOrientation="portrait" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"/>
++    </application>
++</manifest>
