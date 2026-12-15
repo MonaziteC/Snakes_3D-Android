@@ -1,0 +1,14 @@
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -890,7 +890,9 @@
+             attempt.enableAuditedTimedSquareSettlement();
+         } else if ((legacyDebuggable || explicit) && nativeOpeningPreviewLevel(level)) {
+             attempt.enableNativeOpeningBodyTrial();
+-            attempt.ordinaryCompletionEnabled = false;
++            // A debuggable build can still be an ordinary launcher session.
++            // Only the deliberately entered previews suppress campaign advancement.
++            if (explicit || this.launchingLegacyProbe) attempt.ordinaryCompletionEnabled = false;
+         } else if (normalFlatOpening(attempt)) {
+             // Ordinary launch/advance: real Q14 body from the first opening
+             // callback into play. Never change campaign settlement policy.
