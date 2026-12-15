@@ -1,0 +1,109 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1127,14 +1127,10 @@
+               ||action==TouchControls.Action.HARD_RIGHT)?2:1;
+           int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
+               ?magnitude:-magnitude;
+-          // Physical input enters the native owner in its signed board frame.
+-          // Legacy move uses worldHeading at consumption; replay tapes already use native signs.
+-          OriginalLiveOpeningBody nativeBody=game.nativeOpeningBody();
+-          if (nativeBody != null && nativeBody.sourceFace() == 0) relative=-relative;
+           // Both input ownership and consumption stay unchanged; don't buzz for
+           // a first-slot turn the next native vertical step is forced to ignore.
+           boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
+-          accepted=game.turn(relative,owner)&&!nextForced;
++          accepted=game.turnFromControls(relative,owner)&&!nextForced;
+           break;
+         }
+         case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -937,14 +937,34 @@
+     }
+ 
+     boolean turn(int i, int i2) {
++        return enqueueTurn(i, i2, false);
++    }
++
++    boolean turnFromControls(int relative, int owner) {
++        // In the native owner a delayed turn belongs to the face on which it
++        // is consumed, not the face on which it was entered to the queue.
++        return enqueueTurn(relative, owner, this.nativeOpeningTrial != null);
++    }
++
++    private boolean queuePhysicalTurn, secondPhysicalTurn;
++
++    int nativeQueuedTurn() {
++        return this.queuePhysicalTurn && this.nativeOpeningTrial != null
++                && this.nativeOpeningTrial.sourceFace() == 0 ? -this.queue : this.queue;
++    }
++
++    private boolean enqueueTurn(int i, int i2, boolean physical) {
+         if (dying()) {
+             return false;
+         }
+         if (this.queue == 0) {
+             this.queue = i;
++            this.queuePhysicalTurn = physical;
+             this.queueOwner = i2;
+             this.queueTouchFinished = false;
+-        } else if (i2 >= 0 && this.queueOwner >= 0 && this.secondOwner >= 0 && this.queue == i && this.second == i) {
++        } else if (i2 >= 0 && this.queueOwner >= 0 && this.secondOwner >= 0
++                && this.queue == i && this.second == i
++                && this.queuePhysicalTurn == physical && this.secondPhysicalTurn == physical) {
+             if (this.repeats == this.repeatOwner.length) {
+                 return false;
+             }
+@@ -955,6 +975,7 @@
+             zArr[i3] = false;
+         } else {
+             this.second = i;
++            this.secondPhysicalTurn = physical;
+             this.secondOwner = i2;
+             this.secondTouchFinished = false;
+             this.repeats = TURN_NONE;
+@@ -966,6 +987,8 @@
+     void clearTurns() {
+         this.second = TURN_NONE;
+         this.queue = TURN_NONE;
++        this.queuePhysicalTurn = false;
++        this.secondPhysicalTurn = false;
+         this.secondOwner = -1;
+         this.queueOwner = -1;
+         this.secondTouchFinished = false;
+@@ -1026,6 +1049,7 @@
+     private void takeRepeatOrClearSecond() {
+         if (this.repeats == 0) {
+             this.second = TURN_NONE;
++            this.secondPhysicalTurn = false;
+             this.secondOwner = -1;
+             this.secondTouchFinished = false;
+             return;
+@@ -1042,6 +1066,7 @@
+ 
+     private void shiftTurns() {
+         this.queue = this.second;
++        this.queuePhysicalTurn = this.secondPhysicalTurn;
+         this.queueOwner = this.secondOwner;
+         this.queueTouchFinished = this.secondTouchFinished;
+         takeRepeatOrClearSecond();
+@@ -2054,7 +2079,7 @@
+         if (this.nativeOpeningTrial != null) {
+             int playedPulse = 0;
+             if (this.queue != 0 && !this.nativeOpeningTrial.inputPending()) {
+-                playedPulse = this.queue;
++                playedPulse = nativeQueuedTurn();
+                 this.nativeOpeningTrial.latch(playedPulse);
+                 shiftTurns();
+             }
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -189,7 +189,7 @@
+             // while the inside chart accepts a pending native-domain turn.
+             boolean inside=g.onMap(this.reservation);
+             if(!inside) nextRaw=this.raw;
+-            else if(g.queue!=0&&!inputPending()) nextRaw=rotated(this.raw,g.queue);
++            else if(g.queue!=0&&!inputPending()) nextRaw=rotated(this.raw,g.nativeQueuedTurn());
+             if((inside&&!g.gap(this.reservation))||(!inside&&g.edgeMode())) {
+                 int landing=next(this.reservation,nextRaw);
+                 int distance=Math.abs(g.gridX(landing)-g.gridX(this.reservation))+
