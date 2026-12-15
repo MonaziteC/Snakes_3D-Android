@@ -56,6 +56,7 @@ final class SisMenu {
     private double elapsed;
     private String locale;
     private int rootFocus, previous=-1;
+    private final RootMenuInk rootInk=new RootMenuInk();
     private double selectedAt;
 
     private SisMenu(Main host){
@@ -184,6 +185,7 @@ final class SisMenu {
     }
     private void show(int[] next,int focus){
         list=next; locale=null; previous=-1;
+        if(next==ROOT)rootInk.reset();
         h.menuTouches.clear();
         h.layoutScreen=-1;
         h.focusScreen=Main.MENU; h.focus=focus;
@@ -191,7 +193,7 @@ final class SisMenu {
     }
     private void activate(int[] owner,int i){
         if(m.screen!=Main.MENU || owner!=list) return;
-        if(list==ROOT) rootFocus=i;
+        if(list==ROOT){ rootFocus=i; rootInk.reset(); }
         h.focus=i;
         h.focusScreen=Main.MENU;
         switch(list[i]){
@@ -267,6 +269,8 @@ final class SisMenu {
             for(Main.Hud.MenuTouch t:h.menuTouches.values())
                 for(int i=0;i<list.length;i++) if(t.action==commands[i]) h.focus=i;
         }
+        boolean authoredRoot=list==ROOT;
+        if(authoredRoot)rootInk.advance(h.focus,elapsed);
         if(previous!=h.focus){previous=h.focus;selectedAt=elapsed;}
         double pulse=.5+.5*Math.cos((elapsed-selectedAt)*Math.PI*2/1.35);
         if(list!=ROOT){
@@ -281,14 +285,14 @@ final class SisMenu {
             h.bounds.add(hits[i]); h.actions.add(commands[i]);
             boolean active=i==h.focus;
             int mark=down?142:78+(int)(pulse*27);
-            face.setColor(active?Color.rgb(mark+17,mark,mark+90):0xff110066);
-            text.setColor(active?INK:DIM);
+            face.setColor(authoredRoot?rootInk.body(i):active?Color.rgb(mark+17,mark,mark+90):0xff110066);
+            text.setColor(authoredRoot?rootInk.label(i):active?INK:DIM);
             text.setTextSize(sizes[i]); letters(text,true);text.getFontMetrics(fm);
             c.save(); c.translate(w*.5f,centerY+pitch*i);
             c.drawPath(body,face);
             if(active){
                 int light=170+(int)(pulse*42);
-                edge.setColor(Color.rgb(light,light,255)); c.drawPath(rails,edge);
+                edge.setColor(authoredRoot?rootInk.rail(i):Color.rgb(light,light,255)); c.drawPath(rails,edge);
             }
             c.drawText(names[i],0,-(fm.ascent+fm.descent)*.5f,text);
             c.restore();
