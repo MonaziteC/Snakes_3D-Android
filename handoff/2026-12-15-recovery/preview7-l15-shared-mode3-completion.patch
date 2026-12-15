@@ -1,0 +1,42 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -275,6 +275,25 @@
+         this.launching = false;
+     }
+ 
++    // L15 is the witnessed ordinary mode-3 campaign. Do not make every
++    // bounded chart eligible by analogy. Other opening and test routes stay put.
++    boolean supportsAuditedMode3Settlement() {
++        return "level-15".equals(this.levelName) && this.rawMode==3 && this.dirs==4
++                && this.n==32 && this.doubleSided && this.levelCamera==6
++                && this.spawn==769 && this.limit==115 && this.target==3800
++                && !this.bonus && !this.training && !this.ending
++                && this.ordinaryCompletionEnabled;
++    }
++
++    void enableAuditedTimedMode3Settlement() {
++        if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null
++                || this.l06DemoHeld!=null || this.l02SettlementDemo)
++            throw new IllegalStateException("unverified timed mode-3 settlement");
++        enableAuditedSquareOpeningTrial();
++        this.l26HeldTrial=new L26HeldTrial();
++        this.auditedTimedSquareSettlement=true;
++    }
++
+     // New three-board comparison only. Ordinary launcher and script paths do not call this.
+     void enableAuditedSquareOpeningTrial() {
+         if (this.runtimeCamera != null || this.ticks != 0 || !this.wait || this.respawn != null
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -883,6 +883,9 @@
+         } else if (explicit && this.previewEntry.squareOpening() && this.practice) {
+             attempt.enableAuditedSquareOpeningTrial();
+             attempt.ordinaryCompletionEnabled = false;
++        } else if (!explicit && !this.practice && !this.renderProbe && this.multiTouchProbe==0
++                && attempt.supportsAuditedMode3Settlement()) {
++            attempt.enableAuditedTimedMode3Settlement();
+         } else if (!this.practice && attempt.ordinaryCompletionEnabled && "level-01".equals(level)
+                 && (legacyDebuggable || normalFlatOpening(attempt))) {
+             // This authored path has a natural state6 witness. Use the
