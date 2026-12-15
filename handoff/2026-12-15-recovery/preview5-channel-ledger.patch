@@ -1,0 +1,178 @@
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -1368,7 +1368,7 @@
+             }
+             if (iArr.length > TURN_HOLE) {
+                 int i3 = this.tier[Math.min(3, this.units >> 4)];
+-                SisEffects.award(this, i3);
++                SisEffects.awardChannel(this, rule, i3);
+                 reward(i3);
+                 int i4 = rule.progress + TURN_HOLE;
+                 rule.progress = i4;
+@@ -1377,7 +1377,8 @@
+                     return;
+                 }
+                 stopChannelPickupAudio();
+-                SisEffects.award(this, this.pathAward);
++                SisEffects.awardChannel(this, rule, this.pathAward);
++                SisEffects.leaveChannel(this);
+                 reward(this.pathAward);
+                 this.multi += TURN_HOLE;
+                 SisEffects.finishPath(this);
+@@ -1642,7 +1643,10 @@
+         if (path!=null && this.routes[path.point].length>1) {
+             collect(path);
+         } else if (partial!=null) {
+-            reward(this.tier[Math.min(3,this.units>>4)]);
++            int points = this.tier[Math.min(3,this.units>>4)];
++            SisEffects.awardChannel(this, partial, points);
++            SisEffects.leaveChannel(this);
++            reward(points);
+             stopChannelPickupAudio();
+         } else {
+             if (path!=null) collect(path);
+@@ -1654,13 +1658,20 @@
+                         if (cell==this.head) { inChannel=true;break; }
+                     }
+                     if (inChannel) {
+-                        if (path==null) reward(this.tier[Math.min(3,this.units>>4)]);
++                        if (path==null) {
++                            int points = this.tier[Math.min(3,this.units>>4)];
++                            SisEffects.awardChannel(this, q, points);
++                            reward(points);
++                        }
+                         break;
+                     }
+                 }
+             }
+             if (inChannel) startChannelPickupAudio();
+-            else stopChannelPickupAudio();
++            else {
++                if (path==null) SisEffects.leaveChannel(this);
++                stopChannelPickupAudio();
++            }
+         }
+         for (int i=this.drops.size()-1; i>=0; i--) {
+             Drop drop=this.drops.get(i);
+--- a/src/io/monazite/snakes/SisEffects.java
++++ b/src/io/monazite/snakes/SisEffects.java
+@@ -4,15 +4,37 @@
+ 
+ /* loaded from: classes.dex */
+ final class SisEffects {
+-    int cursor;
+     private int[] marks;
+     int multiple;
+     private int stamp;
+-    int subtotal;
+-    final int[] amounts = new int[16];
+-    final int[] born = new int[16];
+-    int lastCell = -100;
++    private final ScoreDisplay ordinaryPoints = new ScoreDisplay();
++    private final ScoreDisplay channelPoints = new ScoreDisplay();
++    private Game.Rule currentChannel;
+     int pulse = -100;
++
++    static final class ScoreDisplay {
++        int cursor, subtotal, lastCell = -100;
++        final int[] amounts = new int[16];
++        final int[] born = new int[16];
++
++        void begin() {
++            cursor = subtotal = 0;
++            lastCell = -100;
++            Arrays.fill(amounts, 0);
++        }
++
++        void add(Game game, int points) {
++            if (points <= 0) return;
++            int slot = cursor++ & 15;
++            amounts[slot] = points * game.multi;
++            born[slot] = lastCell = game.ticks;
++            subtotal += amounts[slot];
++        }
++
++        boolean visible(int now) {
++            return now >= lastCell && now - lastCell < 32 && subtotal > 0;
++        }
++    }
+ 
+     SisEffects() {
+     }
+@@ -21,26 +43,34 @@
+         game.sisFX = null;
+     }
+ 
+-    static void award(Game game, int i) {
+-        if (i <= 0) {
+-            return;
++    static void award(Game game, int points) {
++        if (points <= 0) return;
++        if (game.sisFX == null) game.sisFX = new SisEffects();
++        ScoreDisplay ordinary = game.sisFX.ordinaryPoints;
++        if (game.ticks - ordinary.lastCell > 32 || ordinary.lastCell > game.ticks) {
++            ordinary.subtotal = 0;
+         }
+-        if (game.sisFX == null) {
+-            game.sisFX = new SisEffects();
++        ordinary.add(game, points);
++    }
++
++    // SIS maintains a separate channel ledger and resets it only on fresh entry.
++    // Closing a channel does not erase its fading readout.
++    static void awardChannel(Game game, Game.Rule channel, int points) {
++        if (game.sisFX == null) game.sisFX = new SisEffects();
++        SisEffects fx = game.sisFX;
++        if (fx.currentChannel != channel) {
++            fx.channelPoints.begin();
++            fx.currentChannel = channel;
+         }
+-        SisEffects sisEffects = game.sisFX;
+-        if (game.ticks - sisEffects.lastCell > 32 || sisEffects.lastCell > game.ticks) {
+-            sisEffects.subtotal = 0;
+-        }
+-        int i2 = sisEffects.cursor;
+-        sisEffects.cursor = i2 + 1;
+-        int i3 = i2 & 15;
+-        sisEffects.amounts[i3] = i * game.multi;
+-        int[] iArr = sisEffects.born;
+-        int i4 = game.ticks;
+-        sisEffects.lastCell = i4;
+-        iArr[i3] = i4;
+-        sisEffects.subtotal += sisEffects.amounts[i3];
++        fx.channelPoints.add(game, points);
++    }
++
++    static void leaveChannel(Game game) {
++        if (game.sisFX != null) game.sisFX.currentChannel = null;
++    }
++
++    ScoreDisplay displayedPoints(int now) {
++        return channelPoints.visible(now) ? channelPoints : ordinaryPoints;
+     }
+ 
+     static void finishPath(Game game) {
+--- a/src/io/monazite/snakes/SisEffectsRender.java
++++ b/src/io/monazite/snakes/SisEffectsRender.java
+@@ -60,15 +60,16 @@
+         float fMin = Math.min(f / 240.0f, f2 / 320.0f);
+         float f4 = 5.0f * fMin;
+         float f5 = f3 + 8.0f;
+-        if (i >= sisEffects.lastCell && i - sisEffects.lastCell < 32 && sisEffects.subtotal > 0) {
+-            float fMax = f4 + (Math.max(0, 3 - count(sisEffects.subtotal)) * 5 * fMin);
++        SisEffects.ScoreDisplay points = sisEffects.displayedPoints(i);
++        if (points.visible(i)) {
++            float fMax = f4 + (Math.max(0, 3 - count(points.subtotal)) * 5 * fMin);
+             float f6 = fMin * 10.0f;
+             // Align the static subtotal's actual digit ink, without moving the flying points.
+             float subtotalTop=Float.isNaN(scoreBaseline) ? f5 : scoreBaseline-OriginalHudVectors.digitInkBaseline(f6,f6);
+-            number(canvas, originalHudVectors, sisEffects.subtotal, fMax, subtotalTop, f6, 15);
++            number(canvas, originalHudVectors, points.subtotal, fMax, subtotalTop, f6, 15);
+             for (int i2 = 0; i2 < 16; i2++) {
+-                int i3 = i - sisEffects.born[i2];
+-                int i4 = sisEffects.amounts[i2];
++                int i3 = i - points.born[i2];
++                int i4 = points.amounts[i2];
+                 if (i4 > 0 && i3 >= 0 && i3 < 8) {
+                     float f7 = (8 - i3) / 8.0f;
+                     number(canvas, originalHudVectors, i4, fMax + ((((f * 0.5f) - (60.0f * fMin)) - fMax) * f7), f5 + ((((0.5f * f2) - (20.0f * fMin)) - f5) * f7), f6 * ((f7 * 1.5f) + 1.0f), Math.min(15, i3 + 8));
