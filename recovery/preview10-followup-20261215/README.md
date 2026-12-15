@@ -1,13 +1,19 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies ten source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies eleven source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 4e9d762, apply only [results-hud.patch](results-hud.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 046c781, apply only [briefing.patch](briefing.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+
+## Before-level instructions
+
+* The SIS parser at 3c938–3ca40 reads T1 through T9 from the level script. At 2cbbc the renderer submits the world, then 2cbc0–2cc28 scans nine UTF-16 slots at offset 11d34 with stride 100 hex. It skips empty strings and draws white text across the screen from y=5 with a 15-unit advance. Each of the 15 campaign scripts uses seven resource IDs. Preserve the authored breaks and explicit space lines for each locale.
+* Reuse the main menu tile positions, movement, theme, opacity and vector art. The GL pass draws the tiles before the world so the logos stay behind the 3D map. The Android adaptation fits the projected vertices to at most 84% of the safe width and 90% of the map area. A single full-screen release advances the campaign. The level selector and playable opening clock/lives use their existing paths.
+* BriefingTest verifies all 15 level scripts and projected bounds across five viewports and 72 angles per viewport.
 
 ## Settlement frames and HUD
 
