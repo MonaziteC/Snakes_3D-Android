@@ -1,0 +1,79 @@
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -870,7 +870,17 @@
+         } else if ((legacyDebuggable || explicit) && nativeOpeningPreviewLevel(level)) {
+             attempt.enableNativeOpeningBodyTrial();
+             attempt.ordinaryCompletionEnabled = false;
+-        }
++        } else if (!legacyDebuggable && !this.launchingPreviewEntry && !this.renderProbe && this.multiTouchProbe == 0
++                && supportsFlatNativeRound(attempt)) {
++            // Ordinary launch/advance: real Q14 body from the first opening
++            // callback into play. Never change campaign settlement policy.
++            attempt.enableNativeOpeningBodyTrial();
++        }
++    }
++
++    static boolean supportsFlatNativeRound(Game stage) {
++        return !stage.bonus && !stage.training && !stage.ending
++                && stage.rawMode == 2 && stage.dirs == 4 && stage.levelCamera == 6;
+     }
+ 
+     private boolean directPreviewEpilogue() {
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -24,6 +24,9 @@
+     private int reservation;
+     private Point start;
+     private int targetRaw;
++    // Native wall-free birth seed leaves its first reservation in the
++    // original lift of a periodic flat square chart (not the wrapped cell).
++    private Point firstFlatReservationChart;
+     private final Station[] trail = new Station[64];
+     private final int[] oldCommitted = new int[16];
+     private int retained = 5;
+@@ -115,6 +118,10 @@
+             Point pointChart = chart(next);
+             Point pointChart2 = chart(this.confirmed);
+             Point pointStepBetween = stepBetween(this.confirmed, next);
++            boolean flatSquare = game.rawMode == 2 && game.dirs == 4;
++            if (flatSquare) {
++                pointChart = pointChart2.add(pointStepBetween.times(4));
++            }
+             int iFace = this.game.face(this.confirmed);
+             int i2 = 0;
+             while (i2 < 4) {
+@@ -123,6 +130,9 @@
+                 i2 = i3 + 1;
+             }
+             this.delta = stepBetween(next, this.reservation);
++            if (flatSquare) {
++                this.firstFlatReservationChart = pointChart.add(this.delta.times(4));
++            }
+             this.trail[4] = new Station(this.confirmed, pointChart, this.delta, this.raw, 0, this.game.face(next), this.game.face(this.reservation));
+             this.headIndex = 4;
+             this.auditedSquareRing = auditedSquare ? new OriginalMode3RenderRing(this.trail, this.raw) : null;
+@@ -431,6 +441,11 @@
+                     commit(z,recordedL06);
+                     if (this.auditedSquareRing != null) {
+                         this.auditedSquareRing.reserve(this.start, this.delta, this.raw, this.game.face(this.reservation));
++                    }
++                    // Authored flat-square wall fixtures change retained
++                    // geometry on this same commit. Keep the prior audited
++                    // branch and leave unverified hex/other curved paths alone.
++                    if (this.auditedSquareRing != null || (this.game.rawMode == 2 && this.game.dirs == 4)) {
+                         this.retained = Math.max(1, Math.min(63, this.game.units));
+                     }
+                 }
+@@ -505,7 +520,9 @@
+         this.raw = i2;
+         this.input = 0;
+         this.reservation = iCoordinate;
+-        this.start = chart(this.confirmed);
++        this.start = this.firstFlatReservationChart==null
++                ? chart(this.confirmed) : this.firstFlatReservationChart;
++        this.firstFlatReservationChart = null;
+         this.delta = stepBetween(this.confirmed, this.reservation);
+         System.arraycopy(this.oldCommitted, 0, this.oldCommitted, 1, Math.min(this.oldSize, this.oldCommitted.length - 1));
+         this.oldSize = Math.min(this.oldSize + 1, this.oldCommitted.length);
