@@ -1,0 +1,656 @@
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -99,6 +99,38 @@
+         return this.l07CompletionTrial==null?null:this.l07CompletionTrial.observe();
+     }
+     private L26HeldTrial l26HeldTrial;
++    private boolean l02SettlementDemo;
++
++    void enableL02SettlementDemo() {
++        if (!"level-02".equals(this.levelName) || this.rawMode!=2 || this.dirs!=4 || this.n!=16
++                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null || this.l26HeldTrial!=null
++                || this.ticks!=0 || !this.wait || this.respawn!=null || !this.ordinaryCompletionEnabled) {
++            throw new IllegalStateException("L02 exact demo only");
++        }
++        enableNativeOpeningBodyTrial();
++        this.l26HeldTrial=new L26HeldTrial();
++        this.l02SettlementDemo=true;
++    }
++
++    int[] observeL02DemoHeld() {
++        return !this.l02SettlementDemo ? null : new int[]{this.l26HeldTrial.writer,this.l26HeldTrial.reader};
++    }
++    private L26HeldTrial l06DemoHeld;
++
++    void enableL06SettlementDemo() {
++        if (!"level-06_boss1".equals(this.levelName) || this.rawMode!=2 || this.dirs!=4
++                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
++                || this.l06DemoHeld!=null || this.ticks!=0 || !this.wait
++                || this.respawn!=null || !this.ordinaryCompletionEnabled) {
++            throw new IllegalStateException("L06 exact demo only");
++        }
++        enableNativeOpeningBodyTrial();
++        this.l06DemoHeld=new L26HeldTrial();
++    }
++
++    int[] observeL06DemoHeld() {
++        return this.l06DemoHeld==null ? null : new int[]{this.l06DemoHeld.writer,this.l06DemoHeld.reader};
++    }
+     private int l26LiveSpeed;
+     void enableL26HeldTrial() {
+         if (!"level-26".equals(this.levelName) || this.rawMode != 7 || this.dirs != 4
+@@ -115,7 +147,8 @@
+             throw failure;
+         }
+     }
+-    boolean nativeL26PreviewEnabled() { return this.l26HeldTrial != null; }
++    boolean nativeL26PreviewEnabled() { return this.l26HeldTrial != null && !this.l02SettlementDemo; }
++    boolean nativeRecordedTimedOpening() { return this.l26HeldTrial != null || this.l07CompletionTrial != null; }
+     void l26CaptureSpeed(TouchControls.Action speed) {
+         if (this.l26HeldTrial != null && !this.done) {
+             this.l26LiveSpeed = speed == TouchControls.Action.BOOST ? 4 : speed == TouchControls.Action.SLOW ? 32 : 0;
+@@ -248,7 +281,7 @@
+     }
+ 
+     void nativeOpeningTrialVisit() throws NumberFormatException {
+-        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null);
++        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null && this.l06DemoHeld == null);
+     }
+ 
+     void nativeOpeningTrialCells(int i, int i2) {
+@@ -1132,7 +1165,7 @@
+         this.completionCampaignEntryScore = game.completionCampaignEntryScore;
+         this.nativeOpeningRespawnPending = game.nativeOpeningTrial != null && !game.nativeL07PreviewEnabled()
+                 && game.nativeOpeningTrial.auditedSquareRing() == null && this.levelName.equals(game.levelName);
+-        if (this.nativeOpeningRespawnPending && game.l26HeldTrial != null)
++        if (this.nativeOpeningRespawnPending && game.nativeL26PreviewEnabled())
+             this.l26HeldTrial = new L26HeldTrial();
+         this.respawn = originalRespawnTimeline;
+         this.death.state = 3;
+@@ -1797,6 +1830,7 @@
+             this.pickupRetirements.worldUpdate();
+             if (this.l26HeldTrial != null) stepL26Settlement(delta);
+             else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
++            else if (this.l06DemoHeld != null) l06DemoSettlementWorld(delta);
+             this.completionScene.advance(this.sound);
+             if (!this.completionScene.active()) this.score=this.completionScene.totalScore;
+             if (camera!=null) camera.advanceWorldCamera(this,selected);
+@@ -1859,6 +1893,19 @@
+         if (this.white != null) this.white.endWorld();
+     }
+ 
++    private void l06DemoSettlementWorld(float delta) {
++        int phase=this.completionScene.phase;
++        if (phase==0) this.time=Math.max(0f,this.time-delta);
++        if (phase==2 && this.completionScene.phaseTicks==0)
++            this.completionScene.refreshSettlementEarned(this.score);
++        int newly=this.l06DemoHeld.before(phase);
++        int pulse=(newly&2)!=0 ? -1 : (newly&1)!=0 ? 1 : 0;
++        if (this.nativeOpeningTrial.sourceFace()==0) pulse=-pulse;
++        int q=this.currentQ, target=this.targetQ;
++        this.currentQ=q+(q>=target ? -Math.max(250,(q-4096)>>4) : 512);
++        this.nativeOpeningTrial.advanceRecordedL06Settlement(pulse);
++    }
++
+     private void l07SettlementWorld(float delta) {
+         int phase=this.completionScene.phase;
+         if(phase==2&&this.completionScene.phaseTicks==0)
+@@ -1978,6 +2025,12 @@
+             } else if(this.l07CompletionTrial!=null) {
+                 this.l07CompletionTrial.captureSpeed(l07RawSpeed);
+                 this.l07CompletionTrial.record(playedPulse,this.nativeOpeningTrial.sourceFace());
++            } else if (this.l06DemoHeld != null) {
++                if (this.nativeOpeningTrial.sourceFace()!=1 || playedPulse< -1 || playedPulse>1
++                        || this.boost || this.brake || this.peek!=0) {
++                    throw new IllegalStateException("unsupported L06 recorded input");
++                }
++                this.l06DemoHeld.active(playedPulse>0 ? 1 : playedPulse<0 ? 2 : 0);
+             }
+             this.nativeOpeningTrial.playWorld();
+             checkCompletion();
+--- /dev/null
++++ b/src/io/monazite/snakes/L02SettlementDemo.java
+@@ -0,0 +1,55 @@
++package io.monazite.snakes;
++
++import java.util.Base64;
++
++/** Two exact original L02 control recordings, not prefilled victory state. */
++final class L02SettlementDemo {
++    static final String LEVEL="level-02";
++    static final float STEP=1f/Game.HZ;
++    private static final String EARLY="ATUBdwGiAawBzwHvAlwCywL2AyEDNwN4A+cEMgRIBHQ=";
++    private static final String LATE="ATUBdwGiAawBzwHvAlwCywL2AyEDNwN4A+cEMgQ+BIoImgi7";
++    // Final original active snapshots are checked after deterministic input; they are never written into Game.
++    private static final int[][] CHECKS={{613,439,455,1,1,3246,2044,4,175,175,280},{1154,423,439,1,1,2870,1664,16,125,125,30}};
++    interface Trace{void observe(int tick,Game game);}
++    static void seek(Game g,boolean late,Trace observer) throws InterruptedException {
++        check(LEVEL.equals(g.levelName) && g.n==16 && g.rawMode==2 && g.dirs==4
++                && g.runtimeCamera==null && g.nativeOpeningBody()==null && g.wait && !g.done && g.score==0 && g.lives==3);
++        int[] expected=CHECKS[late ? 1 : 0];
++        int last=expected[0];
++        byte[] tape=Base64.getDecoder().decode(late ? LATE : EARLY);
++        check((tape.length&1)==0);
++        for(int p=0, previous=133;p<tape.length;p+=2){
++            int t=word(tape,p)>>>1;
++            check(t>previous && t<=last);
++            previous=t;
++        }
++        g.ordinaryCompletionEnabled=true;
++        g.enableOriginalWhitePreview(LEVEL);
++        g.enableL02SettlementDemo();
++        g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);
++        OriginalLiveOpeningBody b=g.nativeOpeningBody();
++        if(observer!=null)observer.observe(0,g);
++        int p=0;
++        for(int t=1;t<=last;t++){
++            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L02 preview canceled");
++            if(p<tape.length && (word(tape,p)>>>1)==t){
++                check(!g.runtimeCamera.opening() && !g.done && !g.dying());
++                g.turn((word(tape,p)&1)!=0 ? -1 : 1);
++                p+=2;
++            }
++            g.stepRound(STEP,0,true);
++            if(t>=134)g.runtimeCamera.update(g,STEP,0);
++            check(g.nativeOpeningBody()==b && !g.over && !g.dying() && g.done==(t==last));
++            if(observer!=null)observer.observe(t,g);
++        }
++        check(p==tape.length && g.completionActive() && g.completionScene.phase==0 && g.completionScene.updates==0
++                && g.progress==expected[8] && g.score==expected[9] && g.completionScene.timeBonus==expected[10]
++                && g.completionScene.showTimeBonus!=late
++                && b.committedCell()==expected[1] && b.reservedCell()==expected[2] && b.headingRaw()==expected[3]
++                && b.pendingRaw()==expected[4] && g.currentQ==expected[5] && b.progressQ14()==expected[6]
++                && b.ringCursor()==expected[7]);
++    }
++    private static int word(byte[] bytes,int p){return ((bytes[p]&255)<<8)|(bytes[p+1]&255);}
++    private static void check(boolean valid){if(!valid)throw new IllegalStateException("L02 verified path did not reach settlement");}
++    private L02SettlementDemo(){}
++}
+--- /dev/null
++++ b/src/io/monazite/snakes/L06SettlementDemo.java
+@@ -0,0 +1,51 @@
++package io.monazite.snakes;
++
++import java.util.Base64;
++
++/** Detached playback of one natural original L06 control sequence.
++ * No written pose or score and no widening to free play or other maps. */
++final class L06SettlementDemo {
++    static final String LEVEL="level-06_boss1";
++    static final int CAMERA=0;
++    static final float STEP=1f/Game.HZ;
++    private static final int LAST=2068;
++    private static final byte[] TURNS=Base64.getDecoder().decode("AToBQwFaAYEBmQG+AhICKgJLAnkClgKuAuQC9QMTAyIDSgNxA4kDrgPtBAUEIgQqBDsEWwRoBHAEjwSnBNwE5QUDBQwFIwVKBWAFhwXUBfQGIgYzBnkGiAbVBuQG9QcFBzIHOwdZB2AHeAefB7cH3AgyCEoIaQiXCLYIzAkCCRMJMwlCCWgJjwmnCc4KDQojCkIKSgpZCnkKhgqOCq8Kxwr6CwMLIwsqC0MLaAt+C6cL9AwSDEIMUQyXDKYM9Q0CDRMNIw1QDVkNeQ2ADZYNvw3VDfoOUA5mDocOtw7UDuoPIg8zD1EPYA+GD68PxQ/s");
++    interface Trace {void observe(int tick,Game game);}
++    private static int word(int i){return ((TURNS[i]&255)<<8)|(TURNS[i+1]&255);}
++    static void seek(Game game,Trace trace) throws InterruptedException {
++        check(LEVEL.equals(game.levelName) && game.rawMode==2 && game.n==32 && game.dirs==4
++                && !game.done && game.wait && game.score==0 && game.lives==3
++                && game.nativeOpeningBody()==null && game.runtimeCamera==null);
++        game.ordinaryCompletionEnabled=true;
++        game.enableOriginalWhitePreview(LEVEL);
++        game.enableL06SettlementDemo();
++        game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,CAMERA);
++        OriginalLiveOpeningBody actor=game.nativeOpeningBody();
++        if(trace!=null)trace.observe(0,game);
++        int read=0, previous=133;
++        for(int i=0;i<TURNS.length;i+=2) {
++            int time=word(i)>>>1;
++            check(time>previous && time<=LAST);
++            previous=time;
++        }
++        for(int t=1;t<=LAST;t++){
++            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L06 preview canceled");
++            if(read<TURNS.length && (word(read)>>>1)==t){
++                check(!game.runtimeCamera.opening() && !game.done && !game.dying());
++                game.turn((word(read)&1)!=0 ? -1 : 1);
++                read+=2;
++            }
++            game.stepRound(STEP,CAMERA,true);
++            if(t>=134)game.runtimeCamera.update(game,STEP,CAMERA);
++            check(game.nativeOpeningBody()==actor && !game.over && !game.dying() && game.done==(t==LAST));
++            if(trace!=null)trace.observe(t,game);
++        }
++        check(read==TURNS.length && game.completionActive() && game.completionScene.phase==0
++              && game.completionScene.updates==0 && game.progress==3000 && game.score==37565 && game.letters!=63
++              && actor.committedCell()==1137 && actor.reservedCell()==1105
++              && actor.headingRaw()==2 && actor.pendingRaw()==2
++              && game.currentQ==4494 && actor.progressQ14()==2340 && actor.ringCursor()==24);
++    }
++    private static void check(boolean ok){if(!ok)throw new IllegalStateException("L06 verified path did not reach settlement");}
++    private L06SettlementDemo(){}
++}
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -78,13 +78,13 @@
+     private boolean explicitNativeOpeningPreview;
+     private ScenePreviewRoute.Entry previewEntry;
+     private boolean launchingPreviewEntry;
+-    private Thread l26DemoWorker;
+-    private FrameLayout l26DemoFrame;
+-    private android.widget.TextView l26DemoMessage;
+-    private Game l26DemoReady;
+-    private L26SettlementDemo.AudioGate l26DemoAudio;
+-    private boolean l26DemoVisible, l26DemoArrived, l26DemoFinished;
+-    private int l26DemoStart=-1;
++    private Thread settlementDemoWorker;
++    private FrameLayout settlementDemoFrame;
++    private android.widget.TextView settlementDemoMessage;
++    private Game settlementDemoReady;
++    private L26SettlementDemo.AudioGate settlementDemoAudio;
++    private boolean settlementDemoVisible, settlementDemoArrived, settlementDemoFinished;
++    private int settlementDemoStart=-1;
+     int frameProbeCase;
+     volatile Game frameProbeGame;
+     Game game;
+@@ -184,7 +184,7 @@
+     }
+ 
+     private boolean worldActive() {
+-        if (l26DemoFinished) return false;
++        if (settlementDemoFinished) return false;
+         if (this.running && this.screen == PLAY && this.game != null && !this.renderProbe && !this.game.over) {
+             if (this.game.completionActive()) {
+                 return NATIVE_OPENING_PREVIEW_BUILD;
+@@ -294,10 +294,10 @@
+         }
+         if (!z && game.nativeL26PreviewEnabled()) game.l26CaptureSpeed(this.controls.speed());
+         game.stepRound(f, i, z2);
+-        if (l26DemoArrived && !l26DemoFinished && game.runtimeCamera!=null
++        if (settlementDemoArrived && !settlementDemoFinished && game.runtimeCamera!=null
+                 && !game.runtimeCamera.opening()) {
+-            l26DemoFinished=true;
+-            showL26DemoEnd();
++            settlementDemoFinished=true;
++            showSettlementDemoEnd();
+         }
+         if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
+             reloadDeathAttempt(game);
+@@ -327,12 +327,19 @@
+         if (this.screen != PLAY || !this.running || this.practice || this.renderProbe || game == null || game.over || game.dying() || !game.done || game.bonus || game.training || game.ending || game.completionScene == null || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
+             return false;
+         }
+-        if (isL26Demo()) {
+-            if (l26DemoArrived || this.index!=l26DemoStart || !L26SettlementDemo.LEVEL.equals(game.levelName)
+-                    || !"level-27".equals(this.order[this.index+1])) return false;
+-            l26DemoArrived=true;
++        if (isSettlementDemo()) {
++            if (settlementDemoArrived || this.index!=settlementDemoStart
++                    || !this.previewEntry.level.equals(game.levelName)
++                    || this.previewEntry.findStart(this.order)!=this.index) return false;
++            if (this.previewEntry==ScenePreviewRoute.Entry.DEMO_06 && game.letters==63) return false;
++            settlementDemoArrived=true;
+         }
+         next();
++        String tutorial=isSettlementDemo() ? this.previewEntry.expectedDemoTutorial() : null;
++        if (tutorial!=null && !settlementDemoFinished && this.screen==INTRO && tutorial.equals(this.order[this.index])) {
++            settlementDemoFinished=true;
++            showSettlementDemoEnd();
++        }
+         return NATIVE_OPENING_PREVIEW_BUILD;
+     }
+ 
+@@ -557,7 +564,7 @@
+             setContentView(frameLayout);
+             frameLayout.requestApplyInsets();
+             if (this.previewEntry != null) {
+-                if (!(this.previewEntry.settlementDemo() ? startL26Demo(frameLayout) : startScenePreview())) {
++                if (!(this.previewEntry.settlementDemo() ? startSettlementDemo(frameLayout) : startScenePreview())) {
+                     android.widget.Toast.makeText(this, "此预览的关卡数据不完整", android.widget.Toast.LENGTH_LONG).show();
+                     finish();
+                 }
+@@ -683,9 +690,9 @@
+       gl.onResume();
+       hud.last = 0;
+       hud.invalidate();
+-      if (!isL26Demo()) tune(track);
+-      else if (l26DemoReady != null) publishL26Demo();
+-      else if (l26DemoVisible && !l26DemoFinished) {
++      if (!isSettlementDemo()) tune(track);
++      else if (settlementDemoReady != null) publishSettlementDemo();
++      else if (settlementDemoVisible && !settlementDemoFinished) {
+         tune(track);
+         if (game.completionActive() && game.completionScene.scoreCueActive()) gameSound.play("score1_2");
+         syncWorldClock();
+@@ -697,7 +704,7 @@
+       synchronized (this) {
+         running = false;
+         stopWorldClock();
+-        if (isL26Demo()) this.completionScoreAudio.clear(this.completionScoreStreams);
++        if (isSettlementDemo()) this.completionScoreAudio.clear(this.completionScoreStreams);
+         else if (screen == PLAY) pauseGame();
+       }
+       tune(track);
+@@ -707,8 +714,8 @@
+ 
+     @Override // android.app.Activity
+     protected void onDestroy() {
+-        if (l26DemoWorker != null) l26DemoWorker.interrupt();
+-        l26DemoReady=null;
++        if (settlementDemoWorker != null) settlementDemoWorker.interrupt();
++        settlementDemoReady=null;
+         stopWorldClock();
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.sound.release();
+@@ -719,7 +726,7 @@
+     }
+ 
+     void save() {
+-        if (!isL26Demo() && !this.practice) {
++        if (!isSettlementDemo() && !this.practice) {
+             this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask).apply();
+         }
+     }
+@@ -742,76 +749,80 @@
+         open(i);
+     }
+ 
+-    private boolean isL26Demo() {
++    private boolean isSettlementDemo() {
+         return this.previewEntry!=null && this.previewEntry.settlementDemo();
+     }
+ 
+-    private boolean startL26Demo(FrameLayout frame) {
++    private boolean startSettlementDemo(FrameLayout frame) {
+         final int start=this.previewEntry.findStart(this.order);
+         if (start<0) return false;
+-        l26DemoStart=start;
+-        l26DemoFrame=frame;
+-        l26DemoMessage=new android.widget.TextView(this);
+-        l26DemoMessage.setText("正在准备第 26 关过关演示…");
+-        l26DemoMessage.setTextColor(Color.WHITE);
+-        l26DemoMessage.setBackgroundColor(Color.BLACK);
+-        l26DemoMessage.setGravity(android.view.Gravity.CENTER);
+-        l26DemoMessage.setTextSize(18f);
+-        l26DemoMessage.setClickable(true);
+-        frame.addView(l26DemoMessage,new FrameLayout.LayoutParams(-1,-1));
++        final ScenePreviewRoute.Entry entry=this.previewEntry;
++        final boolean l06=entry==ScenePreviewRoute.Entry.DEMO_06;
++        settlementDemoStart=start;
++        settlementDemoFrame=frame;
++        settlementDemoMessage=new android.widget.TextView(this);
++        settlementDemoMessage.setText("正在准备第 "+entry.demoChapter()+" 关过关演示…");
++        settlementDemoMessage.setTextColor(Color.WHITE);
++        settlementDemoMessage.setBackgroundColor(Color.BLACK);
++        settlementDemoMessage.setGravity(android.view.Gravity.CENTER);
++        settlementDemoMessage.setTextSize(18f);
++        settlementDemoMessage.setClickable(true);
++        frame.addView(settlementDemoMessage,new FrameLayout.LayoutParams(-1,-1));
+         final L26SettlementDemo.AudioGate audio=new L26SettlementDemo.AudioGate(this.gameSound);
+-        l26DemoWorker=new Thread(() -> {
++        settlementDemoWorker=new Thread(() -> {
+             try {
+                 // The reference input replay uses deterministic original-route choices.
+-                Game prepared=load(L26SettlementDemo.LEVEL, new Random(0) {
++                Game prepared=load(entry.level, new Random(0) {
+                     @Override public int nextInt(int bound){return 0;}
+                 }, audio);
+-                L26SettlementDemo.seek(prepared,null);
+-                if (!audio.ready()) throw new IllegalStateException("L26 demo missing victory cue");
++                if (entry.level02Demo()) L02SettlementDemo.seek(prepared,entry==ScenePreviewRoute.Entry.DEMO_02_LATE,null);
++                else if (l06) L06SettlementDemo.seek(prepared,null);
++                else L26SettlementDemo.seek(prepared,null);
++                if (!audio.ready()) throw new IllegalStateException("settlement demo missing victory cue");
+                 runOnUiThread(() -> {
+                     if (isFinishing() || isDestroyed()) return;
+-                    l26DemoAudio=audio;
+-                    l26DemoReady=prepared;
+-                    if (running) publishL26Demo();
++                    settlementDemoAudio=audio;
++                    settlementDemoReady=prepared;
++                    if (running) publishSettlementDemo();
+                 });
+             } catch(InterruptedException canceled) {
+                 Thread.currentThread().interrupt();
+             } catch(RuntimeException failed) {
+-                Log.e("Snakes","L26 demo checkpoint rejected",failed);
++                Log.e("Snakes","settlement demo checkpoint rejected",failed);
+                 runOnUiThread(() -> {
+                     if (isFinishing() || isDestroyed()) return;
+-                    l26DemoMessage.setText("演示校验未通过，点此返回");
+-                    l26DemoMessage.setOnClickListener(view -> finish());
++                    settlementDemoMessage.setText("演示校验未通过，点此返回");
++                    settlementDemoMessage.setOnClickListener(view -> finish());
+                 });
+             }
+-        },"Snakes-L26-preparation");
+-        l26DemoWorker.start();
++        },"Snakes-settlement-preparation");
++        settlementDemoWorker.start();
+         return true;
+     }
+ 
+-    private synchronized void publishL26Demo() {
+-        if (!running || l26DemoVisible || l26DemoReady==null || isFinishing() || isDestroyed()) return;
++    private synchronized void publishSettlementDemo() {
++        if (!running || settlementDemoVisible || settlementDemoReady==null || isFinishing() || isDestroyed()) return;
+         stopWorldClock();
+         clearInput();
+-        this.game=l26DemoReady;
+-        l26DemoReady=null;
++        this.game=settlementDemoReady;
++        settlementDemoReady=null;
+         this.practice=false; // authored automatic handoff; save() is separately blocked.
+         this.camera=L26SettlementDemo.CAMERA;
+         this.screen=PLAY;
+-        this.index=l26DemoStart;
+-        this.chapter=26;
+-        l26DemoVisible=true;
++        this.index=settlementDemoStart;
++        this.chapter=this.previewEntry.demoChapter();
++        settlementDemoVisible=true;
+         this.hud.last=0L;
+-        l26DemoFrame.removeView(l26DemoMessage);
+-        l26DemoMessage=null;
++        settlementDemoFrame.removeView(settlementDemoMessage);
++        settlementDemoMessage=null;
+         tune(this.tracks[(this.chapter-1)%6+1]);
+-        l26DemoAudio.beginVisible();
++        settlementDemoAudio.beginVisible();
+         this.hud.invalidate();
+         this.gl.requestRender();
+         syncWorldClock();
+     }
+ 
+-    private void showL26DemoEnd() {
++    private void showSettlementDemoEnd() {
+         android.widget.TextView end=new android.widget.TextView(this);
+         end.setText("演示结束 · 点击返回列表");
+         end.setTextColor(Color.WHITE);
+@@ -822,7 +833,7 @@
+         FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,h,android.view.Gravity.BOTTOM);
+         params.bottomMargin=this.hud.safeBottom;
+         end.setOnClickListener(view -> finish());
+-        l26DemoFrame.addView(end,params);
++        settlementDemoFrame.addView(end,params);
+     }
+ 
+     private boolean startScenePreview() {
+@@ -852,6 +863,10 @@
+             attempt.enableNativeOpeningBodyTrial();
+             attempt.ordinaryCompletionEnabled = false;
+         }
++    }
++
++    private boolean directPreviewEpilogue() {
++        return this.previewEntry!=null && this.previewEntry.directEpilogue();
+     }
+ 
+     void open(int i) {
+@@ -873,8 +888,10 @@
+         int i2 = PLAY;
+         if (z) {
+             this.screen = END;
+-            record();
+-            this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
++            if (!directPreviewEpilogue()) {
++                record();
++                this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
++            }
+             tune("game_end_1");
+             return;
+         }
+@@ -906,6 +923,7 @@
+     }
+ 
+     void next() {
++        if (isSettlementDemo() && settlementDemoFinished) return;
+         if (this.practice) {
+             choose(this.selection);
+             return;
+@@ -935,6 +953,7 @@
+     }
+ 
+     void menu() {
++        if (directPreviewEpilogue()) { finish(); return; }
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.screen = MENU;
+         this.game = load("level-01");
+@@ -942,7 +961,7 @@
+     }
+ 
+     void record() {
+-        if (isL26Demo() || this.practice) {
++        if (isSettlementDemo() || this.practice) {
+             return;
+         }
+         int i = this.game.score;
+@@ -982,7 +1001,8 @@
+ 
+     @Override // android.app.Activity
+     public synchronized void onBackPressed() {
+-        if (isL26Demo()) { finish(); return; }
++        if (directPreviewEpilogue()) { finish(); return; }
++        if (isSettlementDemo()) { finish(); return; }
+         if (this.hud == null) {
+             super.onBackPressed();
+             return;
+@@ -1009,7 +1029,7 @@
+ 
+     @Override // android.app.Activity, android.view.Window.Callback
+     public boolean dispatchTouchEvent(MotionEvent motionEvent) {
+-        if (isL26Demo()) return l26DemoVisible && !l26DemoFinished || super.dispatchTouchEvent(motionEvent);
++        if (isSettlementDemo()) return settlementDemoVisible && !settlementDemoFinished || super.dispatchTouchEvent(motionEvent);
+         int actionMasked = motionEvent.getActionMasked();
+         if (actionMasked == 0) {
+             this.playTouchStream = this.screen == PLAY && this.hud != null && this.hud.isShown() && this.hud.getWidth() > 0;
+@@ -1069,7 +1089,7 @@
+         To view partially-correct add '--show-bad-code' argument
+     */
+     private void playPress(int owner, TouchControls.Action action) {
+-      if (isL26Demo()) return;
++      if (isSettlementDemo()) return;
+       if (screen != PLAY || game == null || renderProbe
+           || (game.done && action!=TouchControls.Action.PAUSE)
+           || (game.dying() && action!=TouchControls.Action.PAUSE)
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -281,7 +281,7 @@
+             throw new IllegalStateException("opening twice");
+         }
+         this.game.currentQ += this.game.currentQ >= this.game.targetQ ? -Math.max(250, (this.game.currentQ - 4096) >> 4) : 512;
+-        if (this.game.nativeL26PreviewEnabled() || this.game.nativeL07PreviewEnabled()) advanceFuelCadence();
++        if (this.game.nativeRecordedTimedOpening()) advanceFuelCadence();
+         advance(false);
+     }
+ 
+@@ -304,18 +304,31 @@
+ 
+     private void advance(boolean z) { advance(z, false); }
+ 
++    void advanceRecordedL06Settlement(int pulse) {
++        if (pulse != 0) {
++            int nextRaw=rotated(this.raw,pulse);
++            if (nextRaw!=this.targetRaw) this.input=0;
++            this.targetRaw=nextRaw;
++        }
++        advance(false, true, true);
++    }
++
+     private void advance(boolean z, boolean settlement) throws NumberFormatException {
++        advance(z,settlement,false);
++    }
++
++    private void advance(boolean z, boolean settlement, boolean recordedL06) throws NumberFormatException {
+         for (int i = 0; i < 4 && motionAllowed(z) && (!this.game.done || settlement) && !this.game.over; i++) {
+             this.progress += this.game.currentQ >> 2;
+             while (this.progress >= (this.quarter + 1) * 4096) {
+                 this.quarter++;
+                 if (this.auditedSquareRing != null) this.auditedSquareRing.quarter(this.start.add(this.delta.times(this.quarter)));
+-                this.game.segment();
++                if (!recordedL06) this.game.segment();
+                 this.retained = Math.max(1, Math.min(63, this.game.units));
+                 if (this.quarter == 4) {
+                     this.progress -= 16384;
+                     this.quarter = 0;
+-                    commit(z);
++                    commit(z,recordedL06);
+                     if (this.auditedSquareRing != null) {
+                         this.auditedSquareRing.reserve(this.start, this.delta, this.raw, this.game.face(this.reservation));
+                         this.retained = Math.max(1, Math.min(63, this.game.units));
+@@ -333,7 +346,7 @@
+         publish();
+     }
+ 
+-    private void commit(boolean z) throws NumberFormatException {
++    private void commit(boolean z,boolean recordedL06) throws NumberFormatException {
+         int i;
+         this.lastConfirmed = this.confirmed;
+         this.confirmed = this.reservation;
+@@ -398,7 +411,7 @@
+         this.oldSize = Math.min(this.oldSize + 1, this.oldCommitted.length);
+         this.oldCommitted[0] = this.confirmed;
+         publish();
+-        this.game.nativeOpeningTrialTarget(this.reservation);
++        if (!recordedL06) this.game.nativeOpeningTrialTarget(this.reservation);
+         if (!z || this.game.dying()) {
+             return;
+         }
+--- a/src/io/monazite/snakes/ScenePreviewRoute.java
++++ b/src/io/monazite/snakes/ScenePreviewRoute.java
+@@ -14,7 +14,11 @@
+         OPEN_17("opening-17", "level-17", "第 17 关 · 原版开场", 0x00a22617),
+         OPEN_20("opening-20", "level-20", "第 20 关 · 原版开场", 0x00a22620),
+         CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 从开场开始玩", 0x00a22626),
+-        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6);
++        DEMO_02_EARLY("settlement-demo-02-early", "level-02", "第 2 关 · 直接观看过关", 0x00a22702),
++        DEMO_02_LATE("settlement-demo-02-late", "level-02", "第 2 关 · 临超时过关", 0x00a22802),
++        DEMO_06("settlement-demo-06", "level-06_boss1", "第 6 关 · 直接观看原版过关", 0x00a22706),
++        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6),
++        EPILOGUE("epilogue", "level-37", "最后的尾声", 0x00a22737);
+ 
+         final String token, level, title;
+         final int buttonId;
+@@ -25,17 +29,30 @@
+             this.buttonId = buttonId;
+         }
+         boolean campaign() { return this == CAMPAIGN_26 || this == CAMPAIGN_07; }
+-        boolean settlementDemo() { return this == DEMO_26; }
++        boolean settlementDemo() { return this==DEMO_26 || this==DEMO_06 || level02Demo(); }
++        boolean level02Demo() { return this==DEMO_02_EARLY || this==DEMO_02_LATE; }
++        String expectedDemoTutorial() { return this==DEMO_06 ? "intro17" : level02Demo() ? "intro3" : null; }
++        int demoChapter() { return level02Demo() ? 2 : this==DEMO_06 ? 6 : 26; }
++        boolean directEpilogue() { return this == EPILOGUE; }
+         boolean squareOpening() { return this == OPEN_15 || this == OPEN_16 || this == OPEN_17; }
+         String prefsName() {
+-            if (settlementDemo()) return "scene-preview-l26-settlement-demo-v1";
++            if (directEpilogue()) return "scene-preview-epilogue-v1";
++            if (level02Demo()) return this==DEMO_02_EARLY ? "scene-preview-l02-early-demo-v1" : "scene-preview-l02-late-demo-v1";
++            if (this==DEMO_06) return "scene-preview-l06-settlement-demo-v1";
++            if (this==DEMO_26) return "scene-preview-l26-settlement-demo-v1";
+             return this == CAMPAIGN_26 ? "scene-preview-l26-campaign-v1"
+                     : this == CAMPAIGN_07 ? "scene-preview-l07-campaign-v1" : "scene-preview-opening-v1";
+         }
+         int findStart(String[] order) {
+             if (order == null) return -1;
+             int stage = findUnique(order, level);
++            if (directEpilogue()) return stage>=0 && stage==order.length-1 ? stage : -1;
+             if ((!campaign() && !settlementDemo()) || stage < 0) return stage;
++            if (level02Demo()) return findUnique(order,"intro3")==stage+1 && findUnique(order,"level-03")==stage+2 ? stage : -1;
++            if (this==DEMO_06) {
++                return findUnique(order,"bonus_01")==stage+1 && findUnique(order,"intro17")==stage+2
++                        && findUnique(order,"level-07")==stage+3 ? stage : -1;
++            }
+             int next = findUnique(order, this == CAMPAIGN_07 ? "intro18" : "level-27");
+             if (next != stage + 1) return -1;
+             if (this == CAMPAIGN_07 && findUnique(order, "level-08") != next + 1) return -1;
