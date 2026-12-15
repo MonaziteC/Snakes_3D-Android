@@ -1,0 +1,12 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -251,7 +251,9 @@
+         this.historyTex = 0;
+         this.historyTick = -1;
+         this.historyCamera = null;
++        ((Buffer) this.historyQuad).clear(); // context can be recreated on the same Scene
+         this.historyQuad.put(new float[]{-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f});
++        ((Buffer) this.historyQuad).position(0); // client-array pointers read from Buffer.position
+         this.historyProgram = GLES20.glCreateProgram();
+         GLES20.glAttachShader(this.historyProgram, shader(35633, "attribute vec2 p; varying mediump vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}"));
+         GLES20.glAttachShader(this.historyProgram, shader(35632, "precision mediump float; varying mediump vec2 uv; uniform sampler2D oldColor; uniform bool decay;void main(){vec3 c=texture2D(oldColor,uv).rgb;if(decay){vec3 n=floor(floor(c*255.+.5)*.0625);c=max(vec3(0.),n-1.-step(vec3(15.),n))*(16./255.);} gl_FragColor=vec4(c,1.);}"));
