@@ -1,0 +1,2 @@
+SHIPPED_FIRST_BACKFACE_DIFF tick=134 expected=0:3394:3458:2:8:8800:[8192, -4096, 219288]:0 actual=0:3394:3458:2:4:8800:[8192, -4096, 219288]:0
+REFERENCE_INPUTS_PASS patched 1562 natural motion records, including front, back and crossings

@@ -1,0 +1,13 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1118,6 +1118,10 @@
+               ||action==TouchControls.Action.HARD_RIGHT)?2:1;
+           int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
+               ?magnitude:-magnitude;
++          // Physical input enters the native owner in its signed board frame.
++          // Legacy move uses worldHeading at consumption; replay tapes already use native signs.
++          OriginalLiveOpeningBody nativeBody=game.nativeOpeningBody();
++          if (nativeBody != null && nativeBody.sourceFace() == 0) relative=-relative;
+           // Both input ownership and consumption stay unchanged; don't buzz for
+           // a first-slot turn the next native vertical step is forced to ignore.
+           boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
