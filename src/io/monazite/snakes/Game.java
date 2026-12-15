@@ -183,8 +183,7 @@ final class Game {
 
     private int l26LiveSpeed;
     void enableL26HeldTrial() {
-        if (!"level-26".equals(this.levelName) || this.rawMode != 7 || this.dirs != 4
-                || this.n != 64 || !this.doubleSided || !this.ordinaryCompletionEnabled) {
+        if (!OriginalLiveOpeningBody.supportsAuthoredL26Opening(this) || !this.ordinaryCompletionEnabled) {
             throw new IllegalStateException("authored L26 campaign only");
         }
         if(this.l26HeldTrial!=null || this.nativeOpeningTrial!=null || this.runtimeCamera!=null || this.ticks!=0 || !this.wait)
@@ -200,7 +199,12 @@ final class Game {
     boolean nativeL26PreviewEnabled() {
         return recordsLiveSettlementSpeed() && !this.auditedTimedSquareSettlement && !this.bonus;
     }
-    boolean nativeRecordedTimedOpening() { return this.l26HeldTrial != null || this.l07CompletionTrial != null; }
+    boolean nativeRecordedTimedOpening() {
+        // Keep L02 active fuel cadence on the existing path; only its settlement is native-timed.
+        return this.l07CompletionTrial != null
+                || (this.l26HeldTrial != null && !"level-02".equals(this.levelName))
+                || this.nativeOpeningTrial != null && OriginalLiveOpeningBody.supportsAuthoredL26Opening(this);
+    }
     void l26CaptureSpeed(TouchControls.Action speed) {
         if (this.l26HeldTrial != null && !this.done) {
             this.l26LiveSpeed = speed == TouchControls.Action.BOOST ? 4 : speed == TouchControls.Action.SLOW ? 32 : 0;
@@ -365,7 +369,7 @@ final class Game {
     }
 
     void nativeOpeningTrialVisit() throws NumberFormatException {
-        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null);
+        visitReservedCell(!nativeRecordedTimedOpening());
     }
 
     void nativeOpeningTrialCells(int i, int i2) {
@@ -1960,7 +1964,7 @@ final class Game {
         }
         int i2 = this.ticks + TURN_HOLE;
         this.ticks = i2;
-        if (this.l26HeldTrial != null || this.l07CompletionTrial != null) this.nativeOpeningTrial.advanceFuelCadence();
+        if (nativeRecordedTimedOpening()) this.nativeOpeningTrial.advanceFuelCadence();
         else if ((i2 & 7) == 0) this.fuel = Math.min(100.0f, this.fuel + 1.0f);
     }
 

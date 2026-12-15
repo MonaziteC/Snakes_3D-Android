@@ -118,13 +118,19 @@ final class OriginalLiveOpeningBody {
                     || game.rawMode == 7 && game.n == 64 && "level-17".equals(game.levelName));
     }
 
+    static boolean supportsAuthoredL26Opening(Game game) {
+        return "level-26".equals(game.levelName) && game.rawMode == 7 && game.dirs == 4
+                && game.n == 64 && game.doubleSided && game.levelCamera == 6
+                && !game.bonus && !game.training && !game.ending;
+    }
+
     OriginalLiveOpeningBody(Game game, boolean auditedSquareRequested) {
         this.game = game;
         boolean auditedSquare = auditedSquareRequested && supportsAuditedSquareOpening(game);
         if (auditedSquareRequested && !auditedSquare) throw new IllegalStateException("unverified square opening");
         boolean authoredEpilogue = game.epilogue != null && "level-37".equals(game.levelName)
                 && game.rawMode == 2 && game.n == 32 && game.dirs == 4 && game.spawn==1199;
-        if ((!game.bonus || game.nativeBonusSettlementEnabled()) && !game.training && (!game.ending || authoredEpilogue) && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || game.dirs == 6 && (game.nativeL07PreviewEnabled() || supportsAuthoredFlatOpening(game) || game.nativeBonusSettlementEnabled()))) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && (game.nativeBonusSettlementEnabled() || game.n == 64 && "level-26".equals(game.levelName) && game.nativeL26PreviewEnabled()))))))) {
+        if ((!game.bonus || game.nativeBonusSettlementEnabled()) && !game.training && (!game.ending || authoredEpilogue) && ((game.respawn == null || game.nativeOpeningRespawnWorld()) && (auditedSquare || (game.rawMode == 2 && (game.dirs == 4 || game.dirs == 6 && (game.nativeL07PreviewEnabled() || supportsAuthoredFlatOpening(game) || game.nativeBonusSettlementEnabled()))) || (game.rawMode == 7 && game.doubleSided && (game.dirs == 6 || (game.dirs == 4 && (game.nativeBonusSettlementEnabled() || supportsAuthoredL26Opening(game)))))))) {
             this.dirs = game.dirs == 4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
             int i = game.spawn;
             this.lastConfirmed = i;

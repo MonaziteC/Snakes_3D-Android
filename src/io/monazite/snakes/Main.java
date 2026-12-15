@@ -476,11 +476,7 @@ public class Main extends Activity {
         this.volume = this.prefs.getInt("vol", HIGH);
         this.camera = this.prefs.getInt("cam", MENU);
         this.order = read("order");
-        for (int i3 = MENU; i3 < this.order.length; i3 += PLAY) {
-            if (!this.order[i3].startsWith("intro") && !this.order[i3].equals("level-37")) {
-                this.levels.add(Integer.valueOf(i3));
-            }
-        }
+        collectSelectableStages();
         this.sound = new SoundPool.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(14).build()).setMaxStreams(COMPLETE).build();
         try {
             this.languages = getAssets().list("lang");
@@ -683,6 +679,9 @@ public class Main extends Activity {
         } else if (!this.practice && attempt.ordinaryCompletionEnabled
                 && "level-26".equals(level) && orderAt(1, "level-27")) {
             attempt.enableL26HeldTrial();
+        } else if (this.practice && OriginalLiveOpeningBody.supportsAuthoredL26Opening(attempt)) {
+            // Practice uses the witnessed moving actor, not the campaign finish ledger.
+            attempt.enableNativeOpeningBodyTrial();
         } else if (attempt.supportsAuditedMode3Settlement()) {
             // The same witnessed actor and input ledger also apply when selected
             // for practice. Save, advancement and return still use Main.practice.
@@ -691,8 +690,9 @@ public class Main extends Activity {
             // Authored opening support is shared by Select, Continue and Next.
             // Only the earlier settlement checks may enable timed score handling.
             attempt.enableAuditedSquareOpeningTrial();
-        } else if (!this.practice && attempt.ordinaryCompletionEnabled
-                && "level-01".equals(level) && supportsFlatNativeRound(attempt)) {
+        } else if (attempt.ordinaryCompletionEnabled && supportsFlatNativeRound(attempt)
+                && ("level-02".equals(level) && attempt.n==16 && attempt.dirs==4
+                    || !this.practice && "level-01".equals(level))) {
             attempt.enableAuditedTimedSquareSettlement();
         } else if (supportsFlatNativeRound(attempt) || (attempt.levelCamera == 6
                 && attempt.rawMode == 7 && attempt.doubleSided && attempt.dirs == 6
@@ -731,8 +731,10 @@ public class Main extends Activity {
         if (z) {
             this.game.beginSisEpilogue();
             this.screen = END;
-            record();
-            this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+            if (!this.practice) {
+                record();
+                this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+            }
             tune("game_end_1");
             return;
         }
@@ -781,6 +783,22 @@ public class Main extends Activity {
             this.stageLetters = MENU;
         }
         open(i);
+    }
+
+    void collectSelectableStages() {
+        this.levels.clear();
+        for (int i = 0; i < this.order.length; i++) {
+            if (!this.order[i].startsWith("intro")) this.levels.add(i);
+        }
+    }
+
+    boolean leaveEpiloguePreview() {
+        if (!this.practice || !showingSisEpilogue()) return false;
+        stopWorldClock();
+        clearInput();
+        choose(this.selection);
+        tune("menu_1");
+        return true;
     }
 
     void choose(int i) {
@@ -845,7 +863,7 @@ public class Main extends Activity {
             return;
         }
         this.hud.invalidate();
-        if (SisMenu.back(this)) {
+        if (leaveEpiloguePreview() || SisMenu.back(this)) {
             return;
         }
         if (this.screen == PLAY) {
@@ -1533,6 +1551,10 @@ public class Main extends Activity {
           if(game.training || game.ending)return;
           OriginalIntro intro=game.runtimeCamera.chain.intro;
           int phase=intro.phase(), tick=intro.counter();
+          if(game.bonus) {
+            drawBonusOpeningOverlay(c,openingPlacement(),phase,tick);
+            return;
+          }
           int title=OriginalOpeningOverlay.titleShade(phase,tick);
           int guide=OriginalOpeningOverlay.hintShade(phase,tick);
           int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
@@ -1552,11 +1574,11 @@ public class Main extends Activity {
           try {
             if(title>=0){
               String name=t(game.nameId);
-              openingLabel(c,game.bonus ? t(206) : t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
+              openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
                   OpeningTextSlots.TITLE,title);
               if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
             }
-            if(guide>=0 && !game.bonus){
+            if(guide>=0){
               openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
               openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
             }
@@ -1570,6 +1592,51 @@ public class Main extends Activity {
               drawOpeningLives(c,phase,tick,game.lives);
             }
           }finally{c.restore();}
+        }
+
+        private void drawBonusOpeningOverlay(Canvas c, OpeningHudPlacement p, int phase, int tick) {
+            int limit=Main.this.game.limit;
+            if (BonusOpeningOverlay.clockVisible(phase,tick)) {
+                originalClock(c,BonusOpeningOverlay.clockFrame(phase,tick,limit),
+                        p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(phase,tick),
+                        BonusOpeningOverlay.clockShade(phase,tick));
+            }
+            int title=BonusOpeningOverlay.titleShade(phase,tick);
+            int time=BonusOpeningOverlay.timeShade(phase,tick);
+            if (title<0 && time<0) return;
+            int save=c.save();
+            try {
+                c.translate(p.originalLeft,p.originalTop);
+                c.scale(p.scale,p.scale);
+                c.clipRect(0,0,240,320);
+                if (title>=0) {
+                    int top=BonusOpeningOverlay.titleTop(phase);
+                    bonusOpeningLabel(c,t(206),top,title,true);
+                    bonusOpeningLabel(c,t(207),top+20,title,true);
+                }
+                if (time>=0) {
+                    int value=BonusOpeningOverlay.seconds(phase,tick,limit);
+                    int left=BonusOpeningOverlay.digitsLeft(phase);
+                    int top=BonusOpeningOverlay.digitsTop(phase,tick);
+                    for(int n=2;n>=0;n--,value/=10) {
+                        hudVectors.digit(c,value%10,left+n*15,top+OpeningTextSlots.DIGIT_OFFSET,
+                                15,OpeningTextSlots.DIGITS_HEIGHT,0,time);
+                    }
+                    bonusOpeningLabel(c,t(210),BonusOpeningOverlay.secondsTop(phase),time,false);
+                }
+            } finally { c.restoreToCount(save); }
+        }
+
+        private void bonusOpeningLabel(Canvas c,String value,int top,int shade,boolean title) {
+            if (value.isEmpty()) return;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(0xff000000|(shade*0x111111));
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setTypeface(title?titleFace:bodyFace);
+            float size=title?11f:10f;
+            paint.setTextSize(size);
+            paint.setTextSize(size*Math.min(1f,216f/Math.max(1f,paint.measureText(value))));
+            c.drawText(value,120f,top-paint.ascent(),paint);
         }
 
         private void drawOpeningLives(Canvas c,int phase,int tick,int lives) {

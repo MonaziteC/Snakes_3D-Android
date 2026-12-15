@@ -1,0 +1,9 @@
+evidence	level	route	win_tick	state	phase_counts	line_filter_first	body_moving_callbacks	body_moving_p0p1	clock_updates	start_time	end_time	dial_seconds	bonus_score	start_score	score_p0t12	end_score	score_cues	end_len	exit	briefing_to	final_level	save_ok	letters_fixture	recap_award
+SIS_tape_l02early	level-02	continue	613	6	48/16/16/40/41/88	65	249	64	48	27.50018	25.25027	26	280	348	348	628	2	6	intro3	intro3:level-03(level-02:saved-before-tap)	level-03	true	-1	-
+SIS_tape_l02late	level-02	continue	1154	6	48/16/16/40/0/88	65	208	64	46	2.14156	0.00000	0	30	298	358	388	1	6	intro3	intro3:level-03(level-02:saved-before-tap)	level-03	true	-1	-
+SIS_tape_l02early	level-02	select	613	6	48/16/16/40/41/88	65	249	64	48	27.50018	25.25027	26	280	175	175	455	2	6	level-02	-	level-02	true	-1	280
+SIS_tape_l02late	level-02	select	1154	6	48/16/16/40/0/88	65	208	64	46	2.14156	0.00000	0	30	125	185	215	1	6	level-02	-	level-02	true	-1	30
+SIS_tape_l06	level-06_boss1	continue	2068	6	48/16/16/40/41/88	65	249	64	0	9.29766	9.29766	8	100	37738	37738	37838	2	4	intro17	intro17:level-07(level-06_boss1:saved-before-tap)	level-07	true	-1	-
+SIS_tape_l06	level-06_boss1	select	2068	6	48/16/16/40/41/88	65	249	64	0	9.29766	9.29766	8	100	37565	37565	37665	2	4	level-06_boss1	-	level-06_boss1	true	-1	100
+SIS_tape_l07	level-07	continue	682	6	48/16/16/40/41/88	65	249	64	48	44.26563	42.01563	43	450	498	498	948	2	6	intro18	intro18:level-08(level-07:saved-before-tap)	level-08	true	-1	-
+SIS_tape_l07	level-07	select	682	6	48/16/16/40/41/88	65	249	64	0	44.26563	44.26563	43	450	325	325	775	2	6	level-07	-	level-07	true	-1	450

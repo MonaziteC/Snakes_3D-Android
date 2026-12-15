@@ -119,7 +119,8 @@ final class SisPages {
         case 112: m.onBackPressed();break;
         case 113: m.returnTo=PAUSE;options(0);break;
         case 119: m.returnTo=PAUSE;m.page=0;show(HELP,NORMAL,-1);break;
-        case 114:case 118:leave();m.menu();break;
+        case 114:leave();m.menu();break;
+        case 118:leave();if(!m.leaveEpiloguePreview())m.menu();break;
         case 196:leave();m.begin(m.levels.get(m.selection),false,true);break;
 
         case 211:leave();m.next();break;
@@ -360,12 +361,17 @@ final class SisPages {
             boolean win=screen==COMPLETE;
             title(t(win?(m.game.bonus?212:211):115),top);
             label(t(m.game.nameId),x,H*.33f,11,150*u,INK,true);
-            if(win)label(t(213)+"    +"+((int)Math.ceil(m.game.time)*10),x,H*.43f,9,150*u,DIM,false);
+            if(win){
+                OrdinaryCompletionSequence result=m.game.completionScene;
+                int award=result!=null&&!result.active()
+                        ? result.timeBonus : (int)Math.ceil(m.game.time)*10;
+                label(t(213)+"    +"+award,x,H*.43f,9,150*u,DIM,false);
+            }
             label(t(214)+"    "+m.game.score,x,H*.525f,12,150*u,INK,true);
             row(win?211:115,win?t(m.practice?195:68):tr("重试","Retry"),btm-24*u);row(118,btm);break;
         case END:
             if (!m.showingSisEpilogue()) prose(span(231,238),H*.37f,btm-22*u,9,true);
-            row(118,btm);break;
+            row(118,m.practice && m.showingSisEpilogue() ? tr("返回选关","Back to level select") : t(118),btm);break;
         default:throw new IllegalStateException("Unexpected panel "+screen);
         }
         if(preferred>=0)initial=preferred;
