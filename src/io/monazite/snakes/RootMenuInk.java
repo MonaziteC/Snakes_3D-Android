@@ -3,13 +3,19 @@ package io.monazite.snakes;
 /** S60 root-menu CMenuEntry RGB444 palette and focus paint clocks. */
 final class RootMenuInk {
     private static final int ONE=4096, HALF=2048;
-    private final int[] flash=new int[6], wave=new int[6];
-    private final boolean[] rising=new boolean[6];
-    private int focus=-1;
+    private final int[] flash,wave;
+    private final boolean[] rising;
+    private int focus=-1, arrowDirection, arrowTicks;
     private long clock,remainder;
+
+    RootMenuInk(){this(6);}
+    RootMenuInk(int items){
+        flash=new int[items];wave=new int[items];rising=new boolean[items];
+    }
 
     void reset() {
         focus=-1;
+        arrowDirection=arrowTicks=0;
         remainder=0L;
         for(int i=0;i<flash.length;i++){flash[i]=0;wave[i]=0;rising[i]=false;}
     }
@@ -30,6 +36,7 @@ final class RootMenuInk {
     }
 
     private void step() {
+        if(arrowTicks>0)arrowTicks--;
         for(int i=0;i<flash.length;i++) {
             flash[i]=Math.max(0,flash[i]-512);
             if(rising[i]) {
@@ -54,6 +61,10 @@ final class RootMenuInk {
     private static int argb(int v) {
         return 0xff000000 | (((v>>>8)&15)*17<<16) | (((v>>>4)&15)*17<<8) | ((v&15)*17);
     }
+
+    // SIS CLeftRightButton 574c4/5754c, 57128: flash only the arrow used.
+    void flashArrow(int direction){arrowDirection=direction;arrowTicks=8;}
+    int arrow(int direction){return argb((7+(direction==arrowDirection?arrowTicks:0))<<4);}
 
     int body(int i){return argb(mixWhite(0x106,flash[i]));}
     int label(int i){return argb(mixWhite(i==focus?0xaaf:0x669,flash[i]));}
