@@ -1,0 +1,389 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -78,6 +78,13 @@
+     private boolean explicitNativeOpeningPreview;
+     private ScenePreviewRoute.Entry previewEntry;
+     private boolean launchingPreviewEntry;
++    private Thread l26DemoWorker;
++    private FrameLayout l26DemoFrame;
++    private android.widget.TextView l26DemoMessage;
++    private Game l26DemoReady;
++    private L26SettlementDemo.AudioGate l26DemoAudio;
++    private boolean l26DemoVisible, l26DemoArrived, l26DemoFinished;
++    private int l26DemoStart=-1;
+     int frameProbeCase;
+     volatile Game frameProbeGame;
+     Game game;
+@@ -177,6 +184,7 @@
+     }
+ 
+     private boolean worldActive() {
++        if (l26DemoFinished) return false;
+         if (this.running && this.screen == PLAY && this.game != null && !this.renderProbe && !this.game.over) {
+             if (this.game.completionActive()) {
+                 return NATIVE_OPENING_PREVIEW_BUILD;
+@@ -286,6 +294,11 @@
+         }
+         if (!z && game.nativeL26PreviewEnabled()) game.l26CaptureSpeed(this.controls.speed());
+         game.stepRound(f, i, z2);
++        if (l26DemoArrived && !l26DemoFinished && game.runtimeCamera!=null
++                && !game.runtimeCamera.opening()) {
++            l26DemoFinished=true;
++            showL26DemoEnd();
++        }
+         if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
+             reloadDeathAttempt(game);
+         } else {
+@@ -313,6 +326,11 @@
+         Game game = this.game;
+         if (this.screen != PLAY || !this.running || this.practice || this.renderProbe || game == null || game.over || game.dying() || !game.done || game.bonus || game.training || game.ending || game.completionScene == null || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
+             return false;
++        }
++        if (isL26Demo()) {
++            if (l26DemoArrived || this.index!=l26DemoStart || !L26SettlementDemo.LEVEL.equals(game.levelName)
++                    || !"level-27".equals(this.order[this.index+1])) return false;
++            l26DemoArrived=true;
+         }
+         next();
+         return NATIVE_OPENING_PREVIEW_BUILD;
+@@ -539,7 +557,7 @@
+             setContentView(frameLayout);
+             frameLayout.requestApplyInsets();
+             if (this.previewEntry != null) {
+-                if (!startScenePreview()) {
++                if (!(this.previewEntry.settlementDemo() ? startL26Demo(frameLayout) : startScenePreview())) {
+                     android.widget.Toast.makeText(this, "此预览的关卡数据不完整", android.widget.Toast.LENGTH_LONG).show();
+                     finish();
+                 }
+@@ -617,8 +635,12 @@
+     }
+ 
+     Game load(String str, Random random) {
++        return load(str, random, this.gameSound);
++    }
++
++    private Game load(String str, Random random, Game.Audio audio) {
+         try {
+-            Game game = new Game(getAssets().open("maps/" + str), getAssets().open("original/" + str + ".lsc"), str, this.gameSound, random);
++            Game game = new Game(getAssets().open("maps/" + str), getAssets().open("original/" + str + ".lsc"), str, audio, random);
+             try {
+                 InputStream inputStreamOpen = getAssets().open("original/" + str + ".dat");
+                 try {
+@@ -661,7 +683,13 @@
+       gl.onResume();
+       hud.last = 0;
+       hud.invalidate();
+-      tune(track);
++      if (!isL26Demo()) tune(track);
++      else if (l26DemoReady != null) publishL26Demo();
++      else if (l26DemoVisible && !l26DemoFinished) {
++        tune(track);
++        if (game.completionActive() && game.completionScene.scoreCueActive()) gameSound.play("score1_2");
++        syncWorldClock();
++      }
+     }
+ 
+     @Override // android.app.Activity
+@@ -669,7 +697,8 @@
+       synchronized (this) {
+         running = false;
+         stopWorldClock();
+-        if (screen == PLAY) pauseGame();
++        if (isL26Demo()) this.completionScoreAudio.clear(this.completionScoreStreams);
++        else if (screen == PLAY) pauseGame();
+       }
+       tune(track);
+       gl.onPause();
+@@ -678,6 +707,8 @@
+ 
+     @Override // android.app.Activity
+     protected void onDestroy() {
++        if (l26DemoWorker != null) l26DemoWorker.interrupt();
++        l26DemoReady=null;
+         stopWorldClock();
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.sound.release();
+@@ -688,7 +719,7 @@
+     }
+ 
+     void save() {
+-        if (!this.practice) {
++        if (!isL26Demo() && !this.practice) {
+             this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask).apply();
+         }
+     }
+@@ -709,6 +740,89 @@
+         }
+         this.stageNokiaMask = i2;
+         open(i);
++    }
++
++    private boolean isL26Demo() {
++        return this.previewEntry!=null && this.previewEntry.settlementDemo();
++    }
++
++    private boolean startL26Demo(FrameLayout frame) {
++        final int start=this.previewEntry.findStart(this.order);
++        if (start<0) return false;
++        l26DemoStart=start;
++        l26DemoFrame=frame;
++        l26DemoMessage=new android.widget.TextView(this);
++        l26DemoMessage.setText("正在准备第 26 关过关演示…");
++        l26DemoMessage.setTextColor(Color.WHITE);
++        l26DemoMessage.setBackgroundColor(Color.BLACK);
++        l26DemoMessage.setGravity(android.view.Gravity.CENTER);
++        l26DemoMessage.setTextSize(18f);
++        l26DemoMessage.setClickable(true);
++        frame.addView(l26DemoMessage,new FrameLayout.LayoutParams(-1,-1));
++        final L26SettlementDemo.AudioGate audio=new L26SettlementDemo.AudioGate(this.gameSound);
++        l26DemoWorker=new Thread(() -> {
++            try {
++                // The reference input replay uses deterministic original-route choices.
++                Game prepared=load(L26SettlementDemo.LEVEL, new Random(0) {
++                    @Override public int nextInt(int bound){return 0;}
++                }, audio);
++                L26SettlementDemo.seek(prepared,null);
++                if (!audio.ready()) throw new IllegalStateException("L26 demo missing victory cue");
++                runOnUiThread(() -> {
++                    if (isFinishing() || isDestroyed()) return;
++                    l26DemoAudio=audio;
++                    l26DemoReady=prepared;
++                    if (running) publishL26Demo();
++                });
++            } catch(InterruptedException canceled) {
++                Thread.currentThread().interrupt();
++            } catch(RuntimeException failed) {
++                Log.e("Snakes","L26 demo checkpoint rejected",failed);
++                runOnUiThread(() -> {
++                    if (isFinishing() || isDestroyed()) return;
++                    l26DemoMessage.setText("演示校验未通过，点此返回");
++                    l26DemoMessage.setOnClickListener(view -> finish());
++                });
++            }
++        },"Snakes-L26-preparation");
++        l26DemoWorker.start();
++        return true;
++    }
++
++    private synchronized void publishL26Demo() {
++        if (!running || l26DemoVisible || l26DemoReady==null || isFinishing() || isDestroyed()) return;
++        stopWorldClock();
++        clearInput();
++        this.game=l26DemoReady;
++        l26DemoReady=null;
++        this.practice=false; // authored automatic handoff; save() is separately blocked.
++        this.camera=L26SettlementDemo.CAMERA;
++        this.screen=PLAY;
++        this.index=l26DemoStart;
++        this.chapter=26;
++        l26DemoVisible=true;
++        this.hud.last=0L;
++        l26DemoFrame.removeView(l26DemoMessage);
++        l26DemoMessage=null;
++        tune(this.tracks[(this.chapter-1)%6+1]);
++        l26DemoAudio.beginVisible();
++        this.hud.invalidate();
++        this.gl.requestRender();
++        syncWorldClock();
++    }
++
++    private void showL26DemoEnd() {
++        android.widget.TextView end=new android.widget.TextView(this);
++        end.setText("演示结束 · 点击返回列表");
++        end.setTextColor(Color.WHITE);
++        end.setTextSize(16f);
++        end.setGravity(android.view.Gravity.CENTER);
++        end.setBackgroundColor(0xff18182b);
++        int h=Math.round(52*getResources().getDisplayMetrics().density);
++        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,h,android.view.Gravity.BOTTOM);
++        params.bottomMargin=this.hud.safeBottom;
++        end.setOnClickListener(view -> finish());
++        l26DemoFrame.addView(end,params);
+     }
+ 
+     private boolean startScenePreview() {
+@@ -828,7 +942,7 @@
+     }
+ 
+     void record() {
+-        if (this.practice) {
++        if (isL26Demo() || this.practice) {
+             return;
+         }
+         int i = this.game.score;
+@@ -868,6 +982,7 @@
+ 
+     @Override // android.app.Activity
+     public synchronized void onBackPressed() {
++        if (isL26Demo()) { finish(); return; }
+         if (this.hud == null) {
+             super.onBackPressed();
+             return;
+@@ -894,6 +1009,7 @@
+ 
+     @Override // android.app.Activity, android.view.Window.Callback
+     public boolean dispatchTouchEvent(MotionEvent motionEvent) {
++        if (isL26Demo()) return l26DemoVisible && !l26DemoFinished || super.dispatchTouchEvent(motionEvent);
+         int actionMasked = motionEvent.getActionMasked();
+         if (actionMasked == 0) {
+             this.playTouchStream = this.screen == PLAY && this.hud != null && this.hud.isShown() && this.hud.getWidth() > 0;
+@@ -953,6 +1069,7 @@
+         To view partially-correct add '--show-bad-code' argument
+     */
+     private void playPress(int owner, TouchControls.Action action) {
++      if (isL26Demo()) return;
+       if (screen != PLAY || game == null || renderProbe
+           || (game.done && action!=TouchControls.Action.PAUSE)
+           || (game.dying() && action!=TouchControls.Action.PAUSE)
+--- a/src/io/monazite/snakes/ScenePreviewRoute.java
++++ b/src/io/monazite/snakes/ScenePreviewRoute.java
+@@ -13,7 +13,8 @@
+         OPEN_16("opening-16", "level-16", "第 16 关 · 原版开场", 0x00a22616),
+         OPEN_17("opening-17", "level-17", "第 17 关 · 原版开场", 0x00a22617),
+         OPEN_20("opening-20", "level-20", "第 20 关 · 原版开场", 0x00a22620),
+-        CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 通关后进入第 27 关", 0x00a22626);
++        CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 从开场开始玩", 0x00a22626),
++        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6);
+ 
+         final String token, level, title;
+         final int buttonId;
+@@ -24,15 +25,17 @@
+             this.buttonId = buttonId;
+         }
+         boolean campaign() { return this == CAMPAIGN_26 || this == CAMPAIGN_07; }
++        boolean settlementDemo() { return this == DEMO_26; }
+         boolean squareOpening() { return this == OPEN_15 || this == OPEN_16 || this == OPEN_17; }
+         String prefsName() {
++            if (settlementDemo()) return "scene-preview-l26-settlement-demo-v1";
+             return this == CAMPAIGN_26 ? "scene-preview-l26-campaign-v1"
+                     : this == CAMPAIGN_07 ? "scene-preview-l07-campaign-v1" : "scene-preview-opening-v1";
+         }
+         int findStart(String[] order) {
+             if (order == null) return -1;
+             int stage = findUnique(order, level);
+-            if (!campaign() || stage < 0) return stage;
++            if ((!campaign() && !settlementDemo()) || stage < 0) return stage;
+             int next = findUnique(order, this == CAMPAIGN_07 ? "intro18" : "level-27");
+             if (next != stage + 1) return -1;
+             if (this == CAMPAIGN_07 && findUnique(order, "level-08") != next + 1) return -1;
+--- /dev/null
++++ b/src/io/monazite/snakes/L26SettlementDemo.java
+@@ -0,0 +1,118 @@
++package io.monazite.snakes;
++
++import java.util.Arrays;
++import java.util.Base64;
++
++/** Skips display of a verified L26 playthrough, not the actual settlement state. */
++final class L26SettlementDemo {
++    static final String LEVEL = "level-26";
++    static final int CAMERA = 0;
++    static final float STEP = 1f / Game.HZ;
++    private static final int LAST = 1561;
++    // 480 transition records of the original L26 natural-input witness. Each
++    // big-endian u16 stores (tick << 3) | held. No positions, actor fields or
++    // summary values are loaded into the Game. See private parity gate.
++    private static final String INPUT_CHANGES =
++        "AAAENgQ8BGgEfASABJQEmASsBLIEuATEBMgE5AToBPwFAAUUBRgFLAUwBUQFSAVcBWAFdAV4BYwFkAWkBagFsQW8BcAF1AXYBewF8AX6BgQGCAYcBiAGNAY4BzIHOAdpB3AHhAeIB5wHoAe0B7gH1AfYB+wH8AgECAgIHAggCCkINAg4CEwIUAhkCGgJAQkICRwJIAk0CTgJTglQCWQJaAl8CYAJlAmYCawJsAqSCpgKrAqwCsQKyArRCtwK4Ar0CvgLDAsQC8QLyAvcC+AL9Av4DAwMEQwYDCQMKAw8DEAMVAxYDIQMiAycDKAMtAy4DMwM0AzlDOgM/A0ADRwNIA02DTgNTA1QDWQNaA18DYAOxA7IDtwO4A70DvgPDA8QDyQPKA88D0APVA9YD20PcA+MD5APpg+oD7IPvA/BD8gP1A/YD+wP8BAEEAoQEBAcECAQNBA4EEwQUBBkEGgQfBCAEJYQmBCsELAQxBDIENwQ4BD0EPgRDhEQESQRKBE8EUARVBFYEWwRcBGCEYwRkBGkEagRsRG8EcAR1BHYEewR8BNcE2ATdBN4E4wTkBOZE6QTqBQEFAgUHBQhFCgUNBQ4FEwUUBRmFGgUfBSAFJQUmBSsFLAUxBTIFe4V8BYEFggWHBYgFjQWORZAFkwWUBZkFmgWfBaAFpUWmBasFrAWxBbIFtwW4BgsGDAYORhEGEgYXBhgGHQYeBiMGJAZfBmAGZwZoBm0GbgZzBnQGeQZ6Bn8GgAaFBoYGi0aMBpEGkgaXBpgGnQaeBqMGpAapBqoGrEavBrAGtQa2BrsGvAbBBsKGxAbHBsgGzQbOBtMG1AbWRtgG3wbgBuUG5gbtBu4G8IbzBvQG+Qb6Bv8HAAcFBwYHC4cMBxEHEgcXBxgHHQceByMHJAcpByoHLwcwBzUHNgc7BzwHQQdCB0cHSAdNB04Hewd8B4EHggeHB4gHjQeOB5MHlAemh6gHuEe6B8RHxgfpB+oH7wfwB/VH9gg8SD4IdEh2CJCIlgiaiLIItIi2CMSIxgkaSRwJfkmACfUJ9gn7CfwKAQoCCgdKCAqFCoYKjQqOCpMKlAqZCpoKnEqfCqALBIsGCxMLFAsZCxoLHwsgCyKLJQsmCy0LLgszCzQLOQs6Cz8LQAtFC0YLSEtLC0wLUQtSC1cLWAtai10LXgtjC2QLaQtqC6aLqAu0S7YLvQu+C8MLxAvJC8oLzwvQC9UL1gvbC9wL4QviC+RL5wvoC+0L7gvzC/QMGkwcDCEMIgwnDCgMLYwuDDM";
++    private static final int[] INPUT_BITS = {0,1,2};
++    private static final int[] OWNER = {TouchControls.keyOwner(1),TouchControls.keyOwner(2),TouchControls.keyOwner(3)};
++
++    interface Trace { void observe(int tick, Game game); }
++
++    /** Detached game uses silent audio while calculation runs off the UI thread. */
++    static final class AudioGate implements Game.Audio {
++        private final Game.Audio live;
++        private boolean audible;
++        private int completionRequests;
++        AudioGate(Game.Audio live){this.live=live;}
++        @Override public void play(String id) {
++            if(audible) live.play(id);
++            else if("level_complete2_1".equals(id)) completionRequests++;
++        }
++        @Override public void stop(String id) {if(audible) live.stop(id);}
++        boolean ready(){return !audible && completionRequests==1;}
++        void beginVisible() {
++            if(!ready())throw new IllegalStateException("missing natural L26 victory cue");
++            audible=true;
++            live.play("level_complete2_1");
++        }
++    }
++
++    static void seek(Game game, Trace trace) throws InterruptedException {
++        verify(LEVEL.equals(game.levelName) && game.rawMode==7 && game.n==64 && game.dirs==4
++                && game.doubleSided && game.wait && !game.done && game.score==0 && game.lives==3
++                && game.nativeOpeningBody()==null && game.runtimeCamera==null);
++        byte[] keys=Base64.getDecoder().decode(INPUT_CHANGES);
++        verify(keys.length==960 && word(keys,0)==0);
++        int previous=0;
++        for(int p=2;p<keys.length;p+=2){
++            int w=word(keys,p), when=w>>>3;
++            verify(when>previous && when<=LAST && (w&7)!=3 && (w&7)!=7);
++            previous=when;
++        }
++        verify(previous==LAST);
++        game.ordinaryCompletionEnabled=true;
++        game.enableOriginalWhitePreview(LEVEL);
++        game.enableL26HeldTrial();
++        game.runtimeCamera=new RuntimeCamera(game, game.levelCamera, CAMERA);
++        final OriginalLiveOpeningBody actor=game.nativeOpeningBody();
++        if(trace!=null)trace.observe(0,game);
++        TouchControls physical=new TouchControls();
++        int p=2, held=0;
++        for(int t=1;t<=LAST;t++) {
++            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L26 preview canceled");
++            int newHeld=held;
++            if(p<keys.length && word(keys,p)>>>3==t){
++                newHeld=word(keys,p)&7;
++                p+=2;
++            }
++            TouchControls.Action oldSpeed=physical.speed();
++            int changes=held^newHeld;
++            for(int j:INPUT_BITS)if((changes&held&(1<<j))!=0)physical.release(OWNER[j]);
++            applySpeed(game,physical,oldSpeed);
++            for(int j:INPUT_BITS)if((changes&newHeld&(1<<j))!=0){
++                // Preserve normal PLAY's pre-input gate and original frame order.
++                verify(!game.runtimeCamera.opening() && !game.done && !game.dying());
++                if(j==2){
++                    oldSpeed=physical.speed();
++                    if(physical.press(OWNER[j],TouchControls.Action.BOOST)){
++                        game.wait=false;
++                        applySpeed(game,physical,oldSpeed);
++                    }
++                }else{
++                    int dir=j==0?1:-1;
++                    if(game.face(actor.committedCell())==0)dir=-dir;
++                    game.turn(dir,OWNER[j]);
++                }
++            }
++            held=newHeld;
++            game.l26CaptureSpeed(physical.speed());
++            game.stepRound(STEP,CAMERA,true);
++            if(t>=134)game.runtimeCamera.update(game,STEP,CAMERA);
++            verify(game.nativeOpeningBody()==actor && !game.over && !game.dying() && (game.done==(t==LAST)));
++            if(trace!=null)trace.observe(t,game);
++        }
++        verify(p==keys.length && held==4 && game.completionActive() && game.completionScene.phase==0
++                && game.completionScene.updates==0 && game.progress==18000 && game.score==156265
++                && game.currentQ==7888 && game.targetQ==4607 && game.fuel==65 && actor.ringCursor()==60
++                && actor.progressQ14()==3812 && actor.headingRaw()==8 && actor.pendingRaw()==8
++                && Arrays.equals(actor.poseQ12(),new int[]{74681,4096,24576}));
++        physical.clear();
++        game.boost=false;
++        game.brake=false;
++        game.peek=0;
++        game.clearTurns(); // identical visible input barrier to a naturally won Game; L26 history stays untouched.
++    }
++    private static void applySpeed(Game game,TouchControls physical,TouchControls.Action oldSpeed){
++        TouchControls.Action speed=physical.speed();
++        if(speed!=oldSpeed){
++            game.boost=speed==TouchControls.Action.BOOST;
++            game.brake=speed==TouchControls.Action.SLOW;
++        }
++    }
++    private static int word(byte[] bytes,int p){return ((bytes[p]&255)<<8)|(bytes[p+1]&255);}
++    private static void verify(boolean valid){
++        if(!valid)throw new IllegalStateException("L26 victory checkpoint does not match the verified input route");
++    }
++    private L26SettlementDemo(){}
++}

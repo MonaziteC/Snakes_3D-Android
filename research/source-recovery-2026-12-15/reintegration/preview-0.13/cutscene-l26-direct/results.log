@@ -1,0 +1,103 @@
+Exact isolated Preview4 + A3 direct L26 demo. The test DEX includes one memory-only no-op class; not an APK or release artifact.
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=116
+L26_DEMO_ACTIVE_NATIVE_PASS 1562 checked rows; silent CPU preparation 65816 us (host only)
+L26_DEMO_ENTRY_REPLAY_PASS settlement=249 L27=once opening=133 score=164305 writes=0 cues=[129:+score1_2, 161:-score1_2, 170:+score1_2, 186:-score1_2]
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=114
+STATE6_CHECK 1 phase=0 speed=5558 fuel=97.0 ledger=325 ring=61 held=[4, 38, 0]
+STATE6_CHECK 65 phase=2 speed=4870 fuel=42.0 ledger=325 ring=35 held=[2, 101, 1]
+STATE6_CHECK 249 phase=5 speed=3580 fuel=4.0 ledger=775 ring=4 held=[4, 101, 69]
+PORT_RESULT active=550/550 activeDiff=-1 settlement=249/249 firstC=-1 firstQ=-1 firstReserve=-1 held=249 firstHeld=-1 ledgerChecks=249 entry=325 final=775 sounds=[183:pickup1_2:start, 251:pickup1_2:start, 308:pickup1_2:start, 352:pickup1_2:start, 385:pickup1_2:start, 496:pickup1_2:start, 607:pickup1_2:start, 645:ppath_collect3_1:start, 682:ppath_collect3_1:stop, 682:ppath_comp1_3:start, 682:level_complete2_1:start, 740:break_wall3_2:start, 811:score1_2:start, 843:score1_2:stop, 851:boost_expired2_2:start, 852:score1_2:start, 868:score1_2:stop, 903:boost_expired2_2:start]
+PORT_TYPED_RESULT fuel=249 target=249 writer=249 reader=249 retained=249 elapsed=249
+PORT_EXTRA_PASS native state, writer/read cursors, fuel, timer and retained 550+249; Main one load intro18; controls default off and L26 separate
+ACCEPTED_L07_NATIVE_PASS
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+Note: Some input files use or override a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+Note: Some input files use unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=166
+D8 PASS ab2d24547d72801cf16afa3d841506a0137e184331d720b65efd1afbfb3b6120 608116
+RUNTIME_D8_UNCHANGED RuntimeCamera 51 51 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED OriginalLiveOpeningBody 38 38 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED Game 109 109 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED OrdinaryCompletionSequence 31 31 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED SisPresentationMath 8 8 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED GameViewport 6 6 raw_resolved_instruction_diff 0 []
+RUNTIME_D8_UNCHANGED Scene 89 89 raw_resolved_instruction_diff 0 []
+D8_ROUTING_OBSERVED ScenePreviewRoute 4
+D8_ROUTING_OBSERVED L26SettlementDemo 6
+D8_ROUTING_OBSERVED Main 65
+CHOOSER_ACTUAL_MANIFEST_AND_WIRING_PASS
+PREVIEW4_ACTUAL_ASSET_EQUAL 34
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=123
+PREVIEW_ROUTING_PASS 9 distinct native button IDs, ordinary intent/unknown level blocked, L01/03/20 444 opening/first-input matches
+L26_ANDROID_CROSS 143 [-4096, -870, 221184]
+L26_ANDROID_CROSS 881 [139264, 994, 172032]
+L26_ANDROID_CROSS 944 [114688, -4078, 98304]
+L26_ANDROID_CROSS 986 [139264, -1576, 172032]
+L26_ANDROID_CROSS 1099 [49152, 382, 131072]
+L26_ANDROID_CROSS 1115 [49152, 742, 77824]
+L26_ANDROID_CROSS 1417 [-4096, -2842, 196608]
+L26_ANDROID_TAPE_REPLAY_PASS rows=1562 crosses=7
+L26_ACCEPTED_AUDIO_LOGIC_PASS two P4/P5 start/stop pairs and one completion cue (host sink only)
+L26_ANDROID_SETTLEMENT PASS rows=249 actor=163665 final=164305 level-27_once Main_clear_retains_actor P2_reads_slot0
+
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=113
+NATIVE_AUDITED_SQUARE_OPENING_PASS 15 -1 148 2145
+NATIVE_AUDITED_SQUARE_OPENING_PASS 15 0 148 2161
+NATIVE_AUDITED_SQUARE_OPENING_PASS 15 1 148 2161
+NATIVE_AUDITED_SQUARE_OPENING_PASS 16 -1 148 2117
+NATIVE_AUDITED_SQUARE_OPENING_PASS 16 0 148 2161
+NATIVE_AUDITED_SQUARE_OPENING_PASS 16 1 148 2161
+NATIVE_AUDITED_SQUARE_OPENING_PASS 17 -1 148 2159
+NATIVE_AUDITED_SQUARE_OPENING_PASS 17 0 148 2159
+NATIVE_AUDITED_SQUARE_OPENING_PASS 17 1 148 2159
+NATIVE_AUDITED_SQUARE_OPENINGS_TOTAL 1332 19383
+warning: [options] source value 8 is obsolete and will be removed in a future release
+warning: [options] target value 8 is obsolete and will be removed in a future release
+warning: [options] To suppress warnings about obsolete options, use -Xlint:-options.
+Note: /io/monazite/snakes/OriginalWhiteOccupancy.java uses unchecked or unsafe operations.
+Note: Recompile with -Xlint:unchecked for details.
+3 warnings
+Java8 compile classes=112
+HISTORICAL_ARM_CHECKPOINT level-01 t133/t134/first movement
+HOST_PREVIEW level-01 initial_t133=[57344, 4096, 42038] surviving_callbacks=133 moving=133 terminal=excluded
+HISTORICAL_ARM_CHECKPOINT level-03 t133/t134/first movement
+HOST_PREVIEW level-03 initial_t133=[36864, 4096, 51753] surviving_callbacks=133 moving=133 terminal=excluded
+HISTORICAL_ARM_CHECKPOINT level-20 t133/t134/first movement
+HOST_PREVIEW level-20 initial_t133=[47346, 4096, 106410] surviving_callbacks=133 moving=133 terminal=excluded
+HOST_PREVIEW_PASS 3 actual Game/RuntimeCamera levels, Main/Scene/Android not run
+
+Exact host gate and native witness file digests:
+bc6ab3a5882970caeab02b4d2fcbd5326731c7d1eb8c89edd10369cdc9ccd202  -
+8844bdcefb3a8c059020d658a1e0413bf0427e671d28f007f247d6f9d4a8c96c  snakes-l16-arm-a1.yvGStO/strict-L15-0.log
+7a7d63a60cdbf859968c54cee01456d2dc8328f604d9eede73561d678fc65d80  snakes-l16-arm-a1.yvGStO/strict-L15-1.log
+e78d1eb422e0e3ec047937517fe09c69b07067e8e4c89dc718da5416fc140e79  snakes-l16-arm-a1.yvGStO/strict-L15-none.log
+d25a8496b0867e378c3662118f7721d1a11db1077403afe819e8566a94f1b368  snakes-l16-arm-a1.yvGStO/strict-L16-0.log
+45662cf4198ee0d7c880d215f7569350e4f813f3b24f8e28189b187353c51720  snakes-l16-arm-a1.yvGStO/strict-L16-1.log
+ec48d1de6bca480217a251560cb4fa8585d8a03b45a6777e42902e5615c3c426  snakes-l16-arm-a1.yvGStO/strict-L16-none.log
+0f5ee0a6f0b3da690e818e7133191353a5c47ec2db1e0e2e1c9be03c0a310066  snakes-l17-a1.CWXRJ1x4/strict-L17-0.log
+62dfc826c86731c052a0af3360b986a0d0d71fa56edcdd782524d54dff076997  snakes-l17-a1.CWXRJ1x4/strict-L17-1.log
+98258efc74f94b628b31d55bd005260b305305400dfbc1d31d2041f94610d3ea  snakes-l17-a1.CWXRJ1x4/strict-L17-none.log
+1:package: name='io.monazite.snakes.scenepreview' versionCode='18' versionName='0.13-recovery-preview4' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
