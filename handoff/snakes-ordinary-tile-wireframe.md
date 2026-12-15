@@ -1,0 +1,5 @@
+# Ordinary tile wireframe geometry
+
+Execution of the original SIS CLevel on actual table and level data showed two perimeters for ordinary tiles in line mode: the full cell (gray RGB444 444) and an inset one at 2662/4096 scale (888). The native line rasterizer walks polygon boundaries; there are no diagonals. This was checked on L01 squares and both sides of L20 hexes, with clipping and basic walls. Active channels and speed cells are separate native primitive streams with distinct size/colors. Do not infer their geometry from ordinary cells.
+
+Android now emits both ordinary rings only in wireframe, preserving depth cue, far fade, frustum, holes, camera and filled ordinary/obstacle geometry. Candidate compared against the Preview14 APK's DEX under deterministic HUD clock: 56 unaffected color frames in fresh, continuous natural L01 victory and pre-wire death paths were pixel-identical; 19 intended wire views changed; world, camera, body, palette state, and HUD matched all 75 samples. A prior comparison with a drifting host draw clock is superseded. EGL desktop visuals are not physical-phone FPS evidence.

@@ -621,6 +621,10 @@ final class Scene implements GLSurfaceView.Renderer {
     }
 
     private void lineV(float f, float f2, float f3, int rimShade) {
+        lineV(f, f2, f3, rimShade, 8);
+    }
+
+    private void lineV(float f, float f2, float f3, int rimShade, int wireGray) {
         if (this.lineCount + 6 > this.lines.length) {
             this.lines = Arrays.copyOf(this.lines, this.lines.length * 2);
             this.lineBuf = ByteBuffer.allocateDirect(this.lines.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
@@ -647,9 +651,9 @@ final class Scene implements GLSurfaceView.Renderer {
             // raster interpolation, as in 0x8f3c/0x8fe0. Native orthographic uses a fixed W.
             float depth = vp[3] * projected[0] + vp[7] * projected[1] + vp[11] * projected[2] + vp[15];
             int depthQ12 = (int) Math.floor(depth * 4096.0);
-            fFade = sisWireGray(depthQ12) * (terrainFadeRadius>0f ? terrainShade(f,f3) : 1f);
+            fFade = sisWireGray(depthQ12, wireGray) * (terrainFadeRadius>0f ? terrainShade(f,f3) : 1f);
         } else {
-            fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * 0.53333336f;
+            fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * (wireGray / 15f);
         }
         float[] fArr4 = this.lines;
         int i4 = this.lineCount;
@@ -666,11 +670,15 @@ final class Scene implements GLSurfaceView.Renderer {
     }
 
     static float sisWireGray(int depthQ12) {
+        return sisWireGray(depthQ12, 8);
+    }
+
+    private static float sisWireGray(int depthQ12, int wireGray) {
         // 0x24954: default distance 0x28000 / initial F178=16793, native fixed reciprocal.
         // 0x6920: near clip 0xc00; 0x6eb6c: clamp RGB444 lookup index to 0..15.
         int fogNibble = (int) (((39961L + 0xc00 - depthQ12) * 26869) >> 26);
         fogNibble = Math.max(0, Math.min(15, fogNibble));
-        return (((fogNibble << 12) / 15) * 8 >> 12) / 15.0f;
+        return (((fogNibble << 12) / 15) * wireGray >> 12) / 15.0f;
     }
 
     void edge(float f, float f2, float f3, float f4, float f5, float f6) {
@@ -764,9 +772,24 @@ final class Scene implements GLSurfaceView.Renderer {
         }
     }
 
+    private void ordinaryWireRing(float x, float z, int[] rim, int scale, int gray) {
+        int last = rim.length - 2;
+        for (int next = 0; next < rim.length; next += 2) {
+            lineV(x + OriginalSpeedTile.local(rim[last], scale), 0,
+                    z + OriginalSpeedTile.local(rim[last + 1], scale), 0, gray);
+            lineV(x + OriginalSpeedTile.local(rim[next], scale), 0,
+                    z + OriginalSpeedTile.local(rim[next + 1], scale), 0, gray);
+            last = next;
+        }
+    }
+
     void ordinaryTerrainFloor(float f, float f2, int i, boolean z) {
         if (this.terrainWire) {
-            terrainRing(f, f2, 0.0f, i, z);
+            // SIS 35f68/36d80 switches both ordinary batches to closed contours
+            // (hex 0x261, square 0x241). Sorting bias on the outer batch is not height.
+            int[] rim = BoardGeometry.terrainRim(z);
+            ordinaryWireRing(f, f2, rim, 4096, 4);
+            ordinaryWireRing(f, f2, rim, 2662, 8);
             return;
         }
         if(nativeTerrainPass && !selectionPreview && original!=null &&
