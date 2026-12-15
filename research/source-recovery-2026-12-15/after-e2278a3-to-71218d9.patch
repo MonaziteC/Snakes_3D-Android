@@ -1,0 +1,1856 @@
+diff --git "a/docs/SIS-\345\205\263\345\215\241\345\274\200\345\234\272\344\270\216\347\273\223\347\256\227\345\217\260\350\264\246.md" "b/docs/SIS-\345\205\263\345\215\241\345\274\200\345\234\272\344\270\216\347\273\223\347\256\227\345\217\260\350\264\246.md"
+new file mode 100644
+index 0000000..79362c5
+--- /dev/null
++++ "b/docs/SIS-\345\205\263\345\215\241\345\274\200\345\234\272\344\270\216\347\273\223\347\256\227\345\217\260\350\264\246.md"
+@@ -0,0 +1,83 @@
++# Snakes 3D：逐关开场与结算台账
++
++**清单门禁：** 原版 `assets/original/leveldefs.txt` 的有效行，与 Android `assets/order` 逐项同序，共 **58 个战役入口**：15 教程、30 普通、6 首领、6 奖励、1 尾声。两边的地图资源均为 **60 份**，其中 `intro12`、`level1` 不在上述战役清单，另列；不推断其他入口是否可达。每份地图均有对应脚本。
++
++**证据规则：** 主机驱动只证明移植版可走通，不等于复刻。42 个主线/奖励关通过主机完成驱动；35 个走了旧普通结算，6 个奖励关和第 36 关未走该桥。逐关原版对照只在有明确输入和输出记录时标注。最新移动开场仍是独立体验包，不等于正式版；原版逐像素、Android 画面及实机听感均不作已验标记。
++
++**每关验收：** 开场记录文本/图标、镜头与蛇身、线框到彩色、进度条和圆盘、自动交给操作、剩余命重生与最后一命分别走什么路。结算记录触发条件、蛇是否继续移动和采集、线框转换、关卡分和时间奖如何进入总分、音效开始/停止、只提交一次分数、下一关/奖励/尾声分岔。普通原版完成状态 6、计时奖励状态 15、整局完成状态 9 分开记，不能用一套 249 拍替代。
++
++表中“主机 249”是旧桥的回调数，不表示原版行为对上。声音 ID 19、15 当前有源代码／时序证据，实际音色、循环及手机输出仍需核验。默认战役邻接按资源顺序列出，**不是**每次都会进入的目标，特别是奖励关和可跳教程。
++
++| 序 | 关卡文件 | 类型 | 开场／重生 | 结束／结算 | 主机旧桥 | 战役邻接 |
++|---:|---|---|---|---|---|---|
++| 1 | `intro1` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-01` |
++| 2 | `level-01` | 普通 | 首开、首个操作和有剩余命时重生：主机对照通过；已发独立体验包 | 原版自然结算待验 | 主机 249 拍 | `intro2` |
++| 3 | `intro2` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-02` |
++| 4 | `level-02` | 普通 | 自然通关对照路线含开场；画面、重生与交接逐拍还待单验 | 两条自然原版对照：常规 249 拍、临近超时 208 拍；总分 455／215，各加一次；自动接 intro3 | 主机 249 拍 | `intro3` |
++| 5 | `intro3` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-03` |
++| 6 | `level-03` | 普通 | 首开、首个操作和有剩余命时重生：主机对照通过；已发独立体验包 | 主机阶段时序 249／208 拍；蛇自由活动、实际音画和最终接线待验 | 主机 249 拍 | `intro5` |
++| 7 | `intro5` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-04` |
++| 8 | `level-04` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro16` |
++| 9 | `intro16` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-05` |
++| 10 | `level-05` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro15` |
++| 11 | `intro15` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-06_boss1` |
++| 12 | `level-06_boss1` | 首领 | 自然通关对照路线含开场；画面与重生未逐项验 | 一条自然原版对照：1,935 拍实玩＋249 拍结算，37,665；原版随后 intro17；奖励分岔与音画待验 | 主机 249 拍 | `bonus_01` |
++| 13 | `bonus_01` | 奖励 | 原版逐关对照待验 | 仅原版结算计时夹具；奖励自然结算、返回链及画面待验 | 桥未触发 | `intro17` |
++| 14 | `intro17` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-07` |
++| 15 | `level-07` | 普通 | 隔离候选同输入开场至实玩结算触发 550/550 拍一致；开场画面和重生待验 | 隔离候选自然结算 249/249 拍，蛇身长度、动作、加速、计时和计分一致；+450 只结一次到 775，Main 主机入口只加载一次 intro18；音效触发拍通过，手机听感待验 | 主机 249 拍 | `intro18` |
++| 16 | `intro18` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-08` |
++| 17 | `level-08` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro4` |
++| 18 | `intro4` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-09` |
++| 19 | `level-09` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro14` |
++| 20 | `intro14` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-10` |
++| 21 | `level-10` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-11` |
++| 22 | `level-11` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-12_boss2` |
++| 23 | `level-12_boss2` | 首领 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `bonus_02` |
++| 24 | `bonus_02` | 奖励 | 原版逐关对照待验 | 奖励结算、返回战役与音画待验 | 桥未触发 | `level-13` |
++| 25 | `level-13` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-14` |
++| 26 | `level-14` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro6` |
++| 27 | `intro6` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-15` |
++| 28 | `level-15` | 普通 | 原版三套首键各 148 拍，444/444 移动、6,467/6,467 蛇身环一致；主机投影中心最大差 0.006237px；未发布 | 原版自然结算待验 | 主机 249 拍 | `level-16` |
++| 29 | `level-16` | 普通 | 原版三套首键各 148 拍，444/444 移动、6,439/6,439 蛇身环一致；t137 转弯与 t144/145 即时收短通过主机投影；未发布 | 原版自然结算待验 | 主机 249 拍 | `intro8` |
++| 30 | `intro8` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-17` |
++| 31 | `level-17` | 普通 | 原版三套首键 444/444 拍动作一致，含正面转背面；实际 Scene 主机投影 3,468 锚点、最大差 0.0192px；入口仍默认关闭 | 原版自然结算待验 | 主机 249 拍 | `level-18_boss3` |
++| 32 | `level-18_boss3` | 首领 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `bonus_03` |
++| 33 | `bonus_03` | 奖励 | 原版逐关对照待验 | 奖励结算、返回战役与音画待验 | 桥未触发 | `intro10` |
++| 34 | `intro10` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-19` |
++| 35 | `level-19` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `intro11` |
++| 36 | `intro11` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-20` |
++| 37 | `level-20` | 普通 | 首开、首个操作和有剩余命时重生：主机对照通过；已发独立体验包 | 原版自然结算待验 | 主机 249 拍 | `intro13` |
++| 38 | `intro13` | 教程 | 教程文本、镜头及转入正式关待验 | 教程结束、进对应正式关及跳过条件待验 | 非本项 | `level-21` |
++| 39 | `level-21` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-22` |
++| 40 | `level-22` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-23` |
++| 41 | `level-23` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-24_boss4` |
++| 42 | `level-24_boss4` | 首领 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `bonus_04` |
++| 43 | `bonus_04` | 奖励 | 原版逐关对照待验 | 奖励结算、返回战役与音画待验 | 桥未触发 | `level-25` |
++| 44 | `level-25` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-26` |
++| 45 | `level-26` | 普通 | 同输入原版／Android 开场至胜利 1,562 拍通过；画面与新入口未验 | 重建 Java 源码复跑自然原版对照 249 拍；蛇继续移动、采集，164,305 只加一次并自动进 27；独立菜单分发主机门禁通过，完整 Android 入口、画面及音频待验 | 主机 249 拍 | `level-27` |
++| 46 | `level-27` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-28` |
++| 47 | `level-28` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-29` |
++| 48 | `level-29` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-30_boss5` |
++| 49 | `level-30_boss5` | 首领 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `bonus_05` |
++| 50 | `bonus_05` | 奖励 | 原版逐关对照待验 | 奖励结算、返回战役与音画待验 | 桥未触发 | `level-31` |
++| 51 | `level-31` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-32` |
++| 52 | `level-32` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-33` |
++| 53 | `level-33` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-34` |
++| 54 | `level-34` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-35` |
++| 55 | `level-35` | 普通 | 原版逐关对照待验 | 原版自然结算待验 | 主机 249 拍 | `level-36_boss6` |
++| 56 | `level-36_boss6` | 首领 | 原版逐关对照待验 | 旧普通桥明确排除最后主线关；最终关／奖励／尾声分岔待验 | 桥未触发 | `bonus_06` |
++| 57 | `bonus_06` | 奖励 | 原版逐关对照待验 | 奖励结算、返回战役与音画待验 | 桥未触发 | `level-37` |
++| 58 | `level-37` | 尾声 | 尾声专用入口，不套普通开场；待验 | 尾声／整局结束专用，不按普通结算；待验 | 非本项 | 末项 |
++
++## 资源存在但不在战役表
++
++| 文件 | 开场／结束 |
++|---|---|
++| `intro12` | 资源有；战役表无。其他入口及开场、结束均待验。 |
++| `level1` | 资源有；战役表无。其他入口及开场、结束均待验。 |
++
++## 复跑依据
++
++- Android 恢复基线：`e2278a3`；第 15/16 关地图开场与边缘主机门禁：`05bbeb9`。恢复候选首开/重生门禁见 `tests/RecoveredPreviewHostGate.java`。
++- 原版时序与普通桥限制：`verification/PORT-0.6-intro.md`、`tests/sis-completion/STATE6-STATE15.md`、`tests/sis-completion/ORDINARY-LIVE.md`。
++- 最新独立证据按每行记录。每新增一关须保留原版素材指纹、输入、实际状态轨迹、重放入口、运行结果和未验项。旧包未覆盖的关卡不要标成已发布。
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+index 0e86e05..b9fa175 100644
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -9,6 +9,7 @@ import java.util.*;
+ final class Game {
+   interface Audio {
+     void play(String id);
++    default void stop(String id) {}
+   }
+ 
+   static final class Rule {
+@@ -22,6 +23,7 @@ final class Game {
+   final ArrayList<Rule> rules = new ArrayList<>();
+   final ArrayList<Integer> foes = new ArrayList<>();
+   final Random rng;
++  final String levelName;
+   final Audio sound;
+   final int n, area, dirs, limit, target, base, spawn;
+   final int[] tier = new int[4], pools = new int[32];
+@@ -29,6 +31,86 @@ final class Game {
+   final boolean doubleSided;
+   int levelCamera=7;
+   RuntimeCamera runtimeCamera;
++  private OriginalLiveOpeningBody nativeOpeningTrial;
++  private L26HeldTrial l26HeldTrial;
++  private L07CompletionTrial l07CompletionTrial;
++  void enableL07CompletionTrial() {
++    if(nativeOpeningTrial!=null || !"level-07".equals(levelName) || n!=32 || rawMode!=2 || dirs!=6
++        || doubleSided || bonus || training || ending || runtimeCamera!=null || ticks!=0
++        || !wait || !ordinaryCompletionEnabled)
++      throw new IllegalStateException("controlled L07 research only");
++    l07CompletionTrial=new L07CompletionTrial();
++    nativeOpeningTrial=new OriginalLiveOpeningBody(this);
++    launching=false;
++  }
++  boolean nativeL07PreviewEnabled(){return l07CompletionTrial!=null;}
++  void l07CaptureSpeed(TouchControls.Action speed) {
++    if(l07CompletionTrial!=null&&!done)
++      l07CompletionTrial.captureSpeed(speed==TouchControls.Action.BOOST?4:speed==TouchControls.Action.SLOW?32:0);
++  }
++  int[] l07HeldObservation() {
++    return l07CompletionTrial==null?null:l07CompletionTrial.observe();
++  }
++  void enableL26HeldTrial(){
++    if(nativeOpeningTrial!=null||!("level-26".equals(levelName))||runtimeCamera!=null||ticks!=0||!wait)
++      throw new IllegalStateException("controlled L26 research only");
++    nativeOpeningTrial=new OriginalLiveOpeningBody(this);
++    l26HeldTrial=new L26HeldTrial();
++    launching=false;
++  }
++  boolean nativeL26PreviewEnabled(){return l26HeldTrial!=null;}
++  private int l26LiveSpeed;
++  void l26CaptureSpeed(TouchControls.Action speed){
++    if(l26HeldTrial!=null&&!done)l26LiveSpeed=speed==TouchControls.Action.BOOST?4:speed==TouchControls.Action.SLOW?32:0;
++  }
++  int completionCampaignEntryScore;
++  private boolean nativeOpeningRespawnPending;
++  OriginalLiveOpeningBody nativeOpeningBody(){return nativeOpeningTrial;}
++  static boolean previewOpeningLevel(String name) {
++    return "level-01".equals(name) || "level-03".equals(name) || "level-20".equals(name);
++  }
++  void enableNativeOpeningBodyTrial() {
++    if(!previewOpeningLevel(levelName)||runtimeCamera!=null||ticks!=0||!wait||nativeOpeningTrial!=null)
++      throw new IllegalStateException("private first-opening trial only");
++    nativeOpeningTrial=new OriginalLiveOpeningBody(this);
++    launching=false;
++  }
++  // Private L17 comparison only; no launcher/campaign entry uses it.
++  void enableL17OpeningBodyTrial() {
++    if(!"level-17".equals(levelName)||runtimeCamera!=null||ticks!=0||!wait||respawn!=null||nativeOpeningTrial!=null)
++      throw new IllegalStateException("controlled L17 first-opening research only");
++    nativeOpeningTrial=new OriginalLiveOpeningBody(this);
++    launching=false;
++  }
++  boolean nativeOpeningRespawnWorld() {
++    return respawn!=null && respawn.state==5 && respawn.phase!=0
++        && death.state==OriginalDeathFlow.ENGINE_DEATH && lives>0;
++  }
++  void nativeOpeningTrialWall(int cell,boolean hard) {
++    sound.play(hard ? "solid_wall4_2" : "break_wall3_2");
++    if(l07CompletionTrial!=null && completionActive()) {
++      // Original victory 26bf8 -> 46528 clears body+0x1520. State 6
++      // still breaks a soft wall and caps speed; 42e90 skips length loss.
++      currentQ=2048;
++      flash=8;hitTint=8f/60;
++    } else hit(hard ? 16 : 2);
++    if(!hard&&!dying()){effect(cell,1);map[cell]=0;}
++  }
++  int nativeOpeningTrialNext(int p,int world) {
++    if(rawMode!=7 || dirs!=6 || face(p)!=0)return edgeProjectedNext(p,world,world);
++    // Shipped preview mode-7 underside uses front-chart step, then maps its output side back.
++    int raw=OriginalSignedEdgeStep.H_CANON[Math.floorMod(world,6)];
++    OriginalSignedEdgeStep.Pos q=OriginalSignedEdgeStep.step(rawMode,true,n,n,
++        new OriginalSignedEdgeStep.Pos(gridX(p),gridZ(p),1),-1,raw,raw,false).target();
++    return coordinate(q.x(),q.z(),1-q.face());
++  }
++  void nativeOpeningTrialTarget(int cell){updateReservedSpeed(cell);}
++  void nativeOpeningTrialVisit(){visitReservedCell();}
++  void nativeOpeningTrialCells(int committed,int reserved) {
++    head=reserved;
++    previousCommittedHead=committed;
++    presentationLegFrom=face(committed)==face(reserved)?committed:-1;
++  }
+   boolean ordinaryCompletionEnabled;
+   OrdinaryCompletionSequence completionScene;
+   boolean completionActive(){return completionScene!=null&&completionScene.active();}
+@@ -106,6 +188,7 @@ final class Game {
+   Game(InputStream board, InputStream script, String name, Audio audio, Random random)
+       throws IOException {
+     rng = random;
++    levelName = name;
+     sound = audio;
+     bonus = name.startsWith("bonus");
+     training = name.startsWith("intro");
+@@ -559,6 +642,7 @@ final class Game {
+   void die() {
+     if(done||over||!death.begin())return;
+     clearTurns();
++    if(nativeOpeningTrial!=null)nativeOpeningTrial.clearInput();
+     boost=brake=false;
+     peek=0;
+   }
+@@ -593,6 +677,11 @@ final class Game {
+     gotNokia=previous.gotNokia;
+     wordHud.nokia.collected=previous.wordHud.nokia.collected;
+     ordinaryCompletionEnabled=previous.ordinaryCompletionEnabled;
++    nativeOpeningRespawnPending=
++        previous.nativeOpeningTrial!=null && !previous.nativeL07PreviewEnabled()
++            && levelName.equals(previous.levelName);
++    if(nativeOpeningRespawnPending&&previous.l26HeldTrial!=null)l26HeldTrial=new L26HeldTrial();
++    completionCampaignEntryScore=previous.completionCampaignEntryScore;
+     respawn=handoff;
+     death.state=OriginalDeathFlow.ENGINE_DEATH;
+     death.fade=previous.death.fade;
+@@ -605,6 +694,11 @@ final class Game {
+       respawn=null;death.reset();
+     }else if(respawn.resetSnake){
+       reset();time=limit;timedOut=false;
++      if(nativeOpeningRespawnPending) {
++        nativeOpeningTrial=new OriginalLiveOpeningBody(this);
++        launching=false;
++        nativeOpeningRespawnPending=false;
++      }
+     }else if(respawn.startLevelClock){
+       time=limit;
+       respawn=null;death.reset();
+@@ -796,10 +890,13 @@ final class Game {
+     if (done || over || dying() || training || ending) return;
+     if (bonus ? time <= 0 : progress >= target) {
+       done = true;
+-      score += (int) ceil(time) * 10;
++      int timeBonus=(int)ceil(time)*10;
++      boolean deferred=l26HeldTrial!=null||l07CompletionTrial!=null;
++      if(!deferred) score+=timeBonus;
+       sound.play("level_complete2_1");
+       if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null)
+-        completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4,limit);
++        completionScene=new OrdinaryCompletionSequence(time,deferred?score+timeBonus:score,
++            runtimeCamera.chain.camera.view.f1b4,limit,deferred?completionCampaignEntryScore:0);
+     }
+   }
+ 
+@@ -904,13 +1001,26 @@ final class Game {
+       OriginalWhiteOccupancy.Item released=white.touch(previousCommittedHead,head);
+       if(released!=null)pickupRetirements.addPlate(released,face(head));
+     }
+-    if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
+-    else if (tile(head) == 3) targetQ = 2048;
++    updateReservedSpeed(head);
++    visitReservedAfterWhite(true);
++  }
++  private void updateReservedSpeed(int cell) {
++    if (tile(cell) == 2) targetQ = min(24576, targetQ + 2048);
++    else if (tile(cell) == 3) targetQ = 2048;
+     else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);
+     else if (targetQ > neutral) {
+       targetQ -= 512;
+       if (targetQ < 4096) targetQ = neutral;
+     }
++  }
++  private void visitReservedCell() {
++    if(white!=null) {
++      OriginalWhiteOccupancy.Item released=white.touch(previousCommittedHead,head);
++      if(released!=null)pickupRetirements.addPlate(released,face(head));
++    }
++    visitReservedAfterWhite(false);
++  }
++  private void visitReservedAfterWhite(boolean queryVictoryHere) {
+     Rule partial=partialEndpoint(previousCommittedHead,head);
+     Rule r = partial==null?pathAt(head):null;
+     for (Rule q : rules)
+@@ -966,7 +1076,7 @@ final class Game {
+           if (q.initial == 1 && q.point >= 0 && tile(routes[q.point][0]) < 24) activate(q, 0);
+       }
+     }
+-    checkCompletion();
++    if(queryVictoryHere)checkCompletion();
+   }
+ 
+   void seekers() {
+@@ -1013,7 +1123,9 @@ final class Game {
+     return false;
+   }
+ 
+-  void tick() {
++  void tick() {tick(false);}
++
++  private void tick(boolean deferSpeedExpiry) {
+     boolean expired = false;
+     for (int i = drops.size() - 1; i >= 0; i--) {
+       Drop d = drops.get(i);
+@@ -1034,11 +1146,13 @@ final class Game {
+       }
+       currentQ += currentQ >= targetQ ? -max(250, (currentQ - 4096) >> 4) : 512;
+     }
+-    if (fuel == 0 && (boost || brake)) {
++    if (!deferSpeedExpiry && fuel == 0 && (boost || brake)) {
+       sound.play("boost_expired2_2");
+       boost = brake = false;
+     }
+-    if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
++    ++ticks;
++    if(l26HeldTrial!=null||l07CompletionTrial!=null)nativeOpeningTrial.advanceFuelCadence();
++    else if((ticks&7)==0)fuel=min(100,fuel+1);
+   }
+ 
+   // Android opt-in: consume one fresh spawn only after its opening has finished.
+@@ -1066,13 +1180,68 @@ final class Game {
+     RuntimeCamera c=runtimeCamera;
+     if(completionActive()){
+       pickupRetirements.worldUpdate();
++      if(l26HeldTrial!=null){
++        int phase=completionScene.phase;
++        if(phase==2&&completionScene.phaseTicks==0)completionScene.l26RefreshEarned(score);
++        if(phase==0)time=max(0,time-dt);
++        int newly=l26HeldTrial.before(phase);
++        int pulse=(newly&2)!=0?-1:(newly&1)!=0?1:0;
++        if(nativeOpeningTrial.sourceFace()==0)pulse=-pulse;
++        pickupWorldUpdates++;
++        if(white!=null)white.beginWorld();
++        // Separate the actor's held speed from the cleared Activity controls.
++        // There are no new player inputs in native state6.
++        boolean controlBoost=boost,controlBrake=brake;
++        try{
++          boost=(l26HeldTrial.held&4)!=0;
++          brake=(l26HeldTrial.held&32)!=0;
++          tick();
++        }finally{
++          boost=controlBoost;brake=controlBrake;
++        }
++        nativeOpeningTrial.l26Settlement(phase<2,pulse);
++        wordHud.advance();
++        if(white!=null)white.endWorld();
++      } else if(l07CompletionTrial!=null) {
++        int phase=completionScene.phase;
++        if(phase==2&&completionScene.phaseTicks==0)completionScene.l26RefreshEarned(score);
++        if(phase==0)time=max(0,time-dt);
++        int pulse=l07CompletionTrial.before(phase,nativeOpeningTrial.sourceFace());
++        pickupWorldUpdates++;
++        if(white!=null)white.beginWorld();
++        boolean savedBoost=boost,savedBrake=brake;
++        try {
++          // The physical held bits can outlive the active speed latch.
++          // When spent, a refill alone does not restart the boost.
++          l07CompletionTrial.expireEmpty(fuel,sound);
++          boost=l07CompletionTrial.boost();
++          brake=l07CompletionTrial.brake();
++          tick(true);
++        } finally {
++          boost=savedBoost;brake=savedBrake;
++        }
++        nativeOpeningTrial.l26Settlement(phase<2,pulse);
++        wordHud.advance();
++        if(white!=null)white.endWorld();
++        l07CompletionTrial.audio(completionScene,sound);
++      }
+       completionScene.advance();
++      if((l26HeldTrial!=null||l07CompletionTrial!=null)&&!completionScene.active())score=completionScene.totalScore;
+       if(c!=null)c.advanceWorldCamera(this,selected);
+       return;
+     }
+     boolean opening=c!=null&&c.opening();
+     if(respawn!=null) {
+       OriginalRespawnTimeline round=respawn;
++      if(nativeOpeningTrial!=null && opening && nativeOpeningRespawnWorld()) {
++        pickupRetirements.worldUpdate();
++        openingPickupTick();
++        nativeOpeningTrial.openingWorld();
++        c.advanceWorldCamera(this,selected);
++        advanceRespawn();
++        if(respawn==null&&!over&&!c.opening()&&allowStart)startAfterOpening(true);
++        return;
++      }
+       boolean deathCamera=round.state==10;
+       worldTick(dt);
+       // SIS 2a2b0..2a2dc: dispatch +17 yaw, update world, then camera.
+@@ -1081,7 +1250,7 @@ final class Game {
+       if(deathCamera&&c!=null)c.advanceDeathCamera(this,selected,round.yawOffset);
+       if(respawn!=null&&respawn.resetSnake) {
+         // State 5 initialization precedes its 100 and 33 callbacks.
+-        openingPickupTick(); // original state-5 phase-0 CLevel update at 29448.
++        if(nativeOpeningTrial==null)openingPickupTick(); // Leave the inactive historical path unchanged.
+         runtimeCamera=new RuntimeCamera(this,levelCamera,selected);
+       }else if(opening) {
+         openingPickupTick();
+@@ -1091,6 +1260,7 @@ final class Game {
+         startAfterOpening(true);
+     }else if(opening) {
+       openingPickupTick();
++      if(nativeOpeningTrial!=null)nativeOpeningTrial.openingWorld();
+       c.advanceWorldCamera(this,selected);
+       if(!c.opening()&&allowStart)startAfterOpening(true);
+     }else worldTick(dt);
+@@ -1142,6 +1312,25 @@ final class Game {
+     // SIS +284 accumulates Q/4 per microstep; 43a20 crosses a segment at
+     // 4096 and 42b94 subtracts 16384 per cell, not 65536.
+     speed = (4 * (currentQ >> 2)) * HZ / 16384f;
++    if(nativeOpeningTrial!=null) {
++      int playedPulse=0;
++      if(queue!=0&&!nativeOpeningTrial.inputPending()) {
++        playedPulse=queue;
++        nativeOpeningTrial.latch(queue);
++        shiftTurns();
++      }
++      if(l26HeldTrial!=null){
++        // Capture a turn only when the existing Android queue supplies it to
++        // the actor. Touch taps are pulses rather than arbitrary S60 holds.
++        int handed=nativeOpeningTrial.sourceFace()==1?playedPulse:-playedPulse;
++        l26HeldTrial.active(l26LiveSpeed|(handed>0?1:handed<0?2:0));
++      }else if(l07CompletionTrial!=null) {
++        l07CompletionTrial.record(playedPulse,nativeOpeningTrial.sourceFace());
++      }
++      nativeOpeningTrial.playWorld();
++      checkCompletion();
++      return;
++    }
+     // SIS 267fc..26814 handles player input once; later cell commits in
+     // the same outer round preserve the heading selected by the prior cell.
+     boolean consumeTurn = true;
+diff --git a/src/io/monazite/snakes/L07CompletionTrial.java b/src/io/monazite/snakes/L07CompletionTrial.java
+new file mode 100644
+index 0000000..df908ed
+--- /dev/null
++++ b/src/io/monazite/snakes/L07CompletionTrial.java
+@@ -0,0 +1,41 @@
++package io.monazite.snakes;
++
++/** Explicit L07-only research scope; never selected by Main. */
++final class L07CompletionTrial {
++  static final String COUNT_CUE="score1_2";
++  private final L26HeldTrial tape = new L26HeldTrial(); // same 512-byte CBody input history
++  private int liveSpeed,armedSpeed;
++  private boolean settled;
++  private boolean counting;
++  void captureSpeed(int raw){liveSpeed=raw;}
++  void record(int consumedPulse,int sourceFace){
++    int raw=sourceFace==1?consumedPulse:-consumedPulse;
++    tape.active(liveSpeed|(raw>0?1:raw<0?2:0));
++  }
++  int before(int phase,int sourceFace) {
++    int flags=tape.before(phase);
++    if(!settled){armedSpeed=tape.held&36;settled=true;}
++    else armedSpeed=(armedSpeed&tape.held)|(flags&36);
++    int pulse=(flags&2)!=0?-1:(flags&1)!=0?1:0;
++    return sourceFace==1?pulse:-pulse;
++  }
++  void expireEmpty(float fuel,Game.Audio audio) {
++    if(fuel<=0 && armedSpeed!=0){
++      audio.play("boost_expired2_2");
++      armedSpeed=0;
++    }
++  }
++  boolean boost(){return (armedSpeed&4)!=0;}
++  boolean brake(){return (armedSpeed&32)!=0;}
++  int[] observe(){return new int[]{tape.held,tape.writer,tape.reader};}
++  void audio(OrdinaryCompletionSequence s,Game.Audio audio) {
++    int phase=s.phase,counter=s.transferQ();
++    if((phase==4||phase==5)&&counter==16&&!counting){
++      audio.play(COUNT_CUE);
++      counting=true;
++    }else if(counting&&((phase==4&&counter>=48)||(phase==5&&counter>=32))){
++      audio.stop(COUNT_CUE);
++      counting=false;
++    }
++  }
++}
+diff --git a/src/io/monazite/snakes/L26CampaignPreview.java b/src/io/monazite/snakes/L26CampaignPreview.java
+new file mode 100644
+index 0000000..222b7f3
+--- /dev/null
++++ b/src/io/monazite/snakes/L26CampaignPreview.java
+@@ -0,0 +1,30 @@
++package io.monazite.snakes;
++
++/** Explicit, isolated launcher for the debug-only L26 campaign witness. */
++final class L26CampaignPreview {
++    static final String PACKAGE = "io.monazite.snakes.intropreview";
++    static final String ACTION = PACKAGE + ".action.L26_CAMPAIGN";
++    private static final String STORAGE = "snakes-l26-campaign-preview-v1";
++
++    static int findStart(String packageName, boolean debuggable, String action, String[] order) {
++        if (!debuggable || !PACKAGE.equals(packageName) || !ACTION.equals(action) || order == null)
++            return -1;
++        int level26 = -1, level27 = -1;
++        for (int i = 0; i < order.length; i++) {
++            if ("level-26".equals(order[i])) {
++                if (level26 != -1) return -1;
++                level26 = i;
++            } else if ("level-27".equals(order[i])) {
++                if (level27 != -1) return -1;
++                level27 = i;
++            }
++        }
++        return level26 >= 0 && level27 == level26 + 1 ? level26 : -1;
++    }
++
++    static String prefsName(int start) {
++        return start >= 0 ? STORAGE : "snakes";
++    }
++
++    private L26CampaignPreview() {}
++}
+diff --git a/src/io/monazite/snakes/L26HeldTrial.java b/src/io/monazite/snakes/L26HeldTrial.java
+new file mode 100644
+index 0000000..8988881
+--- /dev/null
++++ b/src/io/monazite/snakes/L26HeldTrial.java
+@@ -0,0 +1,19 @@
++package io.monazite.snakes;
++final class L26HeldTrial {
++ final int[] history=new int[512];
++ int writer,reader,held,debounced;
++ private void push(){history[writer]=held;writer=(writer+1)&511;}
++ void active(int m){if((m&~39)!=0)throw new IllegalArgumentException("unknown L26 held key");held=debounced=m;push();}
++ int before(int phase){
++   if(phase<2){push();return 0;}
++   if(phase==2)reader=0;
++   int next=history[reader];
++   debounced&=~(held^next);
++   held=next;
++   reader=(reader+1)&511;
++   if(reader>=writer)reader-=writer;
++   int armed=held&~debounced;
++   debounced|=armed;
++   return armed;
++ }
++}
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+index 568e5ec..d813358 100644
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -30,6 +30,8 @@ public class Main extends Activity {
+       LANG = 12;
+   volatile int screen, camera;
+   private boolean playTouchStream;
++  private static final boolean NATIVE_L26_COMPLETION_PREVIEW_BUILD=false;
++  private boolean l26CampaignPreview, l26LaunchPending;
+   private final int[] hudScreenOrigin=new int[2];
+   boolean renderProbe;
+   private final OriginalWorldClock worldClock = new OriginalWorldClock(System::nanoTime);
+@@ -99,6 +101,7 @@ public class Main extends Activity {
+     Game attempt=game;
+     boolean alreadyDying=attempt.dying(),alreadyDone=attempt.done;
+     boolean state3=attempt.respawn!=null&&attempt.respawn.state==3;
++    if(!alreadyDone&&attempt.nativeL26PreviewEnabled())attempt.l26CaptureSpeed(controls.speed());
+     attempt.stepRound(dt,camera,multiTouchProbe==0);
+     if(state3&&attempt.respawn!=null&&attempt.respawn.state==5&&attempt.respawn.phase==0){
+       reloadDeathAttempt(attempt);
+@@ -264,7 +267,11 @@ public class Main extends Activity {
+     }
+     immersive();
+     getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+-    prefs = getSharedPreferences("snakes", 0);
++    order = read("order");
++    final int l26CampaignStart = selectL26CampaignEntry(getPackageName(),
++        (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,
++        getIntent() == null ? null : getIntent().getAction());
++    prefs = getSharedPreferences(L26CampaignPreview.prefsName(l26CampaignStart), 0);
+     language = prefs.getString("language", "31");
+     english = read("lang/01");
+     strings = read("lang/" + language);
+@@ -272,7 +279,6 @@ public class Main extends Activity {
+     sfx = prefs.getBoolean("fx", true);
+     volume = prefs.getInt("vol", 7);
+     camera = prefs.getInt("cam", 0);
+-    order = read("order");
+     for (int i = 0; i < order.length; i++)
+       if (!order[i].startsWith("intro") && !order[i].equals("level-37")) levels.add(i);
+     sound =
+@@ -328,6 +334,8 @@ public class Main extends Activity {
+     });
+     setContentView(root);
+     root.requestApplyInsets();
++    // An explicit campaign must not fall through to the frame/selection probes.
++    if (startL26Campaign(l26CampaignStart)) return;
+     // Debug-signed test builds expose a deterministic frame selector for the
+     // emulator only. Normal launches and release builds ignore these extras.
+     if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
+@@ -376,6 +384,7 @@ public class Main extends Activity {
+ 
+   protected void onResume() {
+     super.onResume();
++    l26LaunchPending=false;
+     running = true;
+     gl.onResume();
+     hud.last = 0;
+@@ -433,6 +442,7 @@ public class Main extends Activity {
+     game = load(name);
+     hud.last = 0;
+     game.score = stageScore;
++    game.completionCampaignEntryScore=stageScore;
+     game.lives = stageLives;
+     game.letters = stageLetters;
+     game.nokia = stageNokia;
+@@ -454,12 +464,46 @@ public class Main extends Activity {
+     screen = PLAY;
+     game.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(order,index);
+     game.enableOriginalWhitePreview(name);
++    configureNativePreview(game,name,
++        (getApplicationInfo().flags&android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0);
+     game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,camera);
+     save();
+     tune(game.bonus ? "final_seq_8" : tracks[(chapter - 1) % 6 + (chapter > 6 ? 1 : 0)]);
+     sound("spawn2_1");
+   }
+ 
++  private int selectL26CampaignEntry(String packageName,boolean debuggable,String action) {
++    int start=L26CampaignPreview.findStart(packageName,debuggable,action,order);
++    l26CampaignPreview=start>=0;
++    return start;
++  }
++
++  boolean canOfferL26CampaignPreview() {
++    return !l26CampaignPreview&&L26CampaignPreview.findStart(getPackageName(),
++        (getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0,
++        L26CampaignPreview.ACTION,order)>=0;
++  }
++
++  void launchL26CampaignPreview() {
++    if(screen!=MENU||l26LaunchPending||!canOfferL26CampaignPreview())return;
++    android.content.Intent launch=new android.content.Intent(this,Main.class);
++    launch.setAction(L26CampaignPreview.ACTION);
++    l26LaunchPending=true;
++    startActivity(launch);
++  }
++
++  private boolean startL26Campaign(int start) {
++    if(!l26CampaignPreview||start<0)return false;
++    begin(start,false,false); // Clean start, ordinary campaign, no practice flag.
++    return true;
++  }
++
++  private void configureNativePreview(Game game,String name,boolean debuggable) {
++    if(!debuggable||game.bonus||game.training||game.ending)return;
++    if((NATIVE_L26_COMPLETION_PREVIEW_BUILD||l26CampaignPreview)&&!practice&&"level-26".equals(name)
++        &&game.ordinaryCompletionEnabled)game.enableL26HeldTrial();
++  }
++
+   void next() {
+     if (practice) {
+       choose(selection);
+diff --git a/src/io/monazite/snakes/OrdinaryCompletionSequence.java b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+index 09565d2..fd97671 100644
+--- a/src/io/monazite/snakes/OrdinaryCompletionSequence.java
++++ b/src/io/monazite/snakes/OrdinaryCompletionSequence.java
+@@ -5,18 +5,27 @@ final class OrdinaryCompletionSequence {
+   static final int NEXT=12;
+   final boolean showTimeBonus;
+   final int stageLimit, remainingSeconds;
+-  final int timeBonus, scoreBeforeTimeBonus, totalScore;
++  final int timeBonus, priorCampaignScore;
++  int scoreBeforeTimeBonus, totalScore;
++  void l26RefreshEarned(int cumulative) {
++    scoreBeforeTimeBonus=cumulative-priorCampaignScore;
++    totalScore=cumulative+timeBonus;
++  }
+   int state=6, phase, phaseTicks, updates, yawQ12;
+   OrdinaryCompletionSequence(float remaining,int total,int startYaw) {
+     this(remaining,total,startYaw,Math.max(8,(int)Math.ceil(remaining)));
+   }
+   OrdinaryCompletionSequence(float remaining,int total,int startYaw,int limit) {
++    this(remaining,total,startYaw,limit,0);
++  }
++  OrdinaryCompletionSequence(float remaining,int total,int startYaw,int limit,int priorScore) {
+     stageLimit=limit;
++    priorCampaignScore=priorScore;
+     remainingSeconds=(int)Math.ceil(Math.max(0,remaining));
+     timeBonus=remainingSeconds*10;
+     showTimeBonus=remaining>0;
+     totalScore=total;
+-    scoreBeforeTimeBonus=total-timeBonus;
++    scoreBeforeTimeBonus=total-timeBonus-priorCampaignScore;
+     yawQ12=startYaw&4095;
+   }
+   static boolean hasFollowingOrdinary(String[] order,int current) {
+diff --git a/src/io/monazite/snakes/OriginalHardWallRetry.java b/src/io/monazite/snakes/OriginalHardWallRetry.java
+new file mode 100644
+index 0000000..d091a9a
+--- /dev/null
++++ b/src/io/monazite/snakes/OriginalHardWallRetry.java
+@@ -0,0 +1,38 @@
++package io.monazite.snakes;
++import java.util.function.IntPredicate;
++import java.util.function.IntUnaryOperator;
++
++/** 42fb0..430e4, static hard walls only. Occupancy, damage and RNG consumption
++ * are independent world rules. A caller supplies the original RNG preference. */
++final class OriginalHardWallRetry {
++  static final class Result {
++    final int raw,cell,attempts;
++    final boolean exhausted;
++    Result(int raw,int cell,int attempts,boolean exhausted) {
++      this.raw=raw;this.cell=cell;this.attempts=attempts;this.exhausted=exhausted;
++    }
++  }
++  private OriginalHardWallRetry() {}
++  static int index(int[] encode,int raw) {
++    for(int i=0;i<encode.length;i++)if(encode[i]==raw)return i;
++    throw new IllegalArgumentException("invalid raw heading");
++  }
++  static Result resolve(int[] encode,int active,int requested,int cell,boolean positive,
++      IntUnaryOperator coordinateForRaw,IntPredicate hardWall) {
++    if(encode.length!=4&&encode.length!=6)throw new IllegalArgumentException("invalid grid");
++    final int stride=encode.length==4?1:2;
++    int raw=requested,attempt=0,delta=positive?stride:-stride;
++    // The original resets pending to movement heading on the first two
++    // attempts, toggles handedness twice, and subsequently rotates from
++    // the last rejected direction. At retry #6 there is no further probe
++    // of a seventh candidate: the original takes its exhausted route.
++    while(hardWall.test(cell)) {
++      int base=attempt<2?active:raw;
++      raw=encode[Math.floorMod(index(encode,base)+delta,encode.length)];
++      if(attempt<2)delta=-delta;
++      if(++attempt==6)return new Result(raw,cell,attempt,true);
++      cell=coordinateForRaw.applyAsInt(raw);
++    }
++    return new Result(raw,cell,attempt,false);
++  }
++}
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+new file mode 100644
+index 0000000..060ef02
+--- /dev/null
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -0,0 +1,234 @@
++package io.monazite.snakes;
++
++/** Private A1 opt-in: a real reserved leg rather than a synthetic frame path.
++ * Based on 44078, 426f8, 42b88..42d44, 4312c, 43a70..43c4c.
++ * Current scope is body geometry/heading in ordinary square and mode-7 hex
++ * boards, not native hunter/script/score parity or a shipping player. */
++final class OriginalLiveOpeningBody {
++  static final class Point {
++    final int x,y,z;
++    Point(int x,int y,int z){this.x=x;this.y=y;this.z=z;}
++    int x(){return x;} int y(){return y;} int z(){return z;}
++    Point add(Point b){return new Point(x+b.x,y+b.y,z+b.z);}
++    Point scale(int t){return new Point(mul(x,t),mul(y,t),mul(z,t));}
++    private static int mul(int v,int t){return (int)(((long)v*t)>>12);}
++    Point times(int t){return new Point(x*t,y*t,z*t);}
++  }
++  /** Latest completed quarter has its own forward delta and raw heading.
++   * Same logical cell may occur in several quarter records. */
++  static final class Station {
++    final int cell,headingRaw,slice,fromFace,toFace;
++    final Point point,quarterDelta;
++    Station(int cell,Point point,Point quarterDelta,int headingRaw,int slice,int fromFace,int toFace){
++      this.cell=cell;this.point=point;this.quarterDelta=quarterDelta;
++      this.headingRaw=headingRaw;this.slice=slice;
++      this.fromFace=fromFace;this.toFace=toFace;
++    }
++  }
++
++  private final Game game;
++  private final OriginalMode3RenderRing mode3Ring;
++  private final int[] dirs;
++  private final Station[] trail = new Station[64];
++  private final int[] oldCommitted = new int[16];
++  private int oldSize, headIndex, retained=5;
++  private int confirmed, reservation, lastConfirmed;
++  private int raw, targetRaw, input;
++  private int progress, quarter;
++  private Point start, delta, pose;
++  private boolean playable;
++
++  OriginalLiveOpeningBody(Game g) {
++    this.game=g;
++    boolean flatSquare=g.rawMode==2&&(g.dirs==4||g.nativeL07PreviewEnabled()&&g.dirs==6);
++    boolean l17Square=g.rawMode==7&&g.doubleSided&&g.dirs==4&&g.n==64&&"level-17".equals(g.levelName);
++    boolean mode7=g.rawMode==7&&g.doubleSided&&
++        (g.dirs==6||l17Square||(g.dirs==4&&g.n==64&&"level-26".equals(g.levelName)));
++    boolean mode3=g.rawMode==3&&g.dirs==4&&g.doubleSided&&
++        ("level-15".equals(g.levelName)||"level-16".equals(g.levelName));
++    if(g.bonus||g.training||g.ending||(g.respawn!=null&&!g.nativeOpeningRespawnWorld())
++        ||!(flatSquare||mode7||mode3))
++      throw new IllegalStateException("native trial board is outside the audited scope");
++    dirs=g.dirs==4?OriginalSignedEdgeStep.S_CANON:OriginalSignedEdgeStep.H_CANON;
++    confirmed=lastConfirmed=g.spawn;
++    raw=targetRaw=fromWorld(g.startDir,g.face(confirmed));
++    int p1=next(confirmed,raw);
++    reservation=next(p1,raw);
++    Point draw0=chart(p1);
++    Point p0=chart(confirmed);
++    Point v=stepBetween(confirmed,p1);
++    int initialFace=game.face(confirmed);
++    for(int i=0;i<4;i++) trail[i]=new Station(confirmed,p0.add(v.times(i)),v,raw,i,initialFace,initialFace);
++    delta=stepBetween(p1,reservation);
++    trail[4]=new Station(confirmed,draw0,delta,raw,0,game.face(p1),game.face(reservation));
++    headIndex=4;
++    mode3Ring=(g.rawMode==3||l17Square)?new OriginalMode3RenderRing(trail,raw):null;
++    start=pose=draw0;
++    oldCommitted[0]=confirmed;
++    oldSize=1;
++    publish();
++  }
++
++  int committedCell(){return confirmed;}
++  int reservedCell(){return reservation;}
++  int progressQ14(){return progress;}
++  int quarterResidualQ12(){return progress&4095;}
++  int presentationHeading(Station s){return world(s.headingRaw,s.toFace);}
++  int headingRaw(){return raw;}
++  int pendingRaw(){return targetRaw;}
++  int ringCursor(){return headIndex;}
++  int retained(){return retained;}
++  OriginalMode3RenderRing mode3Ring(){return mode3Ring;}
++  int sourceFace(){return game.face(confirmed);}
++  int reservedFace(){return game.face(reservation);}
++  Point pose(){return pose;}
++  int[] poseQ12(){return new int[]{pose.x,pose.y,pose.z};}
++  Station station(int back) {
++    if(back<0||back>=retained)throw new IndexOutOfBoundsException(back);
++    return trail[(headIndex-back)&63];
++  }
++
++  private Point chart(int cell) {
++    int z=game.gridZ(cell);
++    return new Point((game.gridX(cell)<<12)+(game.dirs==6?(z&1)*2048:0),
++        game.face(cell)==0?-4096:4096, z*(game.dirs==6?3547:4096));
++  }
++  private Point stepBetween(int a,int b) {
++    Point p=chart(a),q=chart(b);
++    int x=q.x-p.x,z=q.z-p.z;
++    if(!game.edgeMode()) {
++      int span=game.n<<12;
++      if(x>span/2)x-=span; else if(x<-span/2)x+=span;
++      if(z>span/2)z-=span; else if(z<-span/2)z+=span;
++    }
++    return new Point(x>>2,(q.y-p.y)>>2,z>>2);
++  }
++  private int dirIndex(int r) {
++    for(int i=0;i<dirs.length;i++)if(dirs[i]==r)return i;
++    throw new IllegalStateException("invalid heading");
++  }
++  private int fromWorld(int d,int side){return dirs[Math.floorMod(d+(side==0?dirs.length/2:0),dirs.length)];}
++  private int world(int r,int side){return Math.floorMod(dirIndex(r)+(side==0?dirs.length/2:0),dirs.length);}
++  private int rotated(int r,int by){return dirs[Math.floorMod(dirIndex(r)+by,dirs.length)];}
++  private int next(int cell,int r) {
++    int d=world(r,game.face(cell));
++    return game.edgeMode()?game.nativeOpeningTrialNext(cell,d):game.next(cell,d);
++  }
++  void latch(int relative) {
++    if(relative==0||input!=0)throw new IllegalStateException("latch once per reservation");
++    input=relative;
++    targetRaw=rotated(raw,relative);
++  }
++  boolean inputPending(){return input!=0;}
++  void clearInput(){input=0;targetRaw=raw;}
++
++  private int fuelCadence;
++  void advanceFuelCadence(){
++    fuelCadence=(fuelCadence+1)&7;
++    if(fuelCadence==0 && game.fuel<100)game.fuel++;
++  }
++
++  void openingWorld() {
++    if(playable)throw new IllegalStateException("opening twice");
++    game.currentQ += game.currentQ>=game.targetQ?
++        -Math.max(250,(game.currentQ-4096)>>4):512;
++    if(game.nativeL26PreviewEnabled()||game.nativeL07PreviewEnabled())advanceFuelCadence();
++    advance(false);
++  }
++  void playWorld() {
++    playable=true;
++    advance(true);
++  }
++  private boolean motionAllowed(boolean play) {
++    return !game.dying() || (!play && game.nativeOpeningRespawnWorld());
++  }
++  void l26Settlement(boolean collect,int pulse){
++    if(pulse!=0){
++      input=pulse;
++      targetRaw=rotated(raw,pulse);
++    }
++    advance(collect,true);
++  }
++  private void advance(boolean play) {advance(play,false);}
++  private void advance(boolean play,boolean settlement) {
++    for(int micro=0;micro<4 && motionAllowed(play) && (!game.done||settlement) && !game.over;micro++) {
++      progress+=game.currentQ>>2; // fixture pace 4096, normal coordinated Android fixed callback.
++      while(progress >= (quarter+1)*4096) {
++        ++quarter;
++        if(mode3Ring!=null)mode3Ring.quarter(start.add(delta.times(quarter)));
++        game.segment();
++        retained=Math.max(1,Math.min(63,game.units));
++        if(quarter==4) {
++          progress-=16384;
++          quarter=0;
++          commit(play);
++          if(mode3Ring!=null) {
++            mode3Ring.reserve(start,delta,raw,game.face(reservation));
++            // 43280 may shorten the retained history on this same microstep.
++            retained=Math.max(1,Math.min(63,game.units));
++          }
++        }
++        headIndex=(headIndex+1)&63;
++        trail[headIndex]=new Station(confirmed,start.add(delta.times(quarter)),delta,raw,quarter,
++            game.face(confirmed),game.face(reservation));
++        if(!motionAllowed(play))break;
++      }
++      if(mode3Ring!=null)mode3Ring.residual(progress&4095);
++    }
++    pose=start.add(delta.times(quarter)).add(delta.scale(progress-quarter*4096));
++    publish();
++  }
++
++  private void commit(boolean play) {
++    lastConfirmed=confirmed;
++    confirmed=reservation;
++    final int side=game.face(confirmed);
++    boolean gap=game.gap(confirmed),outside=!game.onMap(confirmed);
++    int selected = gap||outside ? raw : targetRaw;
++    if(input!=0) {
++      game.lastTurnSuppression=gap?Game.TURN_HOLE:outside?Game.TURN_OUTSIDE:Game.TURN_NONE;
++      if(gap||outside)game.forcedTurnEvents++;
++      else {
++        game.turnEvents++;
++        game.lastRelativeTurn=input;
++        game.lastTurnHeading=world(selected,side);
++      }
++    }
++    int cell=gap&&game.face(lastConfirmed)==side?
++        game.coordinate(game.gridX(confirmed),game.gridZ(confirmed),1-side):next(confirmed,selected);
++    if(game.wall(cell)) {
++      boolean hard=game.solid(cell);
++      if(play)game.nativeOpeningTrialWall(cell,hard);
++      if(hard&&motionAllowed(play)) {
++        // Exact direction search under an independently supplied handedness.
++        // We do not claim native RNG consumption or exhausted/occupied rules.
++        OriginalHardWallRetry.Result retry=OriginalHardWallRetry.resolve(dirs,raw,selected,cell,
++            game.rng.nextInt(10)<5,r->next(confirmed,r),game::solid);
++        if(retry.exhausted)throw new IllegalStateException("native hard-wall retry exhaustion needs a separate witness");
++        selected=retry.raw;
++        cell=retry.cell;
++      }
++    }
++    raw=targetRaw=selected;
++    input=0;
++    reservation=cell;
++    start=chart(confirmed);
++    delta=stepBetween(confirmed,reservation);
++    System.arraycopy(oldCommitted,0,oldCommitted,1,Math.min(oldSize,oldCommitted.length-1));
++    oldSize=Math.min(oldSize+1,oldCommitted.length);
++    oldCommitted[0]=confirmed;
++    publish();
++    game.nativeOpeningTrialTarget(reservation);
++    if(play&&!game.dying())game.nativeOpeningTrialVisit();
++  }
++
++  private void publish() {
++    game.heading=world(raw,game.face(reservation));
++    game.nativeOpeningTrialCells(confirmed,reservation);
++    game.frac=progress/16384f;
++    // Compatibility snapshot only; the exact body trail is quarter-sampled.
++    game.length=Math.min(game.goal,oldSize+1);
++    game.body[0]=reservation;
++    for(int i=1;i<game.length;i++)game.body[i]=oldCommitted[i-1];
++  }
++}
+diff --git a/src/io/monazite/snakes/OriginalMode3RenderRing.java b/src/io/monazite/snakes/OriginalMode3RenderRing.java
+new file mode 100644
+index 0000000..8237ae6
+--- /dev/null
++++ b/src/io/monazite/snakes/OriginalMode3RenderRing.java
+@@ -0,0 +1,115 @@
++package io.monazite.snakes;
++
++import io.monazite.snakes.OriginalLiveOpeningBody.Point;
++import io.monazite.snakes.OriginalLiveOpeningBody.Station;
++
++/** Presentation-only mode 3 ring, from 4201c, 42870 and 43c60.
++ * Work in integer Q12. Nothing here feeds movement or collision. */
++final class OriginalMode3RenderRing {
++    private static final Point ZERO=new Point(0,0,0);
++    static final class Record {
++        final Point pos,delta,angle,angleDelta;
++        Record(Point p,Point d,Point a,Point ad){pos=p;delta=d;angle=a;angleDelta=ad;}
++        Record pos(Point p){return new Record(p,delta,angle,angleDelta);}
++        Record delta(Point d){return new Record(pos,d,angle,angleDelta);}
++        Record angle(Point a){return new Record(pos,delta,a,angleDelta);}
++        Record angleDelta(Point d){return new Record(pos,delta,angle,d);}
++    }
++    private final Record[] history=new Record[64], smoothed=new Record[7], source=new Record[7];
++    private int cursor=4,phase,heading;
++    private boolean easing;
++    private Point step,angle,angleStep=ZERO;
++
++    OriginalMode3RenderRing(Station[] seed,int raw){
++        heading=raw;step=seed[4].quarterDelta;
++        for(int i=0;i<=4;i++){
++            Station s=seed[i];angle=angles(s.toFace,0,raw);
++            history[i]=new Record(s.point,s.quarterDelta,angle,ZERO);
++        }
++    }
++    private static Point sub(Point a,Point b){return new Point(a.x-b.x,a.y-b.y,a.z-b.z);}
++    private static Point shr(Point a,int n){return new Point(a.x>>n,a.y>>n,a.z>>n);}
++    private static int arc(int d){return d>2048?d-4096:d< -2048?d+4096:d;}
++    private static Point angular(Point to,Point from){
++        return new Point(arc(to.x-from.x),arc(to.y-from.y),arc(to.z-from.z));
++    }
++    private static Point angles(int toFace,int dy,int raw){
++        int pitch=dy>0?1024:dy<0?3072:toFace==0?2048:0;
++        switch(raw){
++            case 1:return new Point(pitch,0,0);
++            case 2:return new Point(pitch,2048,0);
++            case 4:return new Point(pitch,1024,0);
++            case 8:return new Point(pitch,-1024,0);
++            default:throw new IllegalArgumentException("not a square heading");
++        }
++    }
++    Record record(int back){return history[(cursor-back)&63];}
++    private void put(int back,Record r){history[(cursor-back)&63]=r;}
++    Point center(int back,int residual){
++        Record r=record(back);return r.pos.add(r.delta.scale(residual));
++    }
++    Point rawHeadAngles(int residual){return angle.add(angleStep.scale(residual));}
++    Point visualAngles(int back,int residual){
++        Record r=record(back);return r.angle.add(r.angleDelta.scale(residual));
++    }
++
++    // 42870 advances the rewrite slot across the three newest historical
++    // records before the new raw completed quarter is pushed.
++    void quarter(Point point){
++        angle=angle.add(angleStep);
++        put(0,record(0).angle(angle));
++        if(easing){
++            ++phase;
++            put(2,smoothed[phase-1]);
++            put(1,smoothed[phase]);
++            put(0,smoothed[phase+1]);
++        }
++        cursor=(cursor+1)&63;
++        put(0,new Record(point,step,angle,angleStep));
++    }
++    void reserve(Point point,Point newStep,int newRaw,int toFace){
++        final Point toward=angles(toFace,newStep.y,newRaw);
++        final Point spin=angular(toward,angle);
++        easing=newStep.y!=0||spin.x!=0||heading!=newRaw;
++        phase=0;heading=newRaw;step=newStep;angleStep=shr(spin,2);
++        put(0,new Record(point,step,angle,angleStep));
++        if(!easing)return;
++        source[0]=record(2);
++        source[1]=record(1).pos(source[0].pos.add(source[0].delta));
++        source[2]=record(0).pos(source[1].pos.add(source[1].delta));
++        for(int i=3;i<7;i++){
++            Record r=source[i-1];
++            source[i]=new Record(r.pos.add(step),step,r.angle.add(angleStep),angleStep);
++        }
++        System.arraycopy(source,0,smoothed,0,7);
++        // 423dc places each future Euler sample two records earlier than
++        // its raw position; 42414 clamps the final visible heading.
++        for(int i=1;i<7;i++)smoothed[i]=smoothed[i].angle(source[Math.min(6,i+2)].angle);
++        smoothed[2]=smoothed[2].pos(shr(smoothed[1].pos.add(smoothed[3].pos),1));
++        smoothed[1]=smoothed[1].pos(shr(smoothed[0].pos.add(smoothed[2].pos),1));
++        smoothed[3]=smoothed[3].pos(shr(smoothed[2].pos.add(smoothed[4].pos),1));
++        smoothed[2]=smoothed[2].pos(shr(smoothed[1].pos.add(smoothed[2].pos.times(2)).add(smoothed[3].pos),2));
++        for(int i=0;i<6;i++){
++            smoothed[i]=smoothed[i].delta(sub(smoothed[i+1].pos,smoothed[i].pos))
++                .angleDelta(angular(smoothed[i+1].angle,smoothed[i].angle));
++            source[i]=source[i].delta(sub(smoothed[i].pos,source[i].pos))
++                .angleDelta(angular(smoothed[i].angle,source[i].angle));
++        }
++    }
++    // Latest and (in phase zero) preceding point interpolate from the
++    // immutable source slab, not the already rewritten live ring.
++    void residual(int r){
++        if(!easing)return;
++        Record b=source[phase+2],prev=record(1);
++        Record now=record(0).pos(b.pos.add(b.delta.scale(r)))
++                            .angle(b.angle.add(b.angleDelta.scale(r)));
++        put(0,now);
++        put(1,prev.delta(sub(now.pos,prev.pos)));
++        if(phase==0){
++            b=source[1];prev=record(1).pos(b.pos.add(b.delta.scale(r)))
++                       .angle(b.angle.add(b.angleDelta.scale(r)));
++            put(1,prev);
++            put(2,record(2).delta(sub(prev.pos,record(2).pos)));
++        }
++    }
++}
+diff --git a/src/io/monazite/snakes/RuntimeCamera.java b/src/io/monazite/snakes/RuntimeCamera.java
+index b255f11..c434e74 100644
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -67,17 +67,18 @@ final class RuntimeCamera {
+     return p>=0?p:g.head;
+   }
+   static float headX(Game g){return headX(g,g.frac);}
+-  static float headX(Game g,float frac){int p=geometryPrevious(g);float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-frac);}
++  static float headX(Game g,float frac){OriginalLiveOpeningBody live=g.nativeOpeningBody();if(live!=null)return live.pose().x()/4096f;int p=geometryPrevious(g);float d=g.dx(p,g.head);if(g.rawMode!=2&&Math.abs(g.x(p)-g.x(g.head))>g.n/2f)d=0;return g.x(g.head)+d*(1-frac);}
+   static float headZ(Game g){return headZ(g,g.frac);}
+-  static float headZ(Game g,float frac){int p=geometryPrevious(g);float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-frac);}
++  static float headZ(Game g,float frac){OriginalLiveOpeningBody live=g.nativeOpeningBody();if(live!=null)return live.pose().z()/4096f;int p=geometryPrevious(g);float d=g.dz(p,g.head);if(g.rawMode!=2&&Math.abs(g.z(p)-g.z(g.head))>g.n*.4f)d=0;return g.z(g.head)+d*(1-frac);}
+   static int face(Game g){return g.face(g.head);}
+-  static int precedingFace(Game g){return g.wait||g.length<2?face(g):g.face(g.body[1]);}
++  static int precedingFace(Game g){OriginalLiveOpeningBody live=g.nativeOpeningBody();if(live!=null)return live.sourceFace();return g.wait||g.length<2?face(g):g.face(g.body[1]);}
+   static int faceNormal(int face){return face==0?-1:1;}
+   static int restingY(int face){return faceNormal(face)*4096;}
+   static float localHeadY(Game g){return faceNormal(face(g))*bodyY(g)/8192f;}
+   static int restingPitch(int face){return face==0?2048:0;}
+   static int faceStepQ12(Game g){return Math.max(0,Math.min(4096,Math.round(g.frac*4096)));}
+   static int bodyY(Game g){
++    OriginalLiveOpeningBody live=g.nativeOpeningBody();if(live!=null)return live.pose().y();
+     int next=restingY(face(g)),previous=restingY(precedingFace(g));
+     return previous+OriginalCameraTarget.mul(next-previous,faceStepQ12(g));
+   }
+diff --git a/src/io/monazite/snakes/Scene.java b/src/io/monazite/snakes/Scene.java
+index 3b9c600..adb34b8 100644
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -212,9 +212,40 @@ final class Scene implements GLSurfaceView.Renderer {
+ 
+   private int completionLightUniform;
+   private float terrainFadeRadius, terrainFadeRow;
++  private boolean terrainEdgeFade;
++  private float terrainEdgeMinX, terrainEdgeMaxX, terrainEdgeMinZ, terrainEdgeMaxZ;
++  private float terrainEdgeCellX, terrainEdgeCellZ, terrainEdgeInvRow;
++
++  // The window uses the same chart, unique wrapping range and physical bounds
++  // as the terrain loop. Fade into its last three cells rather than cutting
++  // colour off several cells before the old wire window.
++  private void beginTerrainEdgeFade(Game g,int radius,int hx,int hz,float row,boolean hex) {
++    int lo=-radius,hi=radius;
++    if(original.terrain.mode==2){lo=max(lo,-(g.n/2));hi=min(hi,(g.n-1)/2);}
++    boolean clipX=boundedBoard()||curve.curved()||g.edgeMode();
++    boolean clipZ=boundedBoard()||g.edgeMode();
++    float rimZ=hex?BoardGeometry.halfWorld(BoardGeometry.HEX_RIM[5])/row:.5f;
++    terrainEdgeMinX=(clipX?max(lo,-hx):lo)-.5f;
++    terrainEdgeMaxX=(clipX?min(hi,g.n-1-hx):hi)+.5f;
++    terrainEdgeMinZ=(clipZ?max(lo,-hz):lo)-rimZ;
++    terrainEdgeMaxZ=(clipZ?min(hi,g.n-1-hz):hi)+rimZ;
++    terrainEdgeInvRow=1f/row;
++    terrainEdgeFade=true;
++  }
++
++  private float terrainEdgeLight(float x,float z) {
++    // Undo only this cell's interpolation & row stagger, not its projection.
++    x-=terrainEdgeCellX;
++    z=(z-terrainEdgeCellZ)*terrainEdgeInvRow;
++    float room=min(min(x-terrainEdgeMinX,terrainEdgeMaxX-x),
++        min(z-terrainEdgeMinZ,terrainEdgeMaxZ-z));
++    float t=max(0f,min(1f,room/3f));
++    return t*t*(3f-2f*t);
++  }
+ 
+   void v(float x, float y, float z, int c, float l) {
+-    if(terrainFadeRadius>0)l*=SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);
++    if(terrainEdgeFade)l*=terrainEdgeLight(x,z);
++    else if(terrainFadeRadius>0)l*=SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);
+     project(x,y,z);
+     emitWorld(projected[0],projected[1],projected[2],c,l);
+   }
+@@ -250,7 +281,8 @@ final class Scene implements GLSurfaceView.Renderer {
+     lines[lineCount++]=projected[0];lines[lineCount++]=projected[1];lines[lineCount++]=projected[2];
+     // Port wire geometry is still approximate; only the terrain flag and RGB444
+     // foreground tint are from the recovered renderer state.
+-    float c=(8f/15)*SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
++    float c=(8f/15)*(terrainEdgeFade?terrainEdgeLight(x,z):SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius));
++    lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;
+   }
+   void edge(float x,float z,float a,float b,float y,float h){
+     if(!terrainWire)return;lineV(x,y,z);lineV(a,h,b);
+@@ -569,12 +601,58 @@ final class Scene implements GLSurfaceView.Renderer {
+     }
+     return deepest;
+   }
++  // The scoped bounded-square owner already supplies the actual Q12
++  // station history. Do not reconstruct it from whole-cell Game.body.
++  private void mode3Section(int[] model,int offset,OriginalLiveOpeningBody.Point head,
++      OriginalLiveOpeningBody.Point point,OriginalLiveOpeningBody.Point euler) {
++    int sign=RuntimeCamera.faceNormal(activeFace);
++    float yaw=euler.y*(float)(2*PI/4096),tilt=-euler.x*(float)(2*PI/4096);
++    if(sign<0)tilt+=(float)PI;
++    section(model,offset,(point.x-head.x)/4096f,(point.z-head.z)/4096f,
++        -sign*(float)sin(yaw),sign*(float)cos(yaw),sign*point.y/8192f,tilt);
++  }
++
++  private void mode3Snake(OriginalLiveOpeningBody live,int color,int edgeColor) {
++    OriginalMode3RenderRing ring=live.mode3Ring();
++    OriginalLiveOpeningBody.Point head=live.pose();
++    int r=live.quarterResidualQ12(),last=live.retained()-1;
++    mode3Section(SnakeMesh.HEAD,0,head,head,ring.rawHeadAngles(r));
++    faceSet(SnakeMesh.HEAD_F,color);
++    ridges(SnakeMesh.HEAD_EDGE,edgeColor);
++    int back=2;
++    for(;back<last;back+=2) {
++      mode3Section(SnakeMesh.RING,15,head,ring.center(back,r),ring.visualAngles(back,r));
++      faceSet(SnakeMesh.BODY_F,color);
++      if(ribStencil) {
++        for(int ribVertex:OriginalSnakeRib.TRANSVERSE)snakeRibVertex(ribVertex,edgeColor);
++        ridges(OriginalSnakeRib.LONGITUDINAL,edgeColor);
++      } else ridges(SnakeMesh.RING_EDGE,edgeColor);
++      System.arraycopy(part,15,part,0,15);
++    }
++    // Native 3f25c..3f268 only draws even ribs strictly before the final
++    // station. Connect the adapted Android tail without an extra seam.
++    OriginalLiveOpeningBody.Point tail=last==0?head:ring.center(last,r);
++    OriginalLiveOpeningBody.Point tailAngle=last==0?ring.rawHeadAngles(r):ring.visualAngles(last,r);
++    if(last>0){
++      mode3Section(SnakeMesh.RING,15,head,tail,tailAngle);
++      faceSet(SnakeMesh.BODY_F,color);
++    }
++    mode3Section(SnakeMesh.TAIL,0,head,tail,tailAngle);
++    faceSet(SnakeMesh.TAIL_F,color);
++    ridges(TAIL_EDGE,edgeColor);
++  }
++
+   void snake(Game g, float ox, float oz,float presentationFrac) {
+     // SIS 3efac..3f04c and 3f5c4..3f644 use one CLevel column matrix per ring.
+     rigidSnakeColumns=nativeFaceWorld&&original.terrain.mode==7;
+     boolean introMaterial = nativeFaceWorld && OriginalOpeningMaterial.snakeOutline(g);
+     int color = OriginalOpeningMaterial.faceColor(introMaterial, g.shield > 0);
+     int edgeColor = OriginalOpeningMaterial.edgeColor(introMaterial);
++    OriginalLiveOpeningBody live=g.nativeOpeningBody();
++    if(nativeFaceWorld&&live!=null&&live.mode3Ring()!=null){
++      mode3Snake(live,color,edgeColor);
++      return;
++    }
+     int targetFace=g.face(g.head);
+     int sourceFace=RuntimeCamera.precedingFace(g);
+     boolean crossing=nativeFaceWorld&&targetFace!=sourceFace;
+@@ -870,6 +948,11 @@ final class Scene implements GLSurfaceView.Renderer {
+     boolean hex = g.dirs == 6;
+     int prev = RuntimeCamera.geometryPrevious(g);
+     float ox = g.dx(prev, g.head) * (1 - presentationFrac), oz = g.dz(prev, g.head) * (1 - presentationFrac);
++    OriginalLiveOpeningBody live=g.nativeOpeningBody();
++    if(!selectionPreview&&live!=null&&live.mode3Ring()!=null) {
++      ox=live.pose().x/4096f-g.x(boardOrigin);
++      oz=live.pose().z/4096f-g.z(boardOrigin);
++    }
+     if((boundedBoard()||curve.curved()) && abs(g.x(prev)-g.x(g.head))>g.n/2f) ox=0;
+     if(boundedBoard()&&abs(g.z(prev)-g.z(g.head))>g.n*.4f)oz=0;
+     if(selectionPreview)ox=oz=0;
+@@ -929,9 +1012,8 @@ final class Scene implements GLSurfaceView.Renderer {
+     int radius = preview ? min(9, g.n / 2) : overhead ? 21 : 14;
+     int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);
+     float row = g.gridRowSpacing();
+-    // Fade world colors before the player pass, without changing geometry,
+-    // simulation, camera, depth fog, or the existing cutoff.
+-    final boolean fadeTerrain=host.screen==Main.PLAY&&!g.training&&!g.done&&!g.over
++    // Leave the pre-existing object/FX fade alone; terrain has its own shared edge.
++    final boolean fadeObjects=host.screen==Main.PLAY&&!g.training&&!g.done&&!g.over
+         &&g.respawn==null&&original!=null&&!original.opening()&&!wireBoard&&g.n>2*radius+1;
+     // CLevel stores base and mutable per-cell colors; route lighting is not a white ribbon.
+     final Game.WhiteDraw[] white=g.whiteDrawSnapshot();
+@@ -952,12 +1034,14 @@ final class Scene implements GLSurfaceView.Renderer {
+       }
+     }
+     int terrainFace=original!=null&&!selectionPreview?TerrainChart.visibleFace(g):activeFace;
+-    terrainFadeRadius=fadeTerrain?radius:0;terrainFadeRow=row;
++    terrainFadeRadius=fadeObjects?radius:0;terrainFadeRow=row;
+     for (int layer=0;layer<(g.doubleSided || g.flip>0 ? 2:1);layer++) {
+     side = drawFace = layer==0 ? terrainFace : 1-terrainFace;
+     terrainWire=wireBoard;
+     if(TerrainChart.paintsTerrainLayer(layer,original!=null)){
+     nativeTerrainPass=original!=null;
++    if(host.screen==Main.PLAY&&!g.training&&original!=null)
++      beginTerrainEdgeFade(g,radius,hx,hz,row,hex);
+     for (int dz = selectionPreview?-hz:-radius; dz <= (selectionPreview?g.n-1-hz:radius); dz++)
+       for (int dx = selectionPreview?-hx:-radius; dx <= (selectionPreview?g.n-1-hx:radius); dx++) {
+         if (g.training && (dx == -radius || dz == -radius)) continue;
+@@ -979,6 +1063,7 @@ final class Scene implements GLSurfaceView.Renderer {
+           if(countProbeMap){probeHole++;probeHoleFaces|=1<<side;}
+           continue;
+         }
++        if(terrainEdgeFade){terrainEdgeCellX=x-dx;terrainEdgeCellZ=z-dz*row;}
+         // Plain CLevel terrain uses an opaque dark outer ring and a bright inset.
+         // Route/speed/wall branches keep their own geometry.
+         if(original!=null)original.beginCell(x,z);
+@@ -995,6 +1080,7 @@ final class Scene implements GLSurfaceView.Renderer {
+         }
+         if(original!=null)original.endCell();
+       }
++    terrainEdgeFade=false;
+     nativeTerrainPass=false;
+     }
+     terrainWire=false;
+diff --git a/src/io/monazite/snakes/SisMenu.java b/src/io/monazite/snakes/SisMenu.java
+index 26e7e29..666c002 100644
+--- a/src/io/monazite/snakes/SisMenu.java
++++ b/src/io/monazite/snakes/SisMenu.java
+@@ -16,7 +16,11 @@ final class SisMenu {
+         p.setStyle(Paint.Style.FILL);
+         p.setFakeBoldText(false);
+     }
++    private static final int L26_CAMPAIGN_PREVIEW=-26;
+     private static final int[] ROOT={59,63,62,119,403,64};
++    private static final int[] ROOT_PREVIEW={59,63,62,119,403,64,L26_CAMPAIGN_PREVIEW};
++    private int[] rootList(){return m.canOfferL26CampaignPreview()?ROOT_PREVIEW:ROOT;}
++    private boolean isRootList(){return list==ROOT||list==ROOT_PREVIEW;}
+     private static final int[] START={60,195,202};
+     private static final int[] RESUME={68,60,195,202};
+     private static final int[] RESTART={204,203}, QUIT={204,203};
+@@ -30,11 +34,11 @@ final class SisMenu {
+     private final Paint.FontMetrics fm=new Paint.FontMetrics();
+     private final RectF dest=new RectF(),skipArea=new RectF();
+     private final Path body=new Path(),rails=new Path();
+-    private final RectF[] hits=new RectF[6];
+-    private final String[] names=new String[6];
+-    private final float[] sizes=new float[6];
+-    private final Runnable[] commands=new Runnable[6];
+-    private int[] list=ROOT;
++    private final RectF[] hits=new RectF[ROOT_PREVIEW.length];
++    private final String[] names=new String[ROOT_PREVIEW.length];
++    private final float[] sizes=new float[ROOT_PREVIEW.length];
++    private final Runnable[] commands=new Runnable[ROOT_PREVIEW.length];
++    private int[] list;
+     private boolean master;
+     private Picture logo,nokia;
+     private boolean splash;
+@@ -59,7 +63,7 @@ final class SisMenu {
+     private double selectedAt;
+ 
+     private SisMenu(Main host){
+-        m=host; h=m.hud; pages=new SisPages(host,this);
++        m=host; h=m.hud; pages=new SisPages(host,this);list=rootList();
+         for(int i=0;i<hits.length;i++) hits[i]=new RectF();
+         edge.setStyle(Paint.Style.STROKE);
+         edge.setStrokeJoin(Paint.Join.ROUND);
+@@ -83,10 +87,10 @@ final class SisMenu {
+     }
+     void selectBack(){
+         boolean progress=m.prefs.contains("at");
+-        list=ROOT; m.menu();show(progress?RESUME:START,progress?2:1);
++        list=rootList(); m.menu();show(progress?RESUME:START,progress?2:1);
+     }
+     void exitConfirm(){show(QUIT,0);}
+-    void home(int i){rootFocus=i;m.screen=Main.MENU;show(ROOT,i);}
++    void home(int i){rootFocus=i;m.screen=Main.MENU;show(rootList(),i);}
+ 
+     static boolean back(Main m){
+         if(m.hud==null) return false;
+@@ -94,8 +98,8 @@ final class SisMenu {
+         SisMenu s=m.hud.sisMenu;
+         if(s==null) return false;
+         if(s.splash){s.dismiss();return true;}
+-        if(s.list==ROOT){s.exitConfirm();return true;}
+-        if(s.list==RESTART) s.show(RESUME,1); else s.show(ROOT,s.list==QUIT?5:0);
++        if(s.isRootList()){s.exitConfirm();return true;}
++        if(s.list==RESTART) s.show(RESUME,1); else s.show(s.rootList(),s.list==QUIT?5:0);
+         return true;
+     }
+ 
+@@ -170,7 +174,7 @@ final class SisMenu {
+     }
+     private void activate(int[] owner,int i){
+         if(m.screen!=Main.MENU || owner!=list) return;
+-        if(list==ROOT) rootFocus=i;
++        if(isRootList()) rootFocus=i;
+         h.focus=i;
+         h.focusScreen=Main.MENU;
+         switch(list[i]){
+@@ -180,13 +184,14 @@ final class SisMenu {
+         case 119: m.page=0; m.returnTo=Main.MENU; m.screen=Main.HELP; break;
+         case 403: m.page=0; m.returnTo=Main.MENU; m.screen=Main.CREDITS; break;
+         case 64: exitConfirm(); return;
+-        case 68: show(ROOT,0); m.begin(m.prefs.getInt("at",0),true,false); break;
++        case L26_CAMPAIGN_PREVIEW: m.launchL26CampaignPreview(); break;
++        case 68: show(rootList(),0); m.begin(m.prefs.getInt("at",0),true,false); break;
+         case 60:
+             if(m.prefs.contains("at")){show(RESTART,0);return;}
+-            show(ROOT,0); m.begin(0,false,false); break;
+-        case 203: if(list==QUIT){m.finish();return;} show(ROOT,0); m.begin(0,false,false); break;
++            show(rootList(),0); m.begin(0,false,false); break;
++        case 203: if(list==QUIT){m.finish();return;} show(rootList(),0); m.begin(0,false,false); break;
+         case 204: back(m); return;
+-        case 195: show(ROOT,0); m.choose(m.selection); break;
++        case 195: show(rootList(),0); m.choose(m.selection); break;
+         case 202: back(m); return;
+         default: throw new AssertionError();
+         }
+@@ -219,8 +224,12 @@ final class SisMenu {
+         for(int i=0;i<list.length;i++){
+             final int idx=i;
+             commands[i]=new Runnable(){ public void run(){ activate(owner,idx); } };
+-            String name=m.t(list[i]);
+-            if(name==null || name.isEmpty() || name.startsWith("qtn_")) name=m.english[list[i]];
++            String name;
++            if(list[i]==L26_CAMPAIGN_PREVIEW)name=m.tr("第 26 关 · 战役预览","Level 26 · Campaign preview");
++            else {
++                name=m.t(list[i]);
++                if(name==null || name.isEmpty() || name.startsWith("qtn_")) name=m.english[list[i]];
++            }
+             if(list[i]==68) name+="  ·  "+m.t(216)+" "+m.prefs.getInt("chapter",1);
+             names[i]=name;
+             float font=u*EM;
+@@ -239,7 +248,7 @@ final class SisMenu {
+         letters(text,true);
+         if(locale==null || !locale.equals(m.language) || h.W!=w || h.H!=height) layout();
+         if(h.focusScreen!=Main.MENU || h.focus<0 || h.focus>=list.length){
+-            h.focus=list==ROOT?rootFocus:0; h.focusScreen=Main.MENU;
++            h.focus=isRootList()?rootFocus:0; h.focusScreen=Main.MENU;
+         }
+         boolean down=!h.menuTouches.isEmpty();
+         if(down){
+@@ -248,7 +257,7 @@ final class SisMenu {
+         }
+         if(previous!=h.focus){previous=h.focus;selectedAt=elapsed;}
+         double pulse=.5+.5*Math.cos((elapsed-selectedAt)*Math.PI*2/1.35);
+-        if(list!=ROOT){
++        if(!isRootList()){
+             String title=list==QUIT?m.t(98):list==RESTART?m.tr("要重新开始并覆盖进度吗？","Replace saved progress?"):m.t(61);
+             text.setTextSize(half*.20f);
+             text.setTextSize(text.getTextSize()*Math.min(1,w*.91f/Math.max(1,text.measureText(title))));
+diff --git a/test.sh b/test.sh
+index 995249b..6174058 100644
+--- a/test.sh
++++ b/test.sh
+@@ -2,7 +2,7 @@
+ set -eu
+ cd "$(dirname "$0")"
+ mkdir -p build/tests
+-java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests src/io/monazite/snakes/Game.java src/io/monazite/snakes/SisEffects.java src/io/monazite/snakes/OrdinaryCompletionSequence.java src/io/monazite/snakes/OriginalWhiteOccupancy.java src/io/monazite/snakes/OriginalPickupRetirement.java src/io/monazite/snakes/OriginalWordHud.java src/io/monazite/snakes/OriginalWhitePlatePose.java src/io/monazite/snakes/OriginalDeathFlow.java src/io/monazite/snakes/OriginalDeathLifeLayout.java src/io/monazite/snakes/OriginalDeathLifePixels.java src/io/monazite/snakes/OriginalRespawnTimeline.java src/io/monazite/snakes/OriginalHoleStep.java src/io/monazite/snakes/OriginalSignedEdgeStep.java src/io/monazite/snakes/OriginalWorldClock.java src/io/monazite/snakes/BoardGeometry.java src/io/monazite/snakes/TerrainChart.java src/io/monazite/snakes/OriginalFloorSurface.java src/io/monazite/snakes/PickupMesh.java src/io/monazite/snakes/PathLight.java src/io/monazite/snakes/VisualMotion.java src/io/monazite/snakes/SisPresentationMath.java src/io/monazite/snakes/OriginalIntro.java src/io/monazite/snakes/OriginalOpeningOverlay.java src/io/monazite/snakes/OriginalOpeningMaterial.java src/io/monazite/snakes/IntroTrigTable.java src/io/monazite/snakes/OriginalView.java src/io/monazite/snakes/OriginalFrameBuffer.java src/io/monazite/snakes/OriginalCamera.java src/io/monazite/snakes/OriginalCameraTarget.java src/io/monazite/snakes/OriginalCameraSpecial.java src/io/monazite/snakes/OriginalProjection.java src/io/monazite/snakes/OriginalIntroCamera.java src/io/monazite/snakes/OriginalTerrainMatrices.java src/io/monazite/snakes/RuntimeCamera.java src/io/monazite/snakes/OriginalSegmentPresentation.java src/io/monazite/snakes/GameViewport.java src/io/monazite/snakes/OpeningHudPlacement.java src/io/monazite/snakes/OriginalClockPlacement.java src/io/monazite/snakes/PlayScorePlacement.java src/io/monazite/snakes/StatusScrimCoverage.java src/io/monazite/snakes/MultiplierReadout.java src/io/monazite/snakes/OriginalHudVectorSource.java src/io/monazite/snakes/TouchControls.java src/io/monazite/snakes/OriginalSnakeHeadPose.java src/io/monazite/snakes/OriginalEnergyPose.java src/io/monazite/snakes/OriginalSpeedTile.java src/io/monazite/snakes/OriginalSnakeRingStations.java tests/*.java tests/sis-completion/*.java verification/white/*.java tests/sis-opening/PlayScorePlacementTest.java tests/sis-opening/StatusScrimCoverageTest.java tests/sis-opening/MultiplierReadoutTest.java tests/sis-opening/OriginalClockPlacementTest.java tests/sis-opening/OpeningClockRiseTest.java tests/sis-opening/OpeningClockDialSweepTest.java tests/sis-opening/OriginalHudVectorInkTest.java tests/sis-energy/OriginalEnergyPoseTest.java tests/sis-energy/OriginalSpeedTileTest.java tests/sis-energy/Bonus01WhiteRoutePartialTest.java tests/sis-energy/OriginalGreenPickupClockTest.java tests/sis-energy/SisGiantEnergyTest.java tests/sis-speed/SisLevel03MovementTest.java tests/sis-speed/SisTurnBudgetTest.java
++java -m jdk.compiler/com.sun.tools.javac.Main -d build/tests src/io/monazite/snakes/Game.java src/io/monazite/snakes/L26HeldTrial.java src/io/monazite/snakes/L07CompletionTrial.java src/io/monazite/snakes/L26CampaignPreview.java src/io/monazite/snakes/OriginalLiveOpeningBody.java src/io/monazite/snakes/OriginalMode3RenderRing.java src/io/monazite/snakes/OriginalHardWallRetry.java src/io/monazite/snakes/SisEffects.java src/io/monazite/snakes/OrdinaryCompletionSequence.java src/io/monazite/snakes/OriginalWhiteOccupancy.java src/io/monazite/snakes/OriginalPickupRetirement.java src/io/monazite/snakes/OriginalWordHud.java src/io/monazite/snakes/OriginalWhitePlatePose.java src/io/monazite/snakes/OriginalDeathFlow.java src/io/monazite/snakes/OriginalDeathLifeLayout.java src/io/monazite/snakes/OriginalDeathLifePixels.java src/io/monazite/snakes/OriginalRespawnTimeline.java src/io/monazite/snakes/OriginalHoleStep.java src/io/monazite/snakes/OriginalSignedEdgeStep.java src/io/monazite/snakes/OriginalWorldClock.java src/io/monazite/snakes/BoardGeometry.java src/io/monazite/snakes/TerrainChart.java src/io/monazite/snakes/OriginalFloorSurface.java src/io/monazite/snakes/PickupMesh.java src/io/monazite/snakes/PathLight.java src/io/monazite/snakes/VisualMotion.java src/io/monazite/snakes/SisPresentationMath.java src/io/monazite/snakes/OriginalIntro.java src/io/monazite/snakes/OriginalOpeningOverlay.java src/io/monazite/snakes/OriginalOpeningMaterial.java src/io/monazite/snakes/IntroTrigTable.java src/io/monazite/snakes/OriginalView.java src/io/monazite/snakes/OriginalFrameBuffer.java src/io/monazite/snakes/OriginalCamera.java src/io/monazite/snakes/OriginalCameraTarget.java src/io/monazite/snakes/OriginalCameraSpecial.java src/io/monazite/snakes/OriginalProjection.java src/io/monazite/snakes/OriginalIntroCamera.java src/io/monazite/snakes/OriginalTerrainMatrices.java src/io/monazite/snakes/RuntimeCamera.java src/io/monazite/snakes/OriginalSegmentPresentation.java src/io/monazite/snakes/GameViewport.java src/io/monazite/snakes/OpeningHudPlacement.java src/io/monazite/snakes/OriginalClockPlacement.java src/io/monazite/snakes/PlayScorePlacement.java src/io/monazite/snakes/StatusScrimCoverage.java src/io/monazite/snakes/MultiplierReadout.java src/io/monazite/snakes/OriginalHudVectorSource.java src/io/monazite/snakes/TouchControls.java src/io/monazite/snakes/OriginalSnakeHeadPose.java src/io/monazite/snakes/OriginalEnergyPose.java src/io/monazite/snakes/OriginalSpeedTile.java src/io/monazite/snakes/OriginalSnakeRingStations.java tests/*.java tests/sis-completion/*.java verification/white/*.java tests/sis-opening/PlayScorePlacementTest.java tests/sis-opening/StatusScrimCoverageTest.java tests/sis-opening/MultiplierReadoutTest.java tests/sis-opening/OriginalClockPlacementTest.java tests/sis-opening/OpeningClockRiseTest.java tests/sis-opening/OpeningClockDialSweepTest.java tests/sis-opening/OriginalHudVectorInkTest.java tests/sis-energy/OriginalEnergyPoseTest.java tests/sis-energy/OriginalSpeedTileTest.java tests/sis-energy/Bonus01WhiteRoutePartialTest.java tests/sis-energy/OriginalGreenPickupClockTest.java tests/sis-energy/SisGiantEnergyTest.java tests/sis-speed/SisLevel03MovementTest.java tests/sis-speed/SisTurnBudgetTest.java
+ java -cp build/tests io.monazite.snakes.SisPresentationMathTest
+ java -ea -cp build/tests io.monazite.snakes.TouchControlsTest
+ java -ea -cp build/tests io.monazite.snakes.SideTapPolicyTest
+@@ -19,6 +19,8 @@ java -Djava.awt.headless=true -ea -cp build/tests io.monazite.snakes.OpeningCloc
+ java -Djava.awt.headless=true -ea -cp build/tests io.monazite.snakes.OriginalHudVectorInkTest
+ java -ea -cp build/tests io.monazite.snakes.ScreenTurnTest
+ java -ea -cp build/tests io.monazite.snakes.OpeningStartTest
++java -ea -cp build/tests io.monazite.snakes.Mode3OpeningAuditTest
++java -ea -cp build/tests io.monazite.snakes.RecoveredPreviewHostGate
+ java -ea -cp build/tests io.monazite.snakes.OriginalOpeningOverlayTest
+ java -ea -cp build/tests io.monazite.snakes.OriginalOpeningMaterialTest
+ java -ea -cp build/tests io.monazite.snakes.OriginalSnakeRingStationsTest
+diff --git a/tests/Mode3OpeningAuditTest.java b/tests/Mode3OpeningAuditTest.java
+new file mode 100644
+index 0000000..6db1daf
+--- /dev/null
++++ b/tests/Mode3OpeningAuditTest.java
+@@ -0,0 +1,45 @@
++package io.monazite.snakes;
++
++import java.util.Arrays;
++
++/** Records the supported camera cadence and deliberately separates it from live body parity. */
++final class Mode3OpeningAuditTest {
++  private static void require(boolean b, String msg) {
++    if (!b) throw new AssertionError(msg);
++  }
++  public static void main(String[] args) throws Exception {
++    int[] initialHead = new int[2], firstMoves = new int[2];
++    float[][] initialView = new float[2][16];
++    for (int i = 0; i < 2; i++) {
++      String level = "level-" + (15 + i);
++      Game g = ScreenTurnTest.level(level);
++      RuntimeCamera c = g.runtimeCamera = new RuntimeCamera(g, g.levelCamera, 0);
++      require(g.dirs == 4 && g.rawMode == 3 && g.doubleSided, level + " map type");
++      require(g.n == (i == 0 ? 32 : 64), level + " board width");
++      int start = initialHead[i] = g.head, initialTicks = g.ticks, moved = 0;
++      c.matrices(.6f, initialView[i], new float[16]);
++      for (int t = 1; t <= 133; t++) {
++        g.stepRound(1f / Game.HZ, 0, true);
++        require(c.introTick() == t, level + " intro tick " + t);
++        require(c.introFramebufferMode() == (t >= 100 && t < 133 ? 2 : 1),
++            level + " framebuffer " + t);
++        require(c.introTerrainFlag() == (t < 133), level + " terrain flag " + t);
++        require(g.wait == (t < 133), level + " auto-start " + t);
++        if (g.head != start) moved++;
++      }
++      require(!g.wait && g.ticks == initialTicks, level + " opening spends no play clock");
++      for (int t = 1; t <= 64; t++) {
++        g.stepRound(1f / Game.HZ, 0, true);
++        if (g.head != start) { firstMoves[i] = t; break; }
++      }
++      require(firstMoves[i] > 0, level + " progresses automatically");
++      System.out.printf("%s width=%d spawn=(%d,%d face=%d) intro-moved-callbacks=%d first-playing-step=%d%n",
++          level, g.n, g.gridX(start), g.gridZ(start), g.face(start), moved, firstMoves[i]);
++    }
++    require(initialHead[0] != initialHead[1], "must load the two authored spawns");
++    require(!Arrays.equals(initialView[0], initialView[1]), "intro camera must depend on loaded board");
++    OriginalSignedEdgeStepTest.finite("level-15", 3, 1, false);
++    OriginalSignedEdgeStepTest.finite("level-16", 3, 1, false);
++    System.out.println("L15/L16 actual Game movement: boundary -> outside strip -> reverse face -> re-entry");
++  }
++}
+diff --git a/tests/RecoveredPreviewHostGate.java b/tests/RecoveredPreviewHostGate.java
+new file mode 100644
+index 0000000..1a224ed
+--- /dev/null
++++ b/tests/RecoveredPreviewHostGate.java
+@@ -0,0 +1,105 @@
++package io.monazite.snakes;
++import java.io.*;
++import java.nio.file.*;
++import java.util.*;
++public final class RecoveredPreviewHostGate {
++  static final float DT=1f/Game.HZ;
++  static void must(boolean test,String why){if(!test)throw new AssertionError(why);}
++  static Game load(String level,Random rng)throws IOException {
++    try(InputStream m=Files.newInputStream(Paths.get("assets/maps/"+level));
++        InputStream s=Files.newInputStream(Paths.get("assets/original/"+level+".lsc"))) {
++      return new Game(m,s,level,id->{},rng);
++    }
++  }
++  static void tick(Game g){g.stepRound(DT,0,true);}
++  static void camera(Game g){g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);}
++  static Game start(String level,Random rng,boolean preview)throws IOException {
++    Game g=load(level,rng); if (preview) g.enableNativeOpeningBodyTrial(); camera(g);
++    for(int n=0;n<133;n++)tick(g);
++    must(!g.wait && !g.runtimeCamera.opening(),"automatic first release "+level);
++    return g;
++  }
++  static void readCheckpoint(Game g,OriginalLiveOpeningBody body,String level, int tick,
++        int cX,int cFace,int cZ,int rX,int rFace,int rZ,int x,int y,int z) {
++    must(body.committedCell()==g.coordinate(cX,cZ,cFace)&&body.reservedCell()==g.coordinate(rX,rZ,rFace)
++        &&Arrays.equals(body.poseQ12(),new int[]{x,y,z}),level+" tick "+tick+" body/route: "+Arrays.toString(body.poseQ12()));
++  }
++  static void pulseCheck(String level)throws Exception {
++    Random rng=new Random(0) { @Override public int nextInt(int n){return 0;} };
++    Game g=start(level,rng,true);
++    OriginalLiveOpeningBody body=g.nativeOpeningBody();
++    int base=level.equals("level-01")?0:level.equals("level-03")?1:2;
++    int[] Q={2850,3612,4515}, quarter={1,2,2},res={216,2212,968},ring={25,50,42};
++    must(g.currentQ==Q[base]&&body.progressQ14()==(quarter[base]*4096+res[base])&&body.ringCursor()==ring[base], level+" typed original t133");
++    g.turn(1);
++    tick(g);
++    must(body.headingRaw()==(base==2?130:1)&&body.pendingRaw()==(base==2?132:4),level+" P0 t134 latches only");
++    if(base==0) readCheckpoint(g,body,level,134,14,1,10,14,1,11,57344,4096,42688);
++    if(base==1) readCheckpoint(g,body,level,134,9,1,12,9,1,13,36864,4096,52593);
++    if(base==2) readCheckpoint(g,body,level,134,11,1,30,12,1,30,48412,4096,106410);
++    for(int f=135;f<=147;f++) {
++      tick(g);
++      if(base==0&&f==138) readCheckpoint(g,body,level,f,14,1,11,13,1,11,57167,4096,45056);
++      if(base==1&&f==135) readCheckpoint(g,body,level,f,9,1,13,8,1,13,36741,4096,53248);
++      if(base==1&&f==140) must(g.currentQ==2048,level+" first soft-wall response");
++      if(base==2&&f==135) readCheckpoint(g,body,level,f,12,1,30,12,1,31,49283,4096,106637);
++      if(base==2&&f==147) readCheckpoint(g,body,level,f,13,0,32,12,0,31,52821,-4096,112765);
++    }
++    System.out.println("HISTORICAL_ARM_CHECKPOINT " + level + " t133/t134/first movement");
++  }
++  public static void main(String[] args)throws Exception{
++    int cases=0;
++    for(String level:new String[]{"level-01","level-03","level-20"}) {
++      pulseCheck(level);
++      Random original=new Random(0);
++      Game g=start(level,original,true);
++      OriginalLiveOpeningBody dead=g.nativeOpeningBody();
++      must(dead!=null && dead.ringCursor()!=4,"animated first intro "+level);
++      int[] expected="level-01".equals(level)?new int[]{57344,4096,42038}:
++                     "level-03".equals(level)?new int[]{36864,4096,51753}:
++                                               new int[]{47346,4096,106410};
++      must(Arrays.equals(dead.poseQ12(),expected),level+" known first-intro t133 "+Arrays.toString(dead.poseQ12()));
++      g.score=431;g.letters=5;g.nokia=2;g.lives=2;
++      g.die();
++      int step=0;
++      while(g.respawn==null||g.respawn.state!=5||g.respawn.phase!=0){
++        must(++step<400,level+" expected same-level reload");tick(g);
++      }
++      must(g.lives==1 && g.score==431,level+" surviving-life debit/ledger");
++      Game fresh=load(level,original);fresh.continueRespawnAfterLevelLoad(g);camera(fresh);
++      must(fresh.nativeOpeningBody()==null,level+" before P0 no owner");
++      tick(fresh); // dispatch sets resetSnake and constructs only then
++      OriginalLiveOpeningBody alive=fresh.nativeOpeningBody();
++      must(alive!=null&&alive!=dead&&fresh.respawn!=null&&fresh.dying()&&fresh.wait,level+" P0 owner and overlay");
++      int moved=0;int[] old=alive.poseQ12();
++      for(int it=0;it<133;it++){
++        tick(fresh);must(fresh.nativeOpeningBody()==alive,level+" owner changed during P1/P2");
++        int[] pose=alive.poseQ12();if(!Arrays.equals(old,pose))moved++;
++        old=pose;
++      }
++      must(moved>=132 && !fresh.wait && !fresh.dying() && fresh.respawn==null,level+" restart world and handoff "+moved);
++      must(Arrays.equals(alive.poseQ12(),expected),level+" restart t133 "+Arrays.toString(alive.poseQ12()));
++      must(fresh.score==431 && fresh.letters==5 && fresh.nokia==2 && fresh.lives==1 && fresh.rng==original,level+" ledger transfer");
++      for(int n=0;n<3;n++)tick(fresh);
++      must(fresh.nativeOpeningBody()==alive,level+" no owner swap into play");
++      fresh.die();step=0;
++      while(!fresh.over){
++        must(++step<400,level+" last life never ends");tick(fresh);
++        must(!(fresh.respawn!=null && fresh.respawn.state==5),level+" terminal life must not request reload");
++      }
++      must(fresh.lives==0 && fresh.nativeOpeningBody()==alive,level+" terminal flow excludes new owner");
++      Game again=start(level,new Random(0),true);
++      must(again.nativeOpeningBody()!=alive && Arrays.equals(again.nativeOpeningBody().poseQ12(),expected),level+" manual restart");
++      ++cases;
++      System.out.println("HOST_PREVIEW "+level+" initial_t133="+Arrays.toString(expected)+" surviving_callbacks=133 moving="+moved+" terminal=excluded");
++    }
++    for(String name:new String[]{"level-01","level-03","level-20"}){
++      Game inactive=start(name,new Random(0),false);
++      must(inactive.nativeOpeningBody()==null,name+" untouched default");
++    }
++    Game rejected=load("level-26",new Random(0));boolean threw=false;
++    try{rejected.enableNativeOpeningBodyTrial();}catch(IllegalStateException ok){threw=true;}
++    must(threw&&rejected.nativeOpeningBody()==null,"L26 out of scope");
++    System.out.println("HOST_PREVIEW_PASS " + cases + " actual Game/RuntimeCamera levels, Main/Scene/Android not run");
++  }
++}
+diff --git a/tools/stage_intro_preview.py b/tools/stage_intro_preview.py
+new file mode 100644
+index 0000000..61708a1
+--- /dev/null
++++ b/tools/stage_intro_preview.py
+@@ -0,0 +1,109 @@
++#!/usr/bin/env python3
++"""Prepare a private standalone preview from a committed source tree.
++
++Stages sources only. Does not sign, publish, change refs or modify the source
++checkout. No credentials are copied. A new-install variant cannot replace the
++previous preview or normal game. Updating the previous preview requires its
++existing signing certificate; the packaging step must check it before delivery.
++"""
++import argparse
++import io
++import subprocess
++import tarfile
++import xml.etree.ElementTree as ET
++from pathlib import Path
++
++NORMAL_PACKAGE = "io.monazite.snakes"
++PREVIOUS_PACKAGE = NORMAL_PACKAGE + ".intropreview"
++NEW_INSTALL_PACKAGE = NORMAL_PACKAGE + ".cutscenepreview"
++VERSION_CODE = 14
++VERSION_NAME = "0.12.0-intro-preview3"
++PREVIOUS_SIGNER_SHA256 = "04e599e1ade098d8253f8bb7bac6857db1e8615f4bb10ab66632bdcefe4b9225"
++JAVA = Path("src/io/monazite/snakes")
++
++def replace_once(text, old, new):
++    if text.count(old) != 1:
++        raise ValueError("Unexpected preview source; missing/duplicate anchor: " + old)
++    return text.replace(old, new, 1)
++
++def transform(src, package):
++    m = Path("AndroidManifest.xml")
++    main = JAVA / "Main.java"
++    campaign = JAVA / "L26CampaignPreview.java"
++    doc = src[m].decode("utf-8")
++    changes = {
++        f'package="{NORMAL_PACKAGE}"': f'package="{package}"',
++        'android:versionCode="12"': f'android:versionCode="{VERSION_CODE}"',
++        'android:versionName="0.12.0"': f'android:versionName="{VERSION_NAME}"',
++        'android:label="Snakes 3D"': 'android:label="Snakes 3D 开场体验"',
++        'android:name=".Main"': f'android:name="{NORMAL_PACKAGE}.Main"',
++    }
++    for a, b in changes.items():
++        doc = replace_once(doc, a, b)
++    tag = "{http://schemas.android.com/apk/res/android}"
++    tree = ET.fromstring(doc)
++    assert tree.get("package") == package != NORMAL_PACKAGE
++    assert tree.find("./application/activity").get(tag+"name") == NORMAL_PACKAGE+".Main"
++    assert int(tree.get(tag+"versionCode")) > 13
++    src[m] = doc.encode("utf-8")
++    model = src[campaign].decode("utf-8")
++    if package != PREVIOUS_PACKAGE:
++        model = replace_once(model, '"'+PREVIOUS_PACKAGE+'"', '"'+package+'"')
++    elif model.count('"'+package+'"') != 1:
++        raise ValueError("Unexpected L26 isolated package gate")
++    src[campaign] = model.encode("utf-8")
++    text = src[main].decode("utf-8")
++    old = "    if(!debuggable||game.bonus||game.training||game.ending)return;"
++    new = """    if(!debuggable||game.bonus||game.training||game.ending
++        ||!L26CampaignPreview.PACKAGE.equals(getPackageName()))return;
++    // Exact scope of the previous moving opening and respawn preview.
++    // The L07 settlement and newer mode-3/7 opening trials stay default-off.
++    if(Game.previewOpeningLevel(name)) {
++      game.ordinaryCompletionEnabled=false;
++      game.enableNativeOpeningBodyTrial();
++      return;
++    }"""
++    src[main] = replace_once(text, old, new).encode("utf-8")
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--ref", required=True)
++    p.add_argument("--output", type=Path, required=True)
++    p.add_argument("--new-install", action="store_true",
++                   help="Use a distinct preview ID when the earlier signing key is not available")
++    a = p.parse_args()
++    project = Path(__file__).resolve().parent.parent
++    git = ["git", "-C", str(project)]
++    commit = subprocess.check_output(git+["rev-parse","--verify",a.ref+"^{commit}"],text=True).strip()
++    out = a.output.resolve()
++    if out.exists() or project in out.parents:
++        raise SystemExit("Use a new directory outside the source checkout")
++    package = NEW_INSTALL_PACKAGE if a.new_install else PREVIOUS_PACKAGE
++    data = subprocess.check_output(git+["archive",commit,"AndroidManifest.xml","src","assets","res","build.sh"])
++    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
++        # This clean export accepts only git archive regular files and directories.
++        members=tar.getmembers()
++        if any(not (m.isdir() or m.isfile()) for m in members):
++            raise SystemExit("Ref contains non-regular content; staging refused")
++        source={Path(m.name):tar.extractfile(m).read() for m in members if m.isfile()}
++    transform(source, package)
++    out.mkdir(parents=True, exist_ok=False)
++    for path, payload in source.items():
++        if path.is_absolute() or ".." in path.parts:
++            raise ValueError("Unsafe archive path")
++        file=out/path
++        file.parent.mkdir(parents=True, exist_ok=True)
++        file.write_bytes(payload)
++    manifest = (
++        "base_commit="+commit+
++        "\npackage="+package+
++        "\nversion_name="+VERSION_NAME+
++        "\nversion_code="+str(VERSION_CODE)+
++        "\nrequired_signer_sha256="+("different-package" if a.new_install else PREVIOUS_SIGNER_SHA256)+
++        "\nprofile=first-opening-01-03-20; manual-non-practice-L26-menu; terrain-window\n"
++    )
++    (out/"PREVIEW-BUILD.txt").write_text(manifest,encoding="utf-8")
++    print(manifest,end="")
++
++if __name__ == "__main__":
++    main()
+diff --git a/verification/terrain-window/README.md b/verification/terrain-window/README.md
+new file mode 100644
+index 0000000..3f6abb4
+--- /dev/null
++++ b/verification/terrain-window/README.md
+@@ -0,0 +1,5 @@
++# Terrain window and edge falloff
++
++Run from the repository root: `python3 verification/terrain-window/host_check.py .`.
++
++This Java host fixture uses the actual Scene Java code and real map assets. It renders paired filled/outline geometry through the same matrices and compares far-window fade. It keeps the window, positioning, culling, effects, object colors and preview buffers unchanged. The GL and Android front end are stubbed; this does not prove displayed pixels or frame rate.
+diff --git a/verification/terrain-window/host_check.py b/verification/terrain-window/host_check.py
+new file mode 100644
+index 0000000..03a43cf
+--- /dev/null
++++ b/verification/terrain-window/host_check.py
+@@ -0,0 +1,126 @@
++
++import sys, subprocess, difflib,hashlib
++def replace(s,a,b):
++ if s.count(a)!=1:raise ValueError((s.count(a),a))
++ return s.replace(a,b,1)
++def terrain(s):
++ s=replace(s,"  private float terrainFadeRadius, terrainFadeRow;\n",'''  private float terrainFadeRadius, terrainFadeRow;
++  private boolean terrainEdgeFade;
++  private float terrainEdgeMinX, terrainEdgeMaxX, terrainEdgeMinZ, terrainEdgeMaxZ;
++  private float terrainEdgeCellX, terrainEdgeCellZ, terrainEdgeInvRow;
++
++  // The window uses the same chart, unique wrapping range and physical bounds
++  // as the terrain loop. Fade into its last three cells rather than cutting
++  // colour off several cells before the old wire window.
++  private void beginTerrainEdgeFade(Game g,int radius,int hx,int hz,float row,boolean hex) {
++    int lo=-radius,hi=radius;
++    if(original.terrain.mode==2){lo=max(lo,-(g.n/2));hi=min(hi,(g.n-1)/2);}
++    boolean clipX=boundedBoard()||curve.curved()||g.edgeMode();
++    boolean clipZ=boundedBoard()||g.edgeMode();
++    float rimZ=hex?BoardGeometry.halfWorld(BoardGeometry.HEX_RIM[5])/row:.5f;
++    terrainEdgeMinX=(clipX?max(lo,-hx):lo)-.5f;
++    terrainEdgeMaxX=(clipX?min(hi,g.n-1-hx):hi)+.5f;
++    terrainEdgeMinZ=(clipZ?max(lo,-hz):lo)-rimZ;
++    terrainEdgeMaxZ=(clipZ?min(hi,g.n-1-hz):hi)+rimZ;
++    terrainEdgeInvRow=1f/row;
++    terrainEdgeFade=true;
++  }
++
++  private float terrainEdgeLight(float x,float z) {
++    // Undo only this cell's interpolation & row stagger, not its projection.
++    x-=terrainEdgeCellX;
++    z=(z-terrainEdgeCellZ)*terrainEdgeInvRow;
++    float room=min(min(x-terrainEdgeMinX,terrainEdgeMaxX-x),
++        min(z-terrainEdgeMinZ,terrainEdgeMaxZ-z));
++    float t=max(0f,min(1f,room/3f));
++    return t*t*(3f-2f*t);
++  }
++''')
++ s=replace(s,"    if(terrainFadeRadius>0)l*=SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);\n","    if(terrainEdgeFade)l*=terrainEdgeLight(x,z);\n    else if(terrainFadeRadius>0)l*=SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);\n")
++ s=replace(s,"    float c=(8f/15)*SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;\n","    float c=(8f/15)*(terrainEdgeFade?terrainEdgeLight(x,z):SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius));\n    lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;\n")
++ s=replace(s,"    // Fade world colors before the player pass, without changing geometry,\n    // simulation, camera, depth fog, or the existing cutoff.\n    final boolean fadeTerrain=","    // Leave the pre-existing object/FX fade alone; terrain has its own shared edge.\n    final boolean fadeObjects=")
++ s=replace(s,"    terrainFadeRadius=fadeTerrain?radius:0;terrainFadeRow=row;\n","    terrainFadeRadius=fadeObjects?radius:0;terrainFadeRow=row;\n")
++ s=replace(s,"    if(TerrainChart.paintsTerrainLayer(layer,original!=null)){\n    nativeTerrainPass=original!=null;\n","    if(TerrainChart.paintsTerrainLayer(layer,original!=null)){\n    nativeTerrainPass=original!=null;\n    if(host.screen==Main.PLAY&&!g.training&&original!=null)\n      beginTerrainEdgeFade(g,radius,hx,hz,row,hex);\n")
++ s=replace(s,"        // Plain CLevel terrain uses an opaque dark outer ring and a bright inset.\n","        if(terrainEdgeFade){terrainEdgeCellX=x-dx;terrainEdgeCellZ=z-dz*row;}\n        // Plain CLevel terrain uses an opaque dark outer ring and a bright inset.\n")
++ s=replace(s,"    nativeTerrainPass=false;\n    }\n    terrainWire=false;\n","    terrainEdgeFade=false;\n    nativeTerrainPass=false;\n    }\n    terrainWire=false;\n")
++ return s
++
++java="\npackage io.monazite.snakes;\nimport java.io.*;\nimport java.nio.file.*;\nimport java.util.*;\nfinal class TerrainDistanceHostCheck {\n  static final class Vertex {\n    final int point,dx,dz,kind;\n    final float x,z,weight;\n    Vertex(int p,int i,int j,int k,float x,float z,float w){\n      point=p;dx=i;dz=j;kind=k;this.x=x;this.z=z;weight=w;\n    }\n    String key(){\n      return point+\":\"+Math.round(10000*x)+\":\"+Math.round(10000*z);\n    }\n  }\n  static final class Frame {\n    final Map<Integer,Integer> cells;\n    final List<Vertex> vertices;\n    final float[] vp,view,draw,lines,objects;\n    final int radius;\n    Frame(Main h,float[] vp0,float[] view0,float[] data,int count,float[] lineData,int lineCount){\n      cells=new LinkedHashMap<>(h.terrainCells); vertices=new ArrayList<>(h.vertices);\n      vp=vp0.clone();view=view0.clone();\n      draw=Arrays.copyOf(data,count);lines=Arrays.copyOf(lineData,lineCount);\n      objects=Arrays.copyOfRange(data,h.terrainEnd,count);\n      radius=h.radius;\n    }\n  }\n  static void check(boolean b,String message){if(!b)throw new AssertionError(message);}\n  static Game game(String name,int camera,boolean settleOpening)throws Exception{\n    try(InputStream m=Files.newInputStream(Paths.get(\"assets/maps\",name));\n        InputStream s=Files.newInputStream(Paths.get(\"assets/original\",name+\".lsc\"))){\n      Game g=new Game(m,s,name,k->{},new Random(17));\n      g.enableOriginalWhitePreview(name);\n      g.levelCamera=OriginalCamera.levelCameraByte(Files.readAllBytes(Paths.get(\"assets/original\",name+\".dat\")));\n      g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,camera);\n      if(settleOpening){\n        for(int t=0;t<133;t++)g.stepRound(1f/Game.HZ,camera,true);\n        check(!g.runtimeCamera.opening(),\"real opening did not settle\");\n      }\n      return g;\n    }\n  }\n  static String level;\n  static Frame frame(Game g,int screen,boolean wire,boolean old)throws Exception{\n    Main h=new Main();h.game=g;h.screen=screen;h.forceWire=wire;h.camera=g.runtimeCamera.selection;\n    if(old){\n      LegacyScene s=new LegacyScene(h);s.onSurfaceChanged(null,1080,2400);s.render(g);\n      return new Frame(h,s.vp,s.view,s.data,s.count,s.lines,s.lineCount);\n    }\n    Scene s=new Scene(h);s.onSurfaceChanged(null,1080,2400);s.render(g);\n    return new Frame(h,s.vp,s.view,s.data,s.count,s.lines,s.lineCount);\n  }\n  static int compareFar(Frame filled,Frame wire,int cutoff) {\n    Map<String,Float> light=new HashMap<>();\n    for(Vertex f:filled.vertices) if(f.kind==0){\n      Float w=light.put(f.key(),f.weight);\n      if(w!=null)check(Math.abs(w-f.weight)<3e-5,level+\" duplicate filled weights differ\");\n    }\n    int same=0;\n    for(Vertex w:wire.vertices) if(w.kind==1&&Math.max(Math.abs(w.dx),Math.abs(w.dz))>=cutoff&&light.containsKey(w.key())){\n      float f=light.get(w.key());\n      check(Math.abs(f-w.weight)<3e-5,level+\" unmatched far weight: \"+f+\"/\"+w.weight);\n      if(f>.025f&&f<.98f) same++;\n    }\n    return same;\n  }\n  static void pair(String name,int camera,boolean extended)throws Exception{\n    level=name;\n    Game g=game(name,camera,true);\n    Frame oldF=frame(g,Main.PLAY,false,true),oldW=frame(g,Main.PLAY,true,true);\n    Frame fill=frame(g,Main.PLAY,false,false),wire=frame(g,Main.PLAY,true,false);\n    check(Arrays.equals(fill.vp,wire.vp)&&Arrays.equals(fill.view,wire.view),\"not same camera \"+name);\n    check(Arrays.equals(fill.vp,oldF.vp)&&Arrays.equals(wire.vp,oldW.vp),\"camera changed \"+name);\n    check(fill.cells.equals(wire.cells)&&fill.cells.equals(oldF.cells)&&wire.cells.equals(oldW.cells),\"scan/hole changed \"+name);\n    check(fill.draw.length==oldF.draw.length&&wire.lines.length==oldW.lines.length,\"vertex count changed \"+name);\n    for(int i=0;i<fill.draw.length;i+=6)for(int j=0;j<3;j++)check(fill.draw[i+j]==oldF.draw[i+j],\"triangle moved \"+name);\n    for(int i=0;i<wire.lines.length;i+=6)for(int j=0;j<3;j++)check(wire.lines[i+j]==oldW.lines[i+j],\"line moved \"+name);\n    check(Arrays.equals(fill.objects,oldF.objects)&&Arrays.equals(wire.objects,oldW.objects),\"nonterrain geometry/color changed \"+name);\n    if(camera==1)check(fill.radius==21,\"overhead bound not exercised\");\n    int arm=Math.min(fill.radius,g.n/2);\n    int far=compareFar(fill,wire,(int)Math.ceil(arm*.75));\n    check(far>0,\"no paired partial gradient \"+name);\n    int fade0=0,fadeMid=0,fade1=0,revived=0;\n    Map<String,Float> prior=new HashMap<>();\n    for(Vertex w:oldF.vertices)prior.put(w.key(),w.weight);\n    for(Vertex v:fill.vertices) if(v.kind==0) {\n      if(v.weight<1e-5)fade0++;\n      else if(v.weight<.9999f)fadeMid++;\n      else fade1++;\n      Float z=prior.get(v.key());\n      if(z!=null&&z<1e-5&&v.weight>.025f)revived++;\n    }\n    if(extended)check(revived>0,\"did not extend beyond old colour cutoff \"+name);\n    check(fade1>0&&fade0>0&&fadeMid>0,\"edge or core gradient absent \"+name+\" \"+fade0+\"/\"+fadeMid+\"/\"+fade1);\n    System.out.printf(\"%s n%d dirs%d raw%d radius%d cells%d same_far%d dark%d graded%d full%d recovered_color%d%n\",\n       name,g.n,g.dirs,g.rawMode,fill.radius,fill.cells.size(),far,fade0,fadeMid,fade1,revived);\n    if(name.equals(\"level-03\")||name.equals(\"level-26\")||name.equals(\"level-35\")){\n      for(int screen:new int[]{Main.SELECT,Main.INTRO,Main.MENU,Main.PAUSE}){\n        Frame a=frame(g,screen,false,true),b=frame(g,screen,false,false);\n        check(a.cells.equals(b.cells)&&Arrays.equals(a.draw,b.draw)&&Arrays.equals(a.lines,b.lines)&&Arrays.equals(a.vp,b.vp),\n               \"non-PLAY capture changed \"+name+\" \"+screen);\n      }\n      System.out.println(name+\" SELECT/INTRO/MENU/PAUSE full buffers equal\");\n    }\n  }\n  static void nativeOutlineStates()throws Exception{\n    level=\"level-26\";\n    Game opening=game(level,0,false);\n    check(opening.runtimeCamera.opening()&&opening.runtimeCamera.introTerrainFlag(),\"expected natural intro wire\");\n    Frame a=frame(opening,Main.PLAY,false,false),b=frame(opening,Main.PLAY,false,true);\n    check(a.lines.length>0&&a.lines.length==b.lines.length&&a.cells.equals(b.cells)&&Arrays.equals(a.vp,b.vp),\"opening wire disappeared or camera changed\");\n    check(a.vertices.stream().anyMatch(v->v.kind==1&&v.weight>.025f&&v.weight<.98f),\"natural opening never fades\");\n    Game win=game(level,0,true);win.ordinaryCompletionEnabled=true;\n    // The real state machine is exercised after a controlled victory predicate.\n    win.progress=win.target;win.checkCompletion();\n    for(int t=0;t<65;t++)win.stepRound(1f/Game.HZ,0,true);\n    check(win.completionScene.fieldFilter(),\"expected natural P2 wire flag\");\n    a=frame(win,Main.PLAY,false,false);b=frame(win,Main.PLAY,false,true);\n    check(a.lines.length>0&&a.lines.length==b.lines.length&&a.cells.equals(b.cells)&&Arrays.equals(a.vp,b.vp),\"P2 wire disappeared or camera changed\");\n    check(a.vertices.stream().anyMatch(v->v.kind==1&&v.weight>.025f&&v.weight<.98f),\"native P2 never fades\");\n    System.out.println(\"Unforced intro and actual completion-P2 outline flags PASS\");\n  }\n  public static void main(String[] unused)throws Exception{\n    for(String n:new String[]{\"level-01\",\"level-02\",\"level-03\",\"level-04\",\"level-05\",\"level-07\",\"level-20\",\"level-15\",\"level-26\",\"level-35\"})\n      pair(n,0,n.equals(\"level-26\"));\n    pair(\"level-26\",1,true);\n    nativeOutlineStates();\n    System.out.println(\"TERRAIN_WINDOW_ACTUAL_SCENE_PASS same-camera wire/color, authored maps, saved outer core, nonterrain and non-PLAY parity\");\n  }\n}\n"
++
++import os,pathlib,re
++P=pathlib.Path
++root=P(sys.argv[1]).resolve()
++base="9026f0c55d8ac2eea37d3be630a1fe7d58fc58f1"
++pkg="io.monazite.snakes."
++xp="src/io/monazite/snakes/"
++def at(path):return subprocess.check_output(["git","-C",str(root),"show",base+":"+path]).decode()
++old=at(xp+"Scene.java")
++candidate=terrain(old)
++patch=''.join(difflib.unified_diff(old.splitlines(True),candidate.splitlines(True),"a/"+xp+"Scene.java","b/"+xp+"Scene.java"))
++print("TERRAIN_PATCH",len(patch.encode()),hashlib.sha256(patch.encode()).hexdigest(),flush=True)
++if os.environ.get("DIFF_ONLY"):
++ print("===PATCH===")
++ print(patch,end='')
++ raise SystemExit(0)
++def instrument(s,previous):
++ s=replace(s,"    final boolean wireBoard=!selectionPreview&&original!=null",
++             "    final boolean wireBoard=host.forceWire||!selectionPreview&&original!=null")
++ s=replace(s,"    int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);",
++             "    host.radius=radius;\n    int hx = g.gridX(boardOrigin), hz = g.gridZ(boardOrigin);")
++ s=replace(s,"        if(original!=null)original.beginCell(x,z);\n        if(t==2||t==3)",
++             "        host.enter(p,dx,dz);\n        if(original!=null)original.beginCell(x,z);\n        if(t==2||t==3)")
++ s=replace(s,"        if(original!=null)original.endCell();\n      }\n","        if(original!=null)original.endCell();\n        host.leave(count);\n      }\n")
++ s=replace(s,"  void v(float x, float y, float z, int c, float l) {\n","  void v(float x, float y, float z, int c, float l) {\n    float unshaded=l;\n")
++ s=replace(s,"    emitWorld(projected[0],projected[1],projected[2],c,l);\n","    emitWorld(projected[0],projected[1],projected[2],c,l);\n    if(unshaded>0)host.vertex(0,x,z,l/unshaded);\n")
++ if previous:s=replace(s,"float c=(8f/15)*SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);lines","float c=(8f/15)*SisPresentationMath.fade(x,z,terrainFadeRow,terrainFadeRadius);host.vertex(1,x,z,c/(8f/15));lines")
++ else:s=replace(s,"    lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;\n","    host.vertex(1,x,z,c/(8f/15));\n    lines[lineCount++]=c;lines[lineCount++]=c;lines[lineCount++]=c;\n")
++ if previous:
++    s=s.replace("final class Scene implements","final class LegacyScene implements").replace("  Scene(Main m)","  LegacyScene(Main m)")
++ return s
++stubs=at("verification/select-surface/check_scene.py").split("java('io.monazite.snakes.Main'",1)[0]
++stubs=stubs[stubs.index("java('android.opengl.GLES20'"):]
++files={}
++def stub(c,text):files[c]=text
++exec(stubs,{"java":stub,"re":re,"state":candidate})
++files[pkg+"Main"]="""
++package io.monazite.snakes;
++final class Main{
++ static final int MENU=0,PLAY=1,INTRO=2,PAUSE=3,SELECT=4;
++ int screen,camera,frameProbeCase,terrainEnd,radius;
++ Game game,frameProbeGame;
++ boolean running=true,forceWire,terrain;
++ final Hud hud=new Hud();static class Hud {GameViewport viewport=GameViewport.create(1080,2400,0,0,0,0);}
++ final java.util.Map<Integer,Integer> terrainCells=new java.util.LinkedHashMap<>();
++ final java.util.List<TerrainDistanceHostCheck.Vertex> vertices=new java.util.ArrayList<>();
++ int point,dx,dz;
++ void enter(int p,int x,int z){point=p;dx=x;dz=z;terrain=true;terrainCells.put(p,(x+128)*257+(z+128));}
++ void leave(int count){terrain=false;terrainEnd=count;}
++ void vertex(int kind,float x,float z,float v){if(terrain)vertices.add(new TerrainDistanceHostCheck.Vertex(point,dx,dz,kind,x,z,v));}
++ long presentationElapsed(Game g){return 0;}
++ android.content.res.AssetManager getAssets(){return new android.content.res.AssetManager();}
++}
++"""
++files[pkg+"Scene"]=instrument(candidate,False)
++files[pkg+"LegacyScene"]=instrument(old,True)
++files[pkg+"TerrainDistanceHostCheck"]=java
++paths=subprocess.check_output(["git","-C",str(root),"ls-tree","-r","--name-only",base]).decode().splitlines()
++for path in paths:
++ if not path.startswith(xp) or not path.endswith(".java"):continue
++ n=path[len(xp):-5]
++ if n in {"Main","Scene"}:continue
++ source=at(path)
++ if not re.search(r"^import (?:static )?(android|javax.microedition)|\bMain\.",source,re.M):
++    files[pkg+n]=source
++launch=at("verification/completion-look/MemLaunch.java")
++fds=[]
++def fd(s):
++ d=os.memfd_create("java");os.write(d,s.encode());fds.append(d)
++ return f"/proc/self/fd/{d}"
++try:
++ cmd=["java","-Xmx320m","-ea","-m","jdk.compiler/com.sun.tools.javac.launcher.Main",fd(launch),pkg+"TerrainDistanceHostCheck",""]
++ for n,s in files.items():cmd+=[n,fd(s)]
++ r=subprocess.run(cmd,cwd=root,pass_fds=fds)
++ raise SystemExit(r.returncode)
++finally:
++ for d in fds:os.close(d)
++
