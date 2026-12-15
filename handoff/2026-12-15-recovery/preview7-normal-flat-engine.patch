@@ -1,0 +1,99 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -178,6 +178,10 @@
+         return false;
+     }
+ 
++    boolean ordinaryGameplayPresentation() {
++        return this.previewEntry==null && !this.launchingLegacyProbe;
++    }
++
+     long presentationElapsed(Game game) {
+         if (this.screen != PLAY || !this.running || this.renderProbe || game != this.presentationGame || game.runtimeCamera != this.presentationCamera || this.presentationWorldStamp == 0) {
+             return -1L;
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -370,14 +370,60 @@
+     private boolean curvedFrameEase;
+     private float bodyOffsetX,bodyOffsetY,bodyOffsetZ;
+ 
++    private OriginalLiveOpeningBody flatDisplayOwner;
++    private int flatDisplayTick=Integer.MIN_VALUE,flatDisplayMode;
++    private int flatFromX,flatFromZ,flatToX,flatToY,flatToZ;
++    private float flatViewShiftX,flatViewShiftZ;
++    private boolean flatDisplayEase;
++
++    // Flat native rounds build ground in a chart relative to the committed
++    // head, which otherwise changes only once per world callback. Shift the
++    // submitted view to a shared visual anchor and compensate the snake with
++    // the inverse shift. The new heading, geometry, input, and world remain live.
++    private void presentNativeFlat(Game game,long ageNs,boolean anotherOwner,int mode) {
++        OriginalLiveOpeningBody owner=game.nativeOpeningBody();
++        if (owner==null || anotherOwner || owner.auditedSquareRing()!=null ||
++                (game.dirs!=4&&game.dirs!=6) || game.edgeMode() ||
++                owner.sourceFace()!=owner.reservedFace() || ageNs<0 || opening() ||
++                (mode!=6&&mode!=7) || game.wait||game.launching||game.bonus||
++                game.training||game.ending||game.dying()||game.done||game.over||
++                game.respawn!=null||game.flip!=0f||game.peek!=0f||game.hitTint>0f||
++                this.chain.camera.view.f1b4!=0||game.ticks-game.presentationHardWallTick<=2) {
++            flatDisplayOwner=null;
++            flatDisplayEase=false;
++            return;
++        }
++        OriginalLiveOpeningBody.Point p=owner.pose();
++        int t=game.ticks;
++        if(owner!=flatDisplayOwner || mode!=flatDisplayMode || t!=flatDisplayTick) {
++            flatDisplayEase=owner==flatDisplayOwner && mode==flatDisplayMode &&
++                    flatDisplayTick!=Integer.MIN_VALUE && t==flatDisplayTick+1 && p.y==flatToY &&
++                    Math.abs(p.x-flatToX)+Math.abs(p.z-flatToZ)<=4096;
++            flatFromX=flatToX;flatFromZ=flatToZ;
++            flatToX=p.x;flatToY=p.y;flatToZ=p.z;
++            flatDisplayOwner=owner;flatDisplayTick=t;flatDisplayMode=mode;
++        }
++        if(!flatDisplayEase)return;
++        long age=Math.min(ageNs,CURVED_FRAME_NS);
++        flatViewShiftX=(float)((flatToX-flatFromX)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
++        flatViewShiftZ=(float)((flatToZ-flatFromZ)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
++        bodyOffsetX=-flatViewShiftX;bodyOffsetZ=-flatViewShiftZ;
++    }
++
+     // The simulation/collision head stays untouched. Smooth only the camera's
+     // last two committed target samples in the bounded mode-7 chart; retain
+     // native fallback around changed chart/phase, camera or impact. Keep
+     // the freshly submitted turn geometry rather than deferring the input.
+-    void presentCurvedFrame(Game game, long ageNs, boolean anotherPresentationOwner) {
++    void presentCurvedFrame(Game game, long ageNs, boolean anotherPresentationOwner,
++            boolean ordinaryRoute) {
+         OriginalView.Fields f=this.chain.camera.view;
+         int mode=this.chain.camera.mode;
+         bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
++        flatViewShiftX=flatViewShiftZ=0f;
++        if (this.terrain.mode==2) {
++            presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
++            return;
++        }
+         if (!sampledCurvedHead || anotherPresentationOwner || ageNs<0 || (mode!=6&&mode!=7)
+                 || game.wait||game.launching||game.bonus||game.training||game.ending
+                 || game.dying()||game.done||game.over||game.respawn!=null||game.flip!=0f
+@@ -667,5 +713,9 @@
+             f5 = 4096.0f;
+         }
+         fArr2[15] = 1.0f;
++        if(flatViewShiftX!=0f || flatViewShiftZ!=0f){
++            translateFrame(fArr,flatViewShiftX,0,flatViewShiftZ);
++            translateFrame(fArr2,flatViewShiftX,0,flatViewShiftZ);
++        }
+     }
+ }
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -4345,7 +4345,8 @@
+                 o[3]=((io.monazite.snakes.Scene)o[13]).vp; n[3]=0;
+                 o[4]=((io.monazite.snakes.Scene)o[13]).view; n[4]=0;
+                 ((RuntimeCamera)o[1]).presentCurvedFrame((Game)o[0],this.worldPresentationNs,
+-                        this.legacyCurvePresentation||this.auditedDisplay.owner!=null);
++                        this.legacyCurvePresentation||this.auditedDisplay.owner!=null,
++                        this.host.ordinaryGameplayPresentation());
+                 ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
+                 if(this.auditedDisplay.owner!=null)
+                     ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
