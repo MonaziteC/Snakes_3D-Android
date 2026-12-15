@@ -1,13 +1,22 @@
 # Preview10 turn fixes
 
-Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies six source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
+Build the current candidate in a new directory from the repository root. Use Bash, GNU patch, unzip, JDK 21, and Android platform 35. The script verifies seven source manifests, copies the matching assets and resources, and keeps host tests separate from Android classes.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk
 bash recovery/preview10-followup-20261215/assemble-turns.sh ../snakes-turns --test
 ```
 
-Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from 22701e6, apply only [sis-visuals.patch](sis-visuals.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+Use the resulting `src/`, `assets/`, `res/`, and `AndroidManifest.xml` together for packaging. The version remains Preview10 (24) pending release. The repository root still contains the older app. For a working tree already built from a9a038a, apply only [horizon-hud.patch](horizon-hud.patch) with `patch -p1`. For earlier trees use the assembly script in a new directory. The baseline patches below are retained for reproducibility.
+
+## Perspective horizon, section orientation and play HUD
+
+* Flat repeating boards use the horizontal part of the current clip W row to fade the floor and objects along camera depth. Fit the far corners inside the sampled area, with a separate guard for wrap seams. This is a display adaptation for the Android viewport. The curved surface, physical map edges, overhead camera and wire fog keep their previous geometry and shading.
+* The 2–3–4 rib at SIS offset 3f828 must follow the exposed ridge. Use the same local ring axes for the raw and interpolated poses of the head, sleeves and tail. The extra half-turn in the interpolated path put that ridge behind the lit surface and depth bias made it visible through the band. Align the native fallback too. The local height is converted to the active face during projection.
+* In the payload identified below, the regular HUD at 2b8e8–2b940 calls 462e4 then d248. The formatter writes ASCII x and converts 0 to 1 at 46300–4630c. Keep the multiplier visible at 1. This affects only the readout.
+* The ordinary HUD at 2b468–2bab4 has no persistent center row for the level number, life count or letter collections. Keep the opening title, death life display (2dcxx–2dfxx), and temporary word rows (2bef4–2c134, 272bc, 27408). Neither inventory nor scoring changes.
+
+`HorizonTest` checks 4,096 headings, section orientation on levels 07, 15, 16, 20, 25 and 26 (including the underside), and six multiplier cases. Host replay and software GLES checks do not measure Android device performance.
 
 ## SIS visual and transition fixes
 
