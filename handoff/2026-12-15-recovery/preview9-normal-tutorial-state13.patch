@@ -1,0 +1,341 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -192,7 +192,22 @@
+     // Keep END for all input, saving and HUD; only Scene sees a world rendering request.
+     int sceneScreen() { return showingSisEpilogue() ? PLAY : this.screen; }
+ 
++    private OriginalTutorialEntrance tutorialEntrance;
++    OriginalTutorialEntrance tutorial(Game forGame) {
++        return this.screen == INTRO && this.game == forGame ? this.tutorialEntrance : null;
++    }
++
++    void continueTutorial() {
++        OriginalTutorialEntrance t = tutorial(this.game);
++        if (t == null) {
++            open(this.index + 1);
++        } else if (t.confirm()) {
++            this.hud.invalidate();
++        }
++    }
++
+     private boolean worldActive() {
++        if (this.running && tutorial(this.game) != null) return true;
+         if (showingSisEpilogue()) return this.running && !this.game.epilogue.finished();
+         if (this.running && this.screen == PLAY && this.game != null && !this.game.over) {
+             if (this.game.completionActive()) {
+@@ -278,6 +293,15 @@
+         float fMin = Math.min(0.09f, (jDeadline - this.previousWorldNs) * 1.0E-9f);
+         this.previousWorldNs = jDeadline;
+         postWorldTick();
++        OriginalTutorialEntrance t = tutorial(this.game);
++        if (t != null) {
++            if (t.step()) {
++                open(this.index + 1);
++                syncWorldClock();
++            }
++            this.hud.invalidate();
++            return;
++        }
+         tickWorldAndOpening(fMin);
+         this.presentationWorldStamp = jDeadline;
+         this.presentationGame = this.game;
+@@ -721,6 +745,7 @@
+ 
+     void open(int i) {
+         String str;
++        this.tutorialEntrance = null;
+         clearInput();
+         this.index = i;
+         String str2 = this.order[i];
+@@ -746,6 +771,8 @@
+         }
+         if (this.game.training) {
+             this.screen = INTRO;
++            if (OriginalTutorialEntrance.supports(this.game) && i + 1 < this.order.length)
++                this.tutorialEntrance = new OriginalTutorialEntrance(this.game);
+             this.game.wait = false;
+             tune("menu_1");
+             return;
+@@ -2007,12 +2034,16 @@
+         }
+ 
+         void drawNativeTransitionInk(Canvas canvas, GameViewport gameViewport, boolean z) {
++            boolean tutorial = Main.this.tutorial(Main.this.game) != null;
+             int iSave = canvas.save();
+             try {
++                if (tutorial) drawMenuHeaderShade(canvas);
+                 canvas.translate(gameViewport.left, gameViewport.top);
+                 canvas.scale(gameViewport.unit, gameViewport.unit);
+                 canvas.clipRect(0.0f, 0.0f, this.W, this.H);
+-                if (z) {
++                if (tutorial) {
++                    SisMenu.drawTutorialInk(Main.this, canvas);
++                } else if (z) {
+                     drawCompletionOverlay(canvas, false);
+                 } else {
+                     drawOpeningOverlay(canvas);
+@@ -2122,12 +2153,14 @@
+                         }
+                     }
+                 }
++                boolean tutorialInk = Main.this.tutorial(Main.this.game) != null
++                        && Main.this.scene != null && Main.this.scene.nativeTransition(Main.this.game);
+                 if (Main.this.screen == Main.PLAY) {
+                     if (Main.this.game != null && !Main.this.game.done && !Main.this.game.over && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
+                         drawStatusScrimBeyondSafe(canvas);
+                     }
+                 } else {
+-                    if (!Main.this.showingSisEpilogue()) drawMenuHeaderShade(canvas);
++                    if (!Main.this.showingSisEpilogue() && !tutorialInk) drawMenuHeaderShade(canvas);
+                 }
+                 canvas.translate(this.viewport.left, this.viewport.top);
+                 canvas.scale(this.unit, this.unit);
+@@ -2157,6 +2190,7 @@
+                 } else {
+                     if (Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())
+                         drawSisEpilogue(canvas);
++                    else if (tutorialInk) SisMenu.bindTutorial(Main.this);
+                     else panels(canvas);
+                 }
+                 Main.this.syncWorldClock();
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -344,6 +344,8 @@
+ 
+     boolean nativeTransition(Game game) {
+         GameViewport gameViewport = this.host.hud == null ? null : this.host.hud.viewport;
++        if (this.transitionReady && gameViewport != null && gameViewport.pixelWidth == this.width
++                && gameViewport.pixelHeight == this.height && this.host.tutorial(game) != null) return true;
+         if (this.transitionReady && gameViewport != null && gameViewport.pixelWidth == this.width && gameViewport.pixelHeight == this.height && this.host.screen == 1 && game != null && !game.bonus && !game.training && !game.ending) {
+             if (game.completionActive()) {
+                 return true;
+@@ -3612,7 +3614,9 @@
+             case 318: {
+                 n[8]=(int)(n[5]); o[8]=null;
+                 o[5]=((io.monazite.snakes.Game)o[0]).runtimeCamera; n[5]=0;
+-                ((io.monazite.snakes.Scene)o[13]).original=((io.monazite.snakes.RuntimeCamera)o[5]);
++                OriginalTutorialEntrance tutorial=host.tutorial((Game)o[0]);
++                ((io.monazite.snakes.Scene)o[13]).original=tutorial==null
++                        ?((io.monazite.snakes.RuntimeCamera)o[5]):tutorial.geometry;
+                 n[5]=(((io.monazite.snakes.Scene)o[13]).selectionPreview)?1:0; o[5]=null;
+                 if ((!(n[5]==0 && o[5]==null))) { pc2 = 348; continue; }
+             }
+@@ -3701,7 +3705,9 @@
+             }
+             case 508: {
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+-                retN=(((io.monazite.snakes.RuntimeCamera)o[1]).introTerrainFlag())?1:0;
++                // State 13 only uses the terrain adapter; its native level-outline flag is clear.
++                retN=(host.tutorial((Game)o[68])==null
++                        && ((RuntimeCamera)o[1]).introTerrainFlag())?1:0;
+                 n[1]=(int)(retN); o[1]=null;
+                 retN=(io.monazite.snakes.OriginalOpeningMaterial.terrainOutline(((io.monazite.snakes.Game)o[0]), n[1]!=0))?1:0;
+                 n[1]=(int)(retN); o[1]=null;
+@@ -4372,12 +4378,17 @@
+                 o[2]=((io.monazite.snakes.Scene)o[13]).originalCanvas; n[2]=0;
+                 o[3]=((io.monazite.snakes.Scene)o[13]).vp; n[3]=0;
+                 o[4]=((io.monazite.snakes.Scene)o[13]).view; n[4]=0;
+-                ((RuntimeCamera)o[1]).presentCurvedFrame((Game)o[0],this.worldPresentationNs,
+-                        this.legacyCurvePresentation||this.auditedDisplay.owner!=null,
+-                        this.host.ordinaryGameplayPresentation());
+-                ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
+-                if(this.auditedDisplay.owner!=null)
+-                    ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
++                OriginalTutorialEntrance tutorial=host.tutorial((Game)o[0]);
++                if(tutorial!=null){
++                    tutorial.matrices((RuntimeCamera.CanvasFit)o[2],(float[])o[3],(float[])o[4]);
++                }else{
++                    ((RuntimeCamera)o[1]).presentCurvedFrame((Game)o[0],this.worldPresentationNs,
++                            this.legacyCurvePresentation||this.auditedDisplay.owner!=null,
++                            this.host.ordinaryGameplayPresentation());
++                    ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
++                    if(this.auditedDisplay.owner!=null)
++                        ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
++                }
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+                 o[1]=((io.monazite.snakes.RuntimeCamera)o[1]).chain; n[1]=0;
+                 o[1]=((io.monazite.snakes.OriginalIntroCamera)o[1]).camera; n[1]=0;
+@@ -6970,12 +6981,15 @@
+             RuntimeCamera camera = g == null ? null : g.runtimeCamera;
+             int introTick = camera == null ? -1 : camera.introTick();
+             OrdinaryCompletionSequence completion = g == null || !g.completionActive() ? null : g.completionScene;
+-            Object inkOwner = completion == null ? camera : completion;
+-            int inkTick = completion == null ? introTick : completion.updates;
++            OriginalTutorialEntrance tutorial = host.tutorial(g);
++            Object inkOwner = tutorial != null ? tutorial : completion == null ? camera : completion;
++            int inkTick = tutorial != null ? tutorial.age() : completion == null ? introTick : completion.updates;
+             boolean composite = nativeTransition(g) && prepareTransitionInk(g, inkOwner, inkTick);
+             if (composite) {
+-                transitionPalette.track(inkOwner, inkTick, completion == null,
+-                    completion != null && completion.showTimeBonus);
++                if (tutorial == null) {
++                    transitionPalette.track(inkOwner, inkTick, completion == null,
++                        completion != null && completion.showTimeBonus);
++                } else transitionPalette.reset();
+             } else if (host.screen != 3) {
+                 transitionPalette.reset();
+                 if (transitionHud != null) {
+@@ -7027,15 +7041,15 @@
+             if (host.screen == 1 && host.running) {
+                 for (OriginalPickupRetirement.Burst b : submittedBursts) g.pickupRetirements.submitted(b);
+             }
+-            int mode = composite ? transitionPalette.mode() : 0;
+-            int step = composite ? transitionPalette.step() : 0;
++            int mode = !composite ? 0 : tutorial != null ? tutorial.paletteMode() : transitionPalette.mode();
++            int step = !composite ? 0 : tutorial != null ? tutorial.drawStep() : transitionPalette.step();
+             if (composite) {
+                 drawTransitionTexture(transitionHudTex, 9, 0);
+                 if (mode != 0) {
+                     captureHistory(introTick);
+                     drawTransitionTexture(historyTex, mode, step);
+                 }
+-                transitionPalette.drawn();
++                if (tutorial == null) transitionPalette.drawn();
+             }
+             if (introHistory) captureHistory(introTick);
+             if (host.frameProbeGame == g && ((host.screen == 1 && original != null) || host.screen == 4)) {
+--- a/src/io/monazite/snakes/SisMenu.java
++++ b/src/io/monazite/snakes/SisMenu.java
+@@ -78,6 +78,11 @@
+         if(m.screen==Main.MENU) {s.pages.leave();s.rows(c);}
+         else s.pages.render(c,s.elapsed);
+     }
++    static void bindTutorial(Main m){get(m).pages.bindOnly();}
++    static void drawTutorialInk(Main m,Canvas c){
++        SisMenu s=get(m);
++        s.pages.render(c,s.elapsed,false);
++    }
+     static boolean world(Main m){
+         return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.showingSisEpilogue();
+     }
+--- a/src/io/monazite/snakes/SisPages.java
++++ b/src/io/monazite/snakes/SisPages.java
+@@ -124,7 +124,7 @@
+         case 119: m.returnTo=PAUSE;m.page=0;show(HELP,NORMAL,-1);break;
+         case 114:case 118:leave();m.menu();break;
+         case 196:leave();m.begin(m.levels.get(m.selection),false,true);break;
+-        case 68:leave();m.open(m.index+1);break;
++        case 68:m.continueTutorial();break;
+         case 211:leave();m.next();break;
+         case 115:leave();m.open(m.index);break;
+         default:throw new IllegalArgumentException("unknown menu action "+cmd);
+@@ -358,8 +358,16 @@
+         p.setColor(color);p.setTextSize(a.size);SisMenu.letters(p,a.strong);
+         c.drawText(a.value,a.x,a.y,p);p.setStyle(Paint.Style.FILL);
+     }
+-    void render(Canvas c,double elapsed){
++    void ensurePage() {
+         if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection) build();
++    }
++    void bindOnly(){
++        ensurePage();
++        for(Key key:keys){h.bounds.add(key.hit);h.actions.add(key);}
++    }
++    void render(Canvas c,double elapsed){render(c,elapsed,true);}
++    void render(Canvas c,double elapsed,boolean bind){
++        ensurePage();
+         if(m.running && !SisMenu.world(m))h.postInvalidateOnAnimation();
+         p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
+         if(screen==SELECT||screen==INTRO){
+@@ -381,7 +389,8 @@
+         double pulse=.5+.5*Math.cos((elapsed-since)*Math.PI*2/1.35);
+         int mark=down?142:78+(int)(pulse*27),light=170+(int)(pulse*42);
+         for(int j=0;j<keys.size();j++){
+-            Key key=keys.get(j);h.bounds.add(key.hit);h.actions.add(key);
++            Key key=keys.get(j);
++            if(bind){h.bounds.add(key.hit);h.actions.add(key);}
+             if(screen==SELECT && (j==0||j==2))continue;
+             boolean active=h.focus==j||(screen==SELECT&&j==1&&h.focus<3);
+             p.setColor(active?Color.rgb(mark+17,mark,mark+90):key.checked?0xff342782:BLUE);
+--- /dev/null
++++ b/src/io/monazite/snakes/OriginalTutorialEntrance.java
+@@ -0,0 +1,89 @@
++package io.monazite.snakes;
++
++/** S60 state 13, not the state-5 moving round opening. */
++final class OriginalTutorialEntrance {
++    static final int FADE_STEPS = 16;
++    private static final int[] CAMERA_C8 = {4096,0,0,0, 0,-4096,0,0, 0,0,0,0, 0,0,105,4096};
++    final OriginalView.Fields fields = new OriginalView.Fields();
++    final RuntimeCamera geometry;
++    private int phase = 0;
++    private int age;
++    private int exitTicks;
++
++    private int[] view;
++    private int[] final48;
++
++    static boolean supports(Game game) {
++        return game.training && !game.bonus && !game.ending
++                && game.rawMode == 3 && game.levelCamera == 1
++                && ((game.dirs == 4 && game.n == 8) || (game.dirs == 6 && game.n == 12));
++    }
++
++    OriginalTutorialEntrance(Game game) {
++        this(game.dirs, new RuntimeCamera(game, game.levelCamera, 0, true));
++    }
++
++    OriginalTutorialEntrance(int dirs, RuntimeCamera geometry) {
++        this.geometry = geometry;
++        fields.f168 = 4096;
++        // Native 29408 range selects the extra Z for hexagonal CLevel geometry.
++        fields.f170 = dirs == 6 ? 13555 : 4096;
++        fields.f178 = 8192;
++        fields.f17c = 8192;
++        fields.f1b0 = -392;
++        updateMatrices();
++    }
++
++    int age() { return age; }
++    int phase() { return phase; }
++    int exitTicks() { return exitTicks; }
++    // One original visual sample per controller window. The Android UI may
++    // request multiple physical presentations of that same sample.
++    int paletteMode() { return phase == 3 ? 3 : age <= FADE_STEPS ? 4 : 0; }
++    int drawStep() {
++        return phase == 3 ? Math.min(FADE_STEPS - 1, Math.max(0, exitTicks - 1))
++                          : Math.max(0, age - 1);
++    }
++    boolean confirm() {
++        if (phase != 1) return false;
++        phase = 2;
++        return true;
++    }
++
++    /** The controller consumes exactly sixteen world callbacks after confirm. */
++    boolean step() {
++        if (phase == 0) {
++            phase = 1;
++        } else if (phase == 2) {
++            phase = 3;
++        }
++        if (phase == 3) exitTicks++;
++        age++;
++        fields.f1b4 = (fields.f1b4 + 32) & 4095;
++        updateMatrices();
++        return phase == 3 && exitTicks == FADE_STEPS;
++    }
++
++    int[] viewQ12() { return view; }
++    int[] projectionQ12() { return final48; }
++    private void updateMatrices() {
++        view = OriginalView.view108(fields);
++        final48 = OriginalView.compose(view, CAMERA_C8);
++    }
++
++    void matrices(RuntimeCamera.CanvasFit fit, float[] vp, float[] modelview) {
++        final float sx = (35000f / 4096f) * 2f / 240f;
++        final float sy = (35000f / 4096f) * -2f / 320f;
++        // Native projection88 uses pixel center (120, 200) on the 240×320 canvas.
++        for (int i = 0; i < 4; i++) {
++            float w = final48[i+12] / 4096f;
++            int j = i*4;
++            vp[j] = sx * (final48[i] / 4096f) * fit.sx;
++            vp[j+1] = (sy * (final48[i+4] / 4096f) - 0.25f*w) * fit.sy + fit.shiftY*w;
++            vp[j+2] = .98f*w - (i == 3 ? .25f : 0f);
++            vp[j+3] = w;
++            for (int k=0;k<4;k++) modelview[j+k] = (k == 2 ? -1 : 1) * view[k*4+i] / 8192f;
++        }
++        modelview[15] = 1f;
++    }
++}
