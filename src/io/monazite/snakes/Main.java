@@ -637,6 +637,7 @@ public class Main extends Activity {
     protected void onPause() {
       synchronized (this) {
         running = false;
+        SisMenu.pauseRootMotion(this);
         stopWorldClock();
         if (screen == PLAY) pauseGame();
       }

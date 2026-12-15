@@ -57,6 +57,34 @@ final class SisMenu {
     private String locale;
     private int rootFocus, previous=-1;
     private final RootMenuInk rootInk=new RootMenuInk();
+    private double rootEntered=-1, rootExitAt, rootMotionClock;
+    private long rootMotionFrame;
+    private Runnable rootNext;
+    private void resetRootMotion(){rootEntered=-1;rootMotionFrame=0L;rootNext=null;}
+    private void tickRootMotion(long now) {
+        if(!m.running || m.screen!=Main.MENU || list!=ROOT || splash) {
+            rootMotionFrame=0L;
+            return;
+        }
+        if(rootMotionFrame!=0L)
+            rootMotionClock+=Math.min(.1,Math.max(0L,now-rootMotionFrame)*1e-9);
+        rootMotionFrame=now;
+    }
+    private void leaveRoot(Runnable action){
+        if(rootNext!=null)return;
+        if(rootEntered<0)rootEntered=rootMotionClock-RootMenuMotion.DURATION;
+        rootExitAt=Math.max(rootMotionClock,rootEntered+RootMenuMotion.DURATION);
+        rootNext=action;
+        h.invalidate();
+    }
+    static void pauseRootMotion(Main m) {
+        if(m.hud==null || m.hud.sisMenu==null || m.screen!=Main.MENU)return;
+        SisMenu s=m.hud.sisMenu;
+        if(s.list!=ROOT)return;
+        // Cancel a half-press, but do not drop an already released/queued tap.
+        s.rootMotionFrame=0L;
+        m.hud.menuTouches.clear();
+    }
     private double selectedAt;
 
     private SisMenu(Main host){
@@ -77,7 +105,7 @@ final class SisMenu {
     static void draw(Main m,Canvas c){
         SisMenu s=get(m);
         if(m.screen==Main.MENU) {s.pages.leave();s.rows(c);}
-        else s.pages.render(c,s.elapsed);
+        else {s.resetRootMotion();s.pages.render(c,s.elapsed);}
     }
     static boolean world(Main m){
         return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.epilogueMapActive();
@@ -96,7 +124,7 @@ final class SisMenu {
         SisMenu s=m.hud.sisMenu;
         if(s==null) return false;
         if(s.splash){s.dismiss();return true;}
-        if(s.list==ROOT){s.exitConfirm();return true;}
+        if(s.list==ROOT){s.leaveRoot(s::exitConfirm);return true;}
         if(s.list==RESTART) s.show(RESUME,1); else s.show(ROOT,s.list==QUIT?5:0);
         return true;
     }
@@ -108,6 +136,7 @@ final class SisMenu {
         if(last!=0) elapsed+=Math.min(0.1,(now-last)*1e-9);
         last=now;
         if(m.screen!=Main.MENU)splash=false;
+        tickRootMotion(now);
         if(world(m) && m.screen!=Main.INTRO) {c.drawColor(0x26000008);return;}
         final float width=h.getWidth(), tall=h.getHeight();
         boolean next=m.screen==Main.END || m.prefs.getBoolean("master",false);
@@ -211,6 +240,7 @@ final class SisMenu {
     }
     private void show(int[] next,int focus){
         list=next; locale=null; previous=-1;
+        resetRootMotion();
         if(next==ROOT)rootInk.reset();
         h.menuTouches.clear();
         h.layoutScreen=-1;
@@ -218,6 +248,12 @@ final class SisMenu {
         h.invalidate();
     }
     private void activate(int[] owner,int i){
+        if(m.screen!=Main.MENU || owner!=list)return;
+        if(list==ROOT){leaveRoot(()->activateNow(owner,i));return;}
+        activateNow(owner,i);
+    }
+
+    private void activateNow(int[] owner,int i){
         if(m.screen!=Main.MENU || owner!=list) return;
         if(list==ROOT){ rootFocus=i; rootInk.reset(); }
         h.focus=i;
@@ -296,6 +332,16 @@ final class SisMenu {
                 for(int i=0;i<list.length;i++) if(t.action==commands[i]) h.focus=i;
         }
         boolean authoredRoot=list==ROOT;
+        if(authoredRoot && rootEntered<0)rootEntered=rootMotionClock;
+        if(authoredRoot && m.running && rootNext!=null && rootMotionClock-rootExitAt+1e-10>=RootMenuMotion.DURATION){
+            Runnable action=rootNext;
+            resetRootMotion();
+            action.run();
+            return;
+        }
+        boolean exit=authoredRoot && rootNext!=null && rootMotionClock>=rootExitAt;
+        double rootAge=authoredRoot?rootMotionClock-(exit?rootExitAt:rootEntered):0;
+        boolean movingRoot=authoredRoot && (exit||rootAge<RootMenuMotion.DURATION);
         if(authoredRoot)rootInk.advance(h.focus,elapsed);
         if(previous!=h.focus){previous=h.focus;selectedAt=elapsed;}
         double pulse=.5+.5*Math.cos((elapsed-selectedAt)*Math.PI*2/1.35);
@@ -308,19 +354,24 @@ final class SisMenu {
             c.drawText(title,w*.5f,centerY-pitch,text);
         }
         for(int i=0;i<list.length;i++){
-            h.bounds.add(hits[i]); h.actions.add(commands[i]);
+            if(rootNext==null){h.bounds.add(hits[i]); h.actions.add(commands[i]);}
             boolean active=i==h.focus;
             int mark=down?142:78+(int)(pulse*27);
             face.setColor(authoredRoot?rootInk.body(i):active?Color.rgb(mark+17,mark,mark+90):0xff110066);
             text.setColor(authoredRoot?rootInk.label(i):active?INK:DIM);
             text.setTextSize(sizes[i]); letters(text,true);text.getFontMetrics(fm);
-            c.save(); c.translate(w*.5f,centerY+pitch*i);
+            c.save();
+            float rest=centerY+pitch*i;
+            float scale=movingRoot?RootMenuMotion.stretch(exit,rootAge):1f;
+            float y=movingRoot?RootMenuMotion.top(rest-size,height,exit,rootAge)+scale*size:rest;
+            c.translate(w*.5f,y);
+            if(movingRoot)c.scale(1f,scale);
             c.drawPath(body,face);
             if(active){
                 int light=170+(int)(pulse*42);
                 edge.setColor(authoredRoot?rootInk.rail(i):Color.rgb(light,light,255)); c.drawPath(rails,edge);
             }
-            c.drawText(names[i],0,-(fm.ascent+fm.descent)*.5f,text);
+            if(!movingRoot)c.drawText(names[i],0,-(fm.ascent+fm.descent)*.5f,text);
             c.restore();
         }
     }
