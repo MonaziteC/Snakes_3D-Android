@@ -1,0 +1,549 @@
+diff --git a/src/io/monazite/snakes/ScenePreviewChooser.java b/src/io/monazite/snakes/ScenePreviewChooser.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/ScenePreviewChooser.java
++++ /dev/null
+@@ -1,101 +0,0 @@
+-package io.monazite.snakes;
+-
+-import android.app.Activity;
+-import android.content.Intent;
+-import android.graphics.Insets;
+-import android.os.Build;
+-import android.os.Bundle;
+-import android.view.View;
+-import android.view.WindowInsets;
+-import android.widget.Button;
+-import android.widget.LinearLayout;
+-import android.widget.ScrollView;
+-import android.widget.TextView;
+-
+-/** Launcher in the standalone preview manifest only. No engine, GL view or custom hit testing here. */
+-public final class ScenePreviewChooser extends Activity {
+-    private ScrollView scroll;
+-    private boolean launching;
+-    private android.widget.CheckBox cadenceOptIn;
+-
+-    @Override public void onCreate(Bundle state) {
+-        super.onCreate(state);
+-        if (!ScenePreviewRoute.PACKAGE.equals(getPackageName())) {
+-            finish();
+-            return;
+-        }
+-
+-        if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
+-        scroll = new ScrollView(this);
+-        scroll.setFillViewport(true);
+-        scroll.setClipToPadding(false);
+-        float density = getResources().getDisplayMetrics().density;
+-        int pad = Math.round(20 * density);
+-        final LinearLayout list = new LinearLayout(this);
+-        list.setOrientation(LinearLayout.VERTICAL);
+-        list.setPadding(pad, pad, pad, pad);
+-        scroll.addView(list, new ScrollView.LayoutParams(-1, -2));
+-        if (Build.VERSION.SDK_INT >= 30) {
+-            scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+-                Insets safe = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+-                list.setPadding(pad + safe.left, pad + safe.top, pad + safe.right, pad + safe.bottom);
+-                return insets;
+-            });
+-        }
+-
+-        TextView title = new TextView(this);
+-        title.setText("Snakes 3D 预览");
+-        title.setTextSize(28f);
+-        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+-        list.addView(title, new LinearLayout.LayoutParams(-1, -2));
+-        TextView note = new TextView(this);
+-        note.setText("直接开始，不用等待游戏主菜单。预览存档与正式版分开。");
+-        note.setTextSize(16f);
+-        list.addView(note, new LinearLayout.LayoutParams(-1, -2));
+-
+-        cadenceOptIn = new android.widget.CheckBox(this);
+-        cadenceOptIn.setText("录制帧率日志");
+-        cadenceOptIn.setTextSize(16f);
+-        cadenceOptIn.setChecked(false);
+-        cadenceOptIn.setSaveEnabled(false);
+-        list.addView(cadenceOptIn,new LinearLayout.LayoutParams(-1,-2));
+-        TextView cadenceHelp = new TextView(this);
+-        cadenceHelp.setText("可选。正常玩一会儿后，在暂停菜单保存日志。仅保存到你选的文件，不会上传。");
+-        cadenceHelp.setTextSize(13f);
+-        list.addView(cadenceHelp,new LinearLayout.LayoutParams(-1,-2));
+-
+-        for (ScenePreviewRoute.Entry entry : ScenePreviewRoute.Entry.values()) {
+-            Button button = new Button(this);
+-            button.setId(entry.buttonId);
+-            button.setText(entry.title);
+-            button.setAllCaps(false);
+-            button.setTextSize(17f);
+-            button.setMinimumHeight(Math.round(52 * density));
+-            LinearLayout.LayoutParams row = new LinearLayout.LayoutParams(-1, -2);
+-            row.topMargin = Math.round(10 * density);
+-            list.addView(button, row);
+-            button.setOnClickListener(view -> launch(entry));
+-        }
+-        setContentView(scroll);
+-        scroll.requestApplyInsets();
+-    }
+-
+-    private void launch(ScenePreviewRoute.Entry entry) {
+-        if (launching) return;
+-        launching = true;
+-        Intent intent = new Intent(this, Main.class);
+-        intent.setAction(ScenePreviewRoute.ACTION);
+-        intent.putExtra(ScenePreviewRoute.EXTRA, entry.token);
+-        if (cadenceOptIn.isChecked() && !entry.settlementDemo()) {
+-            LocalFrameLog.clear();
+-            intent.putExtra(SceneFrameCadence.EXTRA, true);
+-        }
+-        startActivity(intent);
+-    }
+-
+-    @Override protected void onResume() {
+-        super.onResume();
+-        if(launching && cadenceOptIn!=null) cadenceOptIn.setChecked(false);
+-        launching = false;
+-    }
+-}
+diff --git a/src/io/monazite/snakes/ScenePreviewRoute.java b/src/io/monazite/snakes/ScenePreviewRoute.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/ScenePreviewRoute.java
++++ /dev/null
+@@ -1,78 +0,0 @@
+-package io.monazite.snakes;
+-
+-/** Internal routes for the separately installed cutscene preview. No generic level extras. */
+-final class ScenePreviewRoute {
+-    static final String PACKAGE = "io.monazite.snakes.scenepreview";
+-    static final String ACTION = PACKAGE + ".action.OPEN_PREVIEW";
+-    static final String EXTRA = PACKAGE + ".extra.PREVIEW";
+-    enum Entry {
+-        OPEN_01("opening-01", "level-01", "第 1 关 · 原版开场", 0x00a22601),
+-        OPEN_03("opening-03", "level-03", "第 3 关 · 原版开场", 0x00a22603),
+-        CAMPAIGN_07("campaign-07", "level-07", "第 7 关 · 过关演出", 0x00a22607),
+-        OPEN_15("opening-15", "level-15", "第 15 关 · 原版开场", 0x00a22615),
+-        OPEN_16("opening-16", "level-16", "第 16 关 · 原版开场", 0x00a22616),
+-        OPEN_17("opening-17", "level-17", "第 17 关 · 原版开场", 0x00a22617),
+-        OPEN_20("opening-20", "level-20", "第 20 关 · 原版开场", 0x00a22620),
+-        CAMPAIGN_26("campaign-26", "level-26", "第 26 关 · 从开场开始玩", 0x00a22626),
+-        DEMO_02_EARLY("settlement-demo-02-early", "level-02", "第 2 关 · 直接观看过关", 0x00a22702),
+-        DEMO_02_LATE("settlement-demo-02-late", "level-02", "第 2 关 · 临超时过关", 0x00a22802),
+-        DEMO_06("settlement-demo-06", "level-06_boss1", "第 6 关 · 直接观看原版过关", 0x00a22706),
+-        DEMO_26("settlement-demo-26", "level-26", "第 26 关 · 直接看过关 → 第 27 关开场", 0x00a226a6),
+-        EPILOGUE("epilogue", "level-37", "最后的尾声", 0x00a22737);
+-
+-        final String token, level, title;
+-        final int buttonId;
+-        Entry(String token, String level, String title, int buttonId) {
+-            this.token = token;
+-            this.level = level;
+-            this.title = title;
+-            this.buttonId = buttonId;
+-        }
+-        boolean campaign() { return this == CAMPAIGN_26 || this == CAMPAIGN_07; }
+-        boolean settlementDemo() { return this==DEMO_26 || this==DEMO_06 || level02Demo(); }
+-        boolean level02Demo() { return this==DEMO_02_EARLY || this==DEMO_02_LATE; }
+-        String expectedDemoTutorial() { return this==DEMO_06 ? "intro17" : level02Demo() ? "intro3" : null; }
+-        int demoChapter() { return level02Demo() ? 2 : this==DEMO_06 ? 6 : 26; }
+-        boolean directEpilogue() { return this == EPILOGUE; }
+-        boolean squareOpening() { return this == OPEN_15 || this == OPEN_16 || this == OPEN_17; }
+-        String prefsName() {
+-            if (directEpilogue()) return "scene-preview-epilogue-v1";
+-            if (level02Demo()) return this==DEMO_02_EARLY ? "scene-preview-l02-early-demo-v1" : "scene-preview-l02-late-demo-v1";
+-            if (this==DEMO_06) return "scene-preview-l06-settlement-demo-v1";
+-            if (this==DEMO_26) return "scene-preview-l26-settlement-demo-v1";
+-            return this == CAMPAIGN_26 ? "scene-preview-l26-campaign-v1"
+-                    : this == CAMPAIGN_07 ? "scene-preview-l07-campaign-v1" : "scene-preview-opening-v1";
+-        }
+-        int findStart(String[] order) {
+-            if (order == null) return -1;
+-            int stage = findUnique(order, level);
+-            if (directEpilogue()) return stage>=0 && stage==order.length-1 ? stage : -1;
+-            if ((!campaign() && !settlementDemo()) || stage < 0) return stage;
+-            if (level02Demo()) return findUnique(order,"intro3")==stage+1 && findUnique(order,"level-03")==stage+2 ? stage : -1;
+-            if (this==DEMO_06) {
+-                return findUnique(order,"bonus_01")==stage+1 && findUnique(order,"intro17")==stage+2
+-                        && findUnique(order,"level-07")==stage+3 ? stage : -1;
+-            }
+-            int next = findUnique(order, this == CAMPAIGN_07 ? "intro18" : "level-27");
+-            if (next != stage + 1) return -1;
+-            if (this == CAMPAIGN_07 && findUnique(order, "level-08") != next + 1) return -1;
+-            return stage;
+-        }
+-    }
+-    static Entry request(String appId, String action, String token) {
+-        if (!PACKAGE.equals(appId) || !ACTION.equals(action) || token == null) return null;
+-        for (Entry entry : Entry.values()) if (entry.token.equals(token)) return entry;
+-        return null;
+-    }
+-    private static int findUnique(String[] order, String level) {
+-        int stage = -1;
+-        for (int i = 0; i < order.length; i++) {
+-            if (level.equals(order[i])) {
+-                if (stage >= 0) return -1;
+-                stage = i;
+-            }
+-        }
+-        return stage;
+-    }
+-    private ScenePreviewRoute() {}
+-}
+diff --git a/src/io/monazite/snakes/L02SettlementDemo.java b/src/io/monazite/snakes/L02SettlementDemo.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/L02SettlementDemo.java
++++ /dev/null
+@@ -1,55 +0,0 @@
+-package io.monazite.snakes;
+-
+-import java.util.Base64;
+-
+-/** Two exact original L02 control recordings, not prefilled victory state. */
+-final class L02SettlementDemo {
+-    static final String LEVEL="level-02";
+-    static final float STEP=1f/Game.HZ;
+-    private static final String EARLY="ATUBdwGiAawBzwHvAlwCywL2AyEDNwN4A+cEMgRIBHQ=";
+-    private static final String LATE="ATUBdwGiAawBzwHvAlwCywL2AyEDNwN4A+cEMgQ+BIoImgi7";
+-    // Final original active snapshots are checked after deterministic input; they are never written into Game.
+-    private static final int[][] CHECKS={{613,439,455,1,1,3246,2044,4,175,175,280},{1154,423,439,1,1,2870,1664,16,125,125,30}};
+-    interface Trace{void observe(int tick,Game game);}
+-    static void seek(Game g,boolean late,Trace observer) throws InterruptedException {
+-        check(LEVEL.equals(g.levelName) && g.n==16 && g.rawMode==2 && g.dirs==4
+-                && g.runtimeCamera==null && g.nativeOpeningBody()==null && g.wait && !g.done && g.score==0 && g.lives==3);
+-        int[] expected=CHECKS[late ? 1 : 0];
+-        int last=expected[0];
+-        byte[] tape=Base64.getDecoder().decode(late ? LATE : EARLY);
+-        check((tape.length&1)==0);
+-        for(int p=0, previous=133;p<tape.length;p+=2){
+-            int t=word(tape,p)>>>1;
+-            check(t>previous && t<=last);
+-            previous=t;
+-        }
+-        g.ordinaryCompletionEnabled=true;
+-        g.enableOriginalWhitePreview(LEVEL);
+-        g.enableL02SettlementDemo();
+-        g.runtimeCamera=new RuntimeCamera(g,g.levelCamera,0);
+-        OriginalLiveOpeningBody b=g.nativeOpeningBody();
+-        if(observer!=null)observer.observe(0,g);
+-        int p=0;
+-        for(int t=1;t<=last;t++){
+-            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L02 preview canceled");
+-            if(p<tape.length && (word(tape,p)>>>1)==t){
+-                check(!g.runtimeCamera.opening() && !g.done && !g.dying());
+-                g.turn((word(tape,p)&1)!=0 ? -1 : 1);
+-                p+=2;
+-            }
+-            g.stepRound(STEP,0,true);
+-            if(t>=134)g.runtimeCamera.update(g,STEP,0);
+-            check(g.nativeOpeningBody()==b && !g.over && !g.dying() && g.done==(t==last));
+-            if(observer!=null)observer.observe(t,g);
+-        }
+-        check(p==tape.length && g.completionActive() && g.completionScene.phase==0 && g.completionScene.updates==0
+-                && g.progress==expected[8] && g.score==expected[9] && g.completionScene.timeBonus==expected[10]
+-                && g.completionScene.showTimeBonus!=late
+-                && b.committedCell()==expected[1] && b.reservedCell()==expected[2] && b.headingRaw()==expected[3]
+-                && b.pendingRaw()==expected[4] && g.currentQ==expected[5] && b.progressQ14()==expected[6]
+-                && b.ringCursor()==expected[7]);
+-    }
+-    private static int word(byte[] bytes,int p){return ((bytes[p]&255)<<8)|(bytes[p+1]&255);}
+-    private static void check(boolean valid){if(!valid)throw new IllegalStateException("L02 verified path did not reach settlement");}
+-    private L02SettlementDemo(){}
+-}
+diff --git a/src/io/monazite/snakes/L06SettlementDemo.java b/src/io/monazite/snakes/L06SettlementDemo.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/L06SettlementDemo.java
++++ /dev/null
+@@ -1,51 +0,0 @@
+-package io.monazite.snakes;
+-
+-import java.util.Base64;
+-
+-/** Detached playback of one natural original L06 control sequence.
+- * No written pose or score and no widening to free play or other maps. */
+-final class L06SettlementDemo {
+-    static final String LEVEL="level-06_boss1";
+-    static final int CAMERA=0;
+-    static final float STEP=1f/Game.HZ;
+-    private static final int LAST=2068;
+-    private static final byte[] TURNS=Base64.getDecoder().decode("AToBQwFaAYEBmQG+AhICKgJLAnkClgKuAuQC9QMTAyIDSgNxA4kDrgPtBAUEIgQqBDsEWwRoBHAEjwSnBNwE5QUDBQwFIwVKBWAFhwXUBfQGIgYzBnkGiAbVBuQG9QcFBzIHOwdZB2AHeAefB7cH3AgyCEoIaQiXCLYIzAkCCRMJMwlCCWgJjwmnCc4KDQojCkIKSgpZCnkKhgqOCq8Kxwr6CwMLIwsqC0MLaAt+C6cL9AwSDEIMUQyXDKYM9Q0CDRMNIw1QDVkNeQ2ADZYNvw3VDfoOUA5mDocOtw7UDuoPIg8zD1EPYA+GD68PxQ/s");
+-    interface Trace {void observe(int tick,Game game);}
+-    private static int word(int i){return ((TURNS[i]&255)<<8)|(TURNS[i+1]&255);}
+-    static void seek(Game game,Trace trace) throws InterruptedException {
+-        check(LEVEL.equals(game.levelName) && game.rawMode==2 && game.n==32 && game.dirs==4
+-                && !game.done && game.wait && game.score==0 && game.lives==3
+-                && game.nativeOpeningBody()==null && game.runtimeCamera==null);
+-        game.ordinaryCompletionEnabled=true;
+-        game.enableOriginalWhitePreview(LEVEL);
+-        game.enableL06SettlementDemo();
+-        game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,CAMERA);
+-        OriginalLiveOpeningBody actor=game.nativeOpeningBody();
+-        if(trace!=null)trace.observe(0,game);
+-        int read=0, previous=133;
+-        for(int i=0;i<TURNS.length;i+=2) {
+-            int time=word(i)>>>1;
+-            check(time>previous && time<=LAST);
+-            previous=time;
+-        }
+-        for(int t=1;t<=LAST;t++){
+-            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L06 preview canceled");
+-            if(read<TURNS.length && (word(read)>>>1)==t){
+-                check(!game.runtimeCamera.opening() && !game.done && !game.dying());
+-                game.turn((word(read)&1)!=0 ? -1 : 1);
+-                read+=2;
+-            }
+-            game.stepRound(STEP,CAMERA,true);
+-            if(t>=134)game.runtimeCamera.update(game,STEP,CAMERA);
+-            check(game.nativeOpeningBody()==actor && !game.over && !game.dying() && game.done==(t==LAST));
+-            if(trace!=null)trace.observe(t,game);
+-        }
+-        check(read==TURNS.length && game.completionActive() && game.completionScene.phase==0
+-              && game.completionScene.updates==0 && game.progress==3000 && game.score==37565 && game.letters!=63
+-              && actor.committedCell()==1137 && actor.reservedCell()==1105
+-              && actor.headingRaw()==2 && actor.pendingRaw()==2
+-              && game.currentQ==4494 && actor.progressQ14()==2340 && actor.ringCursor()==24);
+-    }
+-    private static void check(boolean ok){if(!ok)throw new IllegalStateException("L06 verified path did not reach settlement");}
+-    private L06SettlementDemo(){}
+-}
+diff --git a/src/io/monazite/snakes/L26SettlementDemo.java b/src/io/monazite/snakes/L26SettlementDemo.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/L26SettlementDemo.java
++++ /dev/null
+@@ -1,118 +0,0 @@
+-package io.monazite.snakes;
+-
+-import java.util.Arrays;
+-import java.util.Base64;
+-
+-/** Skips display of a verified L26 playthrough, not the actual settlement state. */
+-final class L26SettlementDemo {
+-    static final String LEVEL = "level-26";
+-    static final int CAMERA = 0;
+-    static final float STEP = 1f / Game.HZ;
+-    private static final int LAST = 1561;
+-    // 480 transition records of the original L26 natural-input witness. Each
+-    // big-endian u16 stores (tick << 3) | held. No positions, actor fields or
+-    // summary values are loaded into the Game. See private parity gate.
+-    private static final String INPUT_CHANGES =
+-        "AAAENgQ8BGgEfASABJQEmASsBLIEuATEBMgE5AToBPwFAAUUBRgFLAUwBUQFSAVcBWAFdAV4BYwFkAWkBagFsQW8BcAF1AXYBewF8AX6BgQGCAYcBiAGNAY4BzIHOAdpB3AHhAeIB5wHoAe0B7gH1AfYB+wH8AgECAgIHAggCCkINAg4CEwIUAhkCGgJAQkICRwJIAk0CTgJTglQCWQJaAl8CYAJlAmYCawJsAqSCpgKrAqwCsQKyArRCtwK4Ar0CvgLDAsQC8QLyAvcC+AL9Av4DAwMEQwYDCQMKAw8DEAMVAxYDIQMiAycDKAMtAy4DMwM0AzlDOgM/A0ADRwNIA02DTgNTA1QDWQNaA18DYAOxA7IDtwO4A70DvgPDA8QDyQPKA88D0APVA9YD20PcA+MD5APpg+oD7IPvA/BD8gP1A/YD+wP8BAEEAoQEBAcECAQNBA4EEwQUBBkEGgQfBCAEJYQmBCsELAQxBDIENwQ4BD0EPgRDhEQESQRKBE8EUARVBFYEWwRcBGCEYwRkBGkEagRsRG8EcAR1BHYEewR8BNcE2ATdBN4E4wTkBOZE6QTqBQEFAgUHBQhFCgUNBQ4FEwUUBRmFGgUfBSAFJQUmBSsFLAUxBTIFe4V8BYEFggWHBYgFjQWORZAFkwWUBZkFmgWfBaAFpUWmBasFrAWxBbIFtwW4BgsGDAYORhEGEgYXBhgGHQYeBiMGJAZfBmAGZwZoBm0GbgZzBnQGeQZ6Bn8GgAaFBoYGi0aMBpEGkgaXBpgGnQaeBqMGpAapBqoGrEavBrAGtQa2BrsGvAbBBsKGxAbHBsgGzQbOBtMG1AbWRtgG3wbgBuUG5gbtBu4G8IbzBvQG+Qb6Bv8HAAcFBwYHC4cMBxEHEgcXBxgHHQceByMHJAcpByoHLwcwBzUHNgc7BzwHQQdCB0cHSAdNB04Hewd8B4EHggeHB4gHjQeOB5MHlAemh6gHuEe6B8RHxgfpB+oH7wfwB/VH9gg8SD4IdEh2CJCIlgiaiLIItIi2CMSIxgkaSRwJfkmACfUJ9gn7CfwKAQoCCgdKCAqFCoYKjQqOCpMKlAqZCpoKnEqfCqALBIsGCxMLFAsZCxoLHwsgCyKLJQsmCy0LLgszCzQLOQs6Cz8LQAtFC0YLSEtLC0wLUQtSC1cLWAtai10LXgtjC2QLaQtqC6aLqAu0S7YLvQu+C8MLxAvJC8oLzwvQC9UL1gvbC9wL4QviC+RL5wvoC+0L7gvzC/QMGkwcDCEMIgwnDCgMLYwuDDM";
+-    private static final int[] INPUT_BITS = {0,1,2};
+-    private static final int[] OWNER = {TouchControls.keyOwner(1),TouchControls.keyOwner(2),TouchControls.keyOwner(3)};
+-
+-    interface Trace { void observe(int tick, Game game); }
+-
+-    /** Detached game uses silent audio while calculation runs off the UI thread. */
+-    static final class AudioGate implements Game.Audio {
+-        private final Game.Audio live;
+-        private boolean audible;
+-        private int completionRequests;
+-        AudioGate(Game.Audio live){this.live=live;}
+-        @Override public void play(String id) {
+-            if(audible) live.play(id);
+-            else if("level_complete2_1".equals(id)) completionRequests++;
+-        }
+-        @Override public void stop(String id) {if(audible) live.stop(id);}
+-        boolean ready(){return !audible && completionRequests==1;}
+-        void beginVisible() {
+-            if(!ready())throw new IllegalStateException("missing natural L26 victory cue");
+-            audible=true;
+-            live.play("level_complete2_1");
+-        }
+-    }
+-
+-    static void seek(Game game, Trace trace) throws InterruptedException {
+-        verify(LEVEL.equals(game.levelName) && game.rawMode==7 && game.n==64 && game.dirs==4
+-                && game.doubleSided && game.wait && !game.done && game.score==0 && game.lives==3
+-                && game.nativeOpeningBody()==null && game.runtimeCamera==null);
+-        byte[] keys=Base64.getDecoder().decode(INPUT_CHANGES);
+-        verify(keys.length==960 && word(keys,0)==0);
+-        int previous=0;
+-        for(int p=2;p<keys.length;p+=2){
+-            int w=word(keys,p), when=w>>>3;
+-            verify(when>previous && when<=LAST && (w&7)!=3 && (w&7)!=7);
+-            previous=when;
+-        }
+-        verify(previous==LAST);
+-        game.ordinaryCompletionEnabled=true;
+-        game.enableOriginalWhitePreview(LEVEL);
+-        game.enableL26HeldTrial();
+-        game.runtimeCamera=new RuntimeCamera(game, game.levelCamera, CAMERA);
+-        final OriginalLiveOpeningBody actor=game.nativeOpeningBody();
+-        if(trace!=null)trace.observe(0,game);
+-        TouchControls physical=new TouchControls();
+-        int p=2, held=0;
+-        for(int t=1;t<=LAST;t++) {
+-            if(Thread.currentThread().isInterrupted())throw new InterruptedException("L26 preview canceled");
+-            int newHeld=held;
+-            if(p<keys.length && word(keys,p)>>>3==t){
+-                newHeld=word(keys,p)&7;
+-                p+=2;
+-            }
+-            TouchControls.Action oldSpeed=physical.speed();
+-            int changes=held^newHeld;
+-            for(int j:INPUT_BITS)if((changes&held&(1<<j))!=0)physical.release(OWNER[j]);
+-            applySpeed(game,physical,oldSpeed);
+-            for(int j:INPUT_BITS)if((changes&newHeld&(1<<j))!=0){
+-                // Preserve normal PLAY's pre-input gate and original frame order.
+-                verify(!game.runtimeCamera.opening() && !game.done && !game.dying());
+-                if(j==2){
+-                    oldSpeed=physical.speed();
+-                    if(physical.press(OWNER[j],TouchControls.Action.BOOST)){
+-                        game.wait=false;
+-                        applySpeed(game,physical,oldSpeed);
+-                    }
+-                }else{
+-                    int dir=j==0?1:-1;
+-                    if(game.face(actor.committedCell())==0)dir=-dir;
+-                    game.turn(dir,OWNER[j]);
+-                }
+-            }
+-            held=newHeld;
+-            game.l26CaptureSpeed(physical.speed());
+-            game.stepRound(STEP,CAMERA,true);
+-            if(t>=134)game.runtimeCamera.update(game,STEP,CAMERA);
+-            verify(game.nativeOpeningBody()==actor && !game.over && !game.dying() && (game.done==(t==LAST)));
+-            if(trace!=null)trace.observe(t,game);
+-        }
+-        verify(p==keys.length && held==4 && game.completionActive() && game.completionScene.phase==0
+-                && game.completionScene.updates==0 && game.progress==18000 && game.score==156265
+-                && game.currentQ==7888 && game.targetQ==4607 && game.fuel==65 && actor.ringCursor()==60
+-                && actor.progressQ14()==3812 && actor.headingRaw()==8 && actor.pendingRaw()==8
+-                && Arrays.equals(actor.poseQ12(),new int[]{74681,4096,24576}));
+-        physical.clear();
+-        game.boost=false;
+-        game.brake=false;
+-        game.peek=0;
+-        game.clearTurns(); // identical visible input barrier to a naturally won Game; L26 history stays untouched.
+-    }
+-    private static void applySpeed(Game game,TouchControls physical,TouchControls.Action oldSpeed){
+-        TouchControls.Action speed=physical.speed();
+-        if(speed!=oldSpeed){
+-            game.boost=speed==TouchControls.Action.BOOST;
+-            game.brake=speed==TouchControls.Action.SLOW;
+-        }
+-    }
+-    private static int word(byte[] bytes,int p){return ((bytes[p]&255)<<8)|(bytes[p+1]&255);}
+-    private static void verify(boolean valid){
+-        if(!valid)throw new IllegalStateException("L26 victory checkpoint does not match the verified input route");
+-    }
+-    private L26SettlementDemo(){}
+-}
+diff --git a/src/io/monazite/snakes/TouchProbe.java b/src/io/monazite/snakes/TouchProbe.java
+deleted file mode 100644
+--- a/src/io/monazite/snakes/TouchProbe.java
++++ /dev/null
+@@ -1,116 +0,0 @@
+-package io.monazite.snakes;
+-
+-import android.os.SystemClock;
+-import android.util.Log;
+-import android.view.InputDevice;
+-import android.view.MotionEvent;
+-
+-/** Optional debuggable APK driver. It uses the Android Activity dispatch entry. */
+-final class TouchProbe {
+-  final Main.Hud hud;
+-  final long down=SystemClock.uptimeMillis();
+-  long eventDelta;
+-  TouchProbe(Main.Hud hud){this.hud=hud;}
+-
+-  private float[] point(float fx,float fy){
+-    // The interaction field deliberately exceeds the clipped render canvas.
+-    TouchControls.Field area=TouchControls.field(hud.W,hud.H,hud.H-108);
+-    return new float[]{hud.viewport.left+(area.x+area.w*fx)*hud.unit,
+-        hud.viewport.top+(area.y+area.h*fy)*hud.unit};
+-  }
+-
+-  private void send(int action,int index,int[] ids,float[]... locations){
+-    MotionEvent.PointerProperties[] props=new MotionEvent.PointerProperties[ids.length];
+-    MotionEvent.PointerCoords[] coords=new MotionEvent.PointerCoords[ids.length];
+-    int[] origin=new int[2];hud.getLocationOnScreen(origin);
+-    for(int i=0;i<ids.length;i++){
+-      props[i]=new MotionEvent.PointerProperties();
+-      props[i].id=ids[i]; props[i].toolType=MotionEvent.TOOL_TYPE_FINGER;
+-      coords[i]=new MotionEvent.PointerCoords();
+-      coords[i].x=locations[i][0]+origin[0]; coords[i].y=locations[i][1]+origin[1];
+-      coords[i].pressure=1; coords[i].size=1;
+-    }
+-    MotionEvent event=MotionEvent.obtain(down,down+eventDelta,
+-        action|(index<<MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+-        ids.length,props,coords,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0);
+-    try { need(((Main)hud.getContext()).dispatchTouchEvent(event),"Activity did not accept action "+action); }
+-    finally { event.recycle(); }
+-  }
+-
+-  private static void need(boolean valid,String what){
+-    if(!valid)throw new IllegalStateException("touch probe: "+what);
+-  }
+-
+-  static void exercise(Main host,Game g,int test){
+-    synchronized(host){
+-      need(host.game==g&&host.screen==Main.PLAY&&g.wait&&g.queue==0,"not a fresh ready game");
+-      TouchProbe d=new TouchProbe(host.hud);
+-      int[] p={11}, q={23}, both={11,23};
+-      if(test==5||test==6){
+-        boolean left=test==5;
+-        float[] key=d.point(left?.05f:.95f,.60f);
+-        d.send(MotionEvent.ACTION_DOWN,0,p,key);
+-        need(!g.wait&&g.queue==(left?1:-1)&&g.queueOwner==11,"outer direct-touch area did not steer on press");
+-        d.send(MotionEvent.ACTION_UP,0,p,key);
+-        need(g.second==0,"direct touch repeated a turn on release");
+-        g.clearTurns();
+-        for(float band:new float[]{.10f}){
+-          float[] side=d.point(left?.15f:.85f,band);
+-          d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,side);
+-          need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"brief side DOWN already activated hold");
+-          d.eventDelta+=79;d.send(MotionEvent.ACTION_UP,0,p,side);
+-          need(g.queue==(left?1:-1)&&g.second==0&&g.queueOwner==11,"short reserved side tap lost or repeated");
+-          g.clearTurns();
+-          d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,side);
+-          d.eventDelta+=40;d.send(MotionEvent.ACTION_CANCEL,0,p,side);
+-          need(g.queue==0&&!g.boost&&!g.brake&&g.peek==0,"cancelled side tap executed");
+-        }
+-        float[] lower=d.point(left?.22f:.78f,.86f), corner=d.point(left?.08f:.92f,.86f);
+-        d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,lower);
+-        need(g.queue==(left?1:-1)&&g.second==0,"lower inner steering was not immediate");
+-        d.eventDelta+=30;d.send(MotionEvent.ACTION_UP,0,p,corner);
+-        need(g.queue==(left?1:-1)&&g.second==0,"dragged release became a speed/second turn");
+-        g.clearTurns();
+-        d.eventDelta+=20;d.send(MotionEvent.ACTION_DOWN,0,p,corner);
+-        d.eventDelta+=79;d.send(MotionEvent.ACTION_UP,0,p,corner);
+-        need(g.queue==0&&g.second==0&&!g.boost&&!g.brake,"short speed corner fired an action");
+-        Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch outer_direct_touch=1 side_tap=1 side_cancel=1");
+-        return;
+-      }
+-      boolean hard=test==1, left=test==2||test==4;
+-      float[] modifier=hard?d.point(.50f,.46f):d.point(.92f,.83f);
+-      float[] steer=d.point(left?.17f:.83f,.46f);
+-      d.send(MotionEvent.ACTION_DOWN,0,p,modifier);
+-      if(!hard){
+-        need(!g.boost&&g.queue==0,"held speed was applied during tap window");
+-        d.eventDelta=TouchControls.SIDE_HOLD_MS;
+-        host.hud.activateSideHold(11,host.hud.playTouches.get(11));
+-      }
+-      need(hard?host.controls.hard():g.boost,"first pointer did not hold its own action");
+-      d.send(MotionEvent.ACTION_POINTER_DOWN,1,both,modifier,steer);
+-      need(g.queue==(hard?-2:left?1:-1)&&g.queueOwner==23,"touch-down did not steer with the first sampled modifier");
+-      if(hard){
+-        d.send(MotionEvent.ACTION_POINTER_UP,0,both,modifier,steer);
+-        need(!host.controls.hard(),"Hard stuck after its own finger lifted");
+-        d.send(MotionEvent.ACTION_UP,0,q,steer);
+-        need(g.dirs==6&&g.queue==-2&&g.queueOwner==23&&g.second==0,"Hard was not sampled on DOWN or duplicated on UP");
+-      }else{
+-        d.send(MotionEvent.ACTION_POINTER_UP,1,both,modifier,steer);
+-        need(g.boost&&g.queue==(left?1:-1)&&g.queueOwner==23,
+-            "steering release lost boost or misrouted direction");
+-        if(test==4){
+-          // Cancel must drop touch-owned pending input but preserve a separately queued key.
+-          g.turn(-1,TouchControls.keyOwner(22));
+-          d.send(MotionEvent.ACTION_CANCEL,0,p,modifier);
+-          need(!g.boost&&!g.brake&&g.peek==0&&g.queue==(left?1:-1)&&g.queueOwner==23
+-               &&g.second==-1&&g.secondOwner==TouchControls.keyOwner(22),
+-              "CANCEL left a hold or erased a completed turn");
+-        }else{
+-          d.send(MotionEvent.ACTION_UP,0,p,modifier);
+-          need(!g.boost&&g.queue==(left?1:-1),"own release altered another completed turn");
+-        }
+-      }
+-      Log.i("SnakesProbeInput","PASS scenario="+test+" entry=activity_dispatch distinct_ids=11,23");
+-    }
+-  }
+-}

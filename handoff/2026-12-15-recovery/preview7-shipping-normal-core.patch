@@ -1,0 +1,927 @@
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -75,26 +75,15 @@
+     volatile int camera;
+     int chapter;
+     String[] english;
+-    private boolean explicitNativeOpeningPreview;
+-    private ScenePreviewRoute.Entry previewEntry;
+-    private boolean launchingPreviewEntry;
+-    private boolean launchingLegacyProbe;
+-    private Thread settlementDemoWorker;
+-    private FrameLayout settlementDemoFrame;
+-    private android.widget.TextView settlementDemoMessage;
+-    private Game settlementDemoReady;
+-    private L26SettlementDemo.AudioGate settlementDemoAudio;
+-    private boolean settlementDemoVisible, settlementDemoArrived, settlementDemoFinished;
+-    private int settlementDemoStart=-1;
+-    int frameProbeCase;
+-    volatile Game frameProbeGame;
++    // Scene retains legacy private diagnostic readers, but shipping has no writer or entry.
++    static final int frameProbeCase = 0;
++    static final Game frameProbeGame = null;
+     Game game;
+     GLSurfaceView gl;
+     Hud hud;
+     int index;
+     String language;
+     String[] languages;
+-    int multiTouchProbe;
+     boolean music;
+     String[] order;
+     int page;
+@@ -107,11 +96,10 @@
+     private Game presentationGame;
+     private long presentationWorldStamp;
+     private long previousWorldNs;
+-    boolean renderProbe;
+     int returnTo;
+     boolean running;
+     Scene scene;
+-    SceneFrameCadence frameCadence;
++    volatile SceneFrameCadence frameCadence;
+     volatile int screen;
+     int selection;
+     boolean sfx;
+@@ -171,15 +159,8 @@
+         }
+     };
+ 
+-    static boolean nativeOpeningPreviewLevel(String str) {
+-        if ("level-01".equals(str) || "level-03".equals(str) || "level-20".equals(str)) {
+-            return NATIVE_OPENING_PREVIEW_BUILD;
+-        }
+-        return false;
+-    }
+-
+     long presentationElapsed(Game game) {
+-        if (this.screen != PLAY || !this.running || this.renderProbe || game != this.presentationGame || game.runtimeCamera != this.presentationCamera || this.presentationWorldStamp == 0) {
++        if (this.screen != PLAY || !this.running || game != this.presentationGame || game.runtimeCamera != this.presentationCamera || this.presentationWorldStamp == 0) {
+             return -1L;
+         }
+         return Math.max(0L, System.nanoTime() - this.presentationWorldStamp);
+@@ -187,7 +168,7 @@
+ 
+     // Timings for the opt-in build only. Existing Main monitor owns recorder state.
+     boolean cadenceEligible(Game g) {
+-        return running && screen == PLAY && !renderProbe && frameProbeGame == null
++        return running && screen == PLAY
+             && g != null && !g.bonus && !g.training && !g.ending
+             && g.runtimeCamera != null && !g.runtimeCamera.opening()
+             && !g.launching && !g.wait && !g.done && !g.over && !g.dying()
+@@ -208,9 +189,8 @@
+     int sceneScreen() { return showingSisEpilogue() ? PLAY : this.screen; }
+ 
+     private boolean worldActive() {
+-        if (showingSisEpilogue()) return this.running && !this.renderProbe && !this.game.epilogue.finished();
+-        if (settlementDemoFinished) return false;
+-        if (this.running && this.screen == PLAY && this.game != null && !this.renderProbe && !this.game.over) {
++        if (showingSisEpilogue()) return this.running && !this.game.epilogue.finished();
++        if (this.running && this.screen == PLAY && this.game != null && !this.game.over) {
+             if (this.game.completionActive()) {
+                 return NATIVE_OPENING_PREVIEW_BUILD;
+             }
+@@ -311,19 +291,10 @@
+         boolean zDying = game.dying();
+         boolean z = game.done;
+         OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
+-        boolean z2 = NATIVE_OPENING_PREVIEW_BUILD;
+         boolean z3 = originalRespawnTimeline != null && game.respawn.state == PAUSE;
+         int i = this.camera;
+-        if (this.multiTouchProbe != 0) {
+-            z2 = false;
+-        }
+         if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
+-        game.stepRound(f, i, z2);
+-        if (settlementDemoArrived && !settlementDemoFinished && game.runtimeCamera!=null
+-                && !game.runtimeCamera.opening()) {
+-            settlementDemoFinished=true;
+-            showSettlementDemoEnd();
+-        }
++        game.stepRound(f, i, true);
+         if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
+             reloadDeathAttempt(game);
+         } else {
+@@ -342,31 +313,16 @@
+         gameLoad.enableOriginalWhitePreview(str);
+         gameLoad.runtimeCamera = new RuntimeCamera(gameLoad, gameLoad.levelCamera, this.camera);
+         clearInput();
+-        if (this.frameProbeGame == game) {
+-            this.frameProbeGame = gameLoad;
+-        }
+         this.game = gameLoad;
+     }
+ 
+     private boolean advanceOrdinaryCampaign() {
+         Game game = this.game;
+-        if (this.screen != PLAY || !this.running || this.practice || this.renderProbe || game == null || game.over || game.dying() && !game.nativeBonusSettlementEnabled() || !game.done || game.training || game.ending || game.completionScene == null
++        if (this.screen != PLAY || !this.running || this.practice || game == null || game.over || game.dying() && !game.nativeBonusSettlementEnabled() || !game.done || game.training || game.ending || game.completionScene == null
+                 || game.bonus && !game.completionScene.bonusSettlement() || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
+             return false;
+         }
+-        if (isSettlementDemo()) {
+-            if (settlementDemoArrived || this.index!=settlementDemoStart
+-                    || !this.previewEntry.level.equals(game.levelName)
+-                    || this.previewEntry.findStart(this.order)!=this.index) return false;
+-            if (this.previewEntry==ScenePreviewRoute.Entry.DEMO_06 && game.letters==63) return false;
+-            settlementDemoArrived=true;
+-        }
+         next();
+-        String tutorial=isSettlementDemo() ? this.previewEntry.expectedDemoTutorial() : null;
+-        if (tutorial!=null && !settlementDemoFinished && this.screen==INTRO && tutorial.equals(this.order[this.index])) {
+-            settlementDemoFinished=true;
+-            showSettlementDemoEnd();
+-        }
+         return NATIVE_OPENING_PREVIEW_BUILD;
+     }
+ 
+@@ -500,14 +456,12 @@
+ 
+     @Override // android.app.Activity
+     public void onCreate(Bundle bundle) {
+-        String stringExtra;
+         super.onCreate(bundle);
+         int i = Build.VERSION.SDK_INT;
+         if (i >= 30) {
+             getWindow().setDecorFitsSystemWindows(false);
+         }
+         int i2 = Build.VERSION.SDK_INT;
+-        boolean z = NATIVE_OPENING_PREVIEW_BUILD;
+         if (i2 >= 28) {
+             WindowManager.LayoutParams attributes = getWindow().getAttributes();
+             attributes.layoutInDisplayCutoutMode = PLAY;
+@@ -515,11 +469,7 @@
+         }
+         immersive();
+         getWindow().addFlags(128);
+-        if (ScenePreviewRoute.PACKAGE.equals(getPackageName())) {
+-            this.previewEntry = ScenePreviewRoute.request(getPackageName(), getIntent().getAction(),
+-                    getIntent().getStringExtra(ScenePreviewRoute.EXTRA));
+-        }
+-        this.prefs = getSharedPreferences(this.previewEntry == null ? "snakes" : this.previewEntry.prefsName(), MENU);
++        this.prefs = getSharedPreferences("snakes", MODE_PRIVATE);
+         this.language = this.prefs.getString("language", "31");
+         this.english = read("lang/01");
+         this.strings = read("lang/" + this.language);
+@@ -571,13 +521,6 @@
+             });
+             this.gl.setPreserveEGLContextOnPause(NATIVE_OPENING_PREVIEW_BUILD);
+             this.scene = new Scene(this);
+-            if ((getApplicationInfo().flags & INTRO) != 0 && getIntent().getBooleanExtra("probe_frame_perf", false) && getIntent().getIntExtra("probe_ticks", -1) < 0 && !getIntent().getBooleanExtra("probe_select", false) && getIntent().getIntExtra("probe_multitouch", MENU) == 0) {
+-                this.scene.framePerfProbe = new SceneFramePerfProbe();
+-            }
+-            if (this.previewEntry != null && !this.previewEntry.settlementDemo()
+-                && getIntent().getBooleanExtra(SceneFrameCadence.EXTRA, false)) {
+-                this.frameCadence = new SceneFrameCadence();
+-            }
+             this.gl.setRenderer(this.scene);
+             this.gl.setRenderMode(MENU);
+             this.hud = new Hud();
+@@ -594,41 +537,6 @@
+             });
+             setContentView(frameLayout);
+             frameLayout.requestApplyInsets();
+-            if (this.previewEntry != null) {
+-                if (!(this.previewEntry.settlementDemo() ? startSettlementDemo(frameLayout) : startScenePreview())) {
+-                    android.widget.Toast.makeText(this, "此预览的关卡数据不完整", android.widget.Toast.LENGTH_LONG).show();
+-                    finish();
+-                }
+-                return;
+-            }
+-            if ((getApplicationInfo().flags & INTRO) != 0 && (stringExtra = getIntent().getStringExtra("probe_level")) != null) {
+-                for (int i5 = MENU; i5 < this.order.length; i5 += PLAY) {
+-                    if (this.order[i5].equals(stringExtra) && !stringExtra.startsWith("intro") && !stringExtra.equals("level-37")) {
+-                        this.camera = Math.max(MENU, Math.min(SELECT, getIntent().getIntExtra("probe_camera", MENU)));
+-                        boolean booleanExtra = getIntent().getBooleanExtra("probe_select", false);
+-                        int intExtra = getIntent().getIntExtra("probe_ticks", -1);
+-                        this.explicitNativeOpeningPreview = !booleanExtra && intExtra < 0 && nativeOpeningPreviewLevel(stringExtra)
+-                            && getIntent().getBooleanExtra("native_opening_preview", false);
+-                        launchLegacyProbeRound(i5, booleanExtra);
+-                        this.frameProbeCase = Math.max(MENU, getIntent().getIntExtra("probe_case", MENU));
+-                        this.multiTouchProbe = Math.max(MENU, Math.min(HELP, getIntent().getIntExtra("probe_multitouch", MENU)));
+-                        if (intExtra < 0 && !booleanExtra) {
+-                            z = false;
+-                        }
+-                        this.renderProbe = z;
+-                        if (this.renderProbe && this.game.runtimeCamera != null) {
+-                            for (int i6 = MENU; i6 < Math.min(133, intExtra); i6 += PLAY) {
+-                                this.game.runtimeCamera.update(this.game, 0.046920877f, this.camera);
+-                            }
+-                        }
+-                        if (this.frameProbeCase != 0) {
+-                            this.frameProbeGame = this.game;
+-                            return;
+-                        }
+-                        return;
+-                    }
+-                }
+-            }
+         } catch (IOException e) {
+             throw new IllegalStateException(e);
+         }
+@@ -715,13 +623,7 @@
+       gl.onResume();
+       hud.last = 0;
+       hud.invalidate();
+-      if (!isSettlementDemo()) tune(track);
+-      else if (settlementDemoReady != null) publishSettlementDemo();
+-      else if (settlementDemoVisible && !settlementDemoFinished) {
+-        tune(track);
+-        if (game.completionActive() && game.completionScene.scoreCueActive()) gameSound.play("score1_2");
+-        syncWorldClock();
+-      }
++      tune(track);
+     }
+ 
+     @Override // android.app.Activity
+@@ -730,8 +632,7 @@
+         running = false;
+         if (frameCadence != null) frameCadence.finishWindow();
+         stopWorldClock();
+-        if (isSettlementDemo()) this.completionScoreAudio.clear(this.completionScoreStreams);
+-        else if (screen == PLAY) pauseGame();
++        if (screen == PLAY) pauseGame();
+       }
+       tune(track);
+       gl.onPause();
+@@ -740,8 +641,6 @@
+ 
+     @Override // android.app.Activity
+     protected void onDestroy() {
+-        if (settlementDemoWorker != null) settlementDemoWorker.interrupt();
+-        settlementDemoReady=null;
+         stopWorldClock();
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.sound.release();
+@@ -752,7 +651,7 @@
+     }
+ 
+     void save() {
+-        if (!isSettlementDemo() && !this.practice) {
++        if (!this.practice) {
+             this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask).apply();
+         }
+     }
+@@ -775,166 +674,38 @@
+         open(i);
+     }
+ 
+-    private boolean isSettlementDemo() {
+-        return this.previewEntry!=null && this.previewEntry.settlementDemo();
+-    }
+-
+-    private boolean startSettlementDemo(FrameLayout frame) {
+-        final int start=this.previewEntry.findStart(this.order);
+-        if (start<0) return false;
+-        final ScenePreviewRoute.Entry entry=this.previewEntry;
+-        final boolean l06=entry==ScenePreviewRoute.Entry.DEMO_06;
+-        settlementDemoStart=start;
+-        settlementDemoFrame=frame;
+-        settlementDemoMessage=new android.widget.TextView(this);
+-        settlementDemoMessage.setText("正在准备第 "+entry.demoChapter()+" 关过关演示…");
+-        settlementDemoMessage.setTextColor(Color.WHITE);
+-        settlementDemoMessage.setBackgroundColor(Color.BLACK);
+-        settlementDemoMessage.setGravity(android.view.Gravity.CENTER);
+-        settlementDemoMessage.setTextSize(18f);
+-        settlementDemoMessage.setClickable(true);
+-        frame.addView(settlementDemoMessage,new FrameLayout.LayoutParams(-1,-1));
+-        final L26SettlementDemo.AudioGate audio=new L26SettlementDemo.AudioGate(this.gameSound);
+-        settlementDemoWorker=new Thread(() -> {
+-            try {
+-                // The reference input replay uses deterministic original-route choices.
+-                Game prepared=load(entry.level, new Random(0) {
+-                    @Override public int nextInt(int bound){return 0;}
+-                }, audio);
+-                if (entry.level02Demo()) L02SettlementDemo.seek(prepared,entry==ScenePreviewRoute.Entry.DEMO_02_LATE,null);
+-                else if (l06) L06SettlementDemo.seek(prepared,null);
+-                else L26SettlementDemo.seek(prepared,null);
+-                if (!audio.ready()) throw new IllegalStateException("settlement demo missing victory cue");
+-                runOnUiThread(() -> {
+-                    if (isFinishing() || isDestroyed()) return;
+-                    settlementDemoAudio=audio;
+-                    settlementDemoReady=prepared;
+-                    if (running) publishSettlementDemo();
+-                });
+-            } catch(InterruptedException canceled) {
+-                Thread.currentThread().interrupt();
+-            } catch(RuntimeException failed) {
+-                Log.e("Snakes","settlement demo checkpoint rejected",failed);
+-                runOnUiThread(() -> {
+-                    if (isFinishing() || isDestroyed()) return;
+-                    settlementDemoMessage.setText("演示校验未通过，点此返回");
+-                    settlementDemoMessage.setOnClickListener(view -> finish());
+-                });
+-            }
+-        },"Snakes-settlement-preparation");
+-        settlementDemoWorker.start();
+-        return true;
+-    }
+-
+-    private synchronized void publishSettlementDemo() {
+-        if (!running || settlementDemoVisible || settlementDemoReady==null || isFinishing() || isDestroyed()) return;
+-        stopWorldClock();
+-        clearInput();
+-        this.game=settlementDemoReady;
+-        settlementDemoReady=null;
+-        this.practice=false; // authored automatic handoff; save() is separately blocked.
+-        this.camera=L26SettlementDemo.CAMERA;
+-        this.screen=PLAY;
+-        this.index=settlementDemoStart;
+-        this.chapter=this.previewEntry.demoChapter();
+-        settlementDemoVisible=true;
+-        this.hud.last=0L;
+-        settlementDemoFrame.removeView(settlementDemoMessage);
+-        settlementDemoMessage=null;
+-        tune(this.tracks[(this.chapter-1)%6+1]);
+-        settlementDemoAudio.beginVisible();
+-        this.hud.invalidate();
+-        this.gl.requestRender();
+-        syncWorldClock();
+-    }
+-
+-    private void showSettlementDemoEnd() {
+-        android.widget.TextView end=new android.widget.TextView(this);
+-        end.setText("演示结束 · 点击返回列表");
+-        end.setTextColor(Color.WHITE);
+-        end.setTextSize(16f);
+-        end.setGravity(android.view.Gravity.CENTER);
+-        end.setBackgroundColor(0xff18182b);
+-        int h=Math.round(52*getResources().getDisplayMetrics().density);
+-        FrameLayout.LayoutParams params=new FrameLayout.LayoutParams(-1,h,android.view.Gravity.BOTTOM);
+-        params.bottomMargin=this.hud.safeBottom;
+-        end.setOnClickListener(view -> finish());
+-        settlementDemoFrame.addView(end,params);
+-    }
+-
+-    private boolean startScenePreview() {
+-        if (this.previewEntry == null) return false;
+-        int start = this.previewEntry.findStart(this.order);
+-        if (start < 0) return false;
+-        this.launchingPreviewEntry = true;
+-        try {
+-            begin(start, false, !this.previewEntry.campaign());
+-        } finally {
+-            this.launchingPreviewEntry = false;
+-        }
+-        return true;
+-    }
+-
+-    private void configureStandalonePreview(Game attempt, String level, boolean legacyDebuggable) {
++    private void configureCampaignOpening(Game attempt, String level) {
+         if (attempt.bonus) {
+-            if (!this.renderProbe && this.multiTouchProbe==0 && attempt.supportsNativeBonusSettlement()) {
+-                attempt.enableAuditedBonusSettlement();
+-            }
++            if (attempt.supportsNativeBonusSettlement()) attempt.enableAuditedBonusSettlement();
+             return;
+         }
+         if (attempt.training || attempt.ending) return;
+-        boolean explicit = this.launchingPreviewEntry && this.previewEntry != null
+-                && this.previewEntry.level.equals(level);
+-        if (explicit && this.previewEntry.campaign() && !this.practice && attempt.ordinaryCompletionEnabled) {
+-            if (this.previewEntry == ScenePreviewRoute.Entry.CAMPAIGN_07) attempt.enableL07CompletionTrial();
+-            else attempt.enableL26HeldTrial();
+-        } else if (explicit && this.previewEntry.squareOpening() && this.practice) {
+-            attempt.enableAuditedSquareOpeningTrial();
+-            attempt.ordinaryCompletionEnabled = false;
+-        } else if (!explicit && !this.practice && !this.renderProbe && this.multiTouchProbe==0
+-                && attempt.supportsAuditedMode3Settlement()) {
++        if (!this.practice && attempt.ordinaryCompletionEnabled
++                && "level-07".equals(level) && orderAt(1, "intro18") && orderAt(2, "level-08")) {
++            attempt.enableL07CompletionTrial();
++        } else if (!this.practice && attempt.ordinaryCompletionEnabled
++                && "level-26".equals(level) && orderAt(1, "level-27")) {
++            attempt.enableL26HeldTrial();
++        } else if (!this.practice && attempt.supportsAuditedMode3Settlement()) {
+             attempt.enableAuditedTimedMode3Settlement();
+-        } else if (!this.practice && attempt.ordinaryCompletionEnabled && "level-01".equals(level)
+-                && (legacyDebuggable || normalFlatOpening(attempt))) {
+-            // This authored path has a natural state6 witness. Use the
+-            // timed owner once, before the generic ordinary opening fallback.
++        } else if (!this.practice && attempt.ordinaryCompletionEnabled
++                && "level-01".equals(level) && supportsFlatNativeRound(attempt)) {
+             attempt.enableAuditedTimedSquareSettlement();
+-        } else if ((legacyDebuggable || explicit) && nativeOpeningPreviewLevel(level)) {
++        } else if (supportsFlatNativeRound(attempt) || (attempt.levelCamera == 6
++                && attempt.rawMode == 7 && attempt.doubleSided && attempt.dirs == 6
++                && "level-20".equals(level))) {
++            // Retain the independently witnessed curved-hex opening, without a debug Intent.
+             attempt.enableNativeOpeningBodyTrial();
+-            // A debuggable build can still be an ordinary launcher session.
+-            // Only the deliberately entered previews suppress campaign advancement.
+-            if (explicit || this.launchingLegacyProbe) attempt.ordinaryCompletionEnabled = false;
+-        } else if (normalFlatOpening(attempt)) {
+-            // Ordinary launch/advance: real Q14 body from the first opening
+-            // callback into play. Never change campaign settlement policy.
+-            attempt.enableNativeOpeningBodyTrial();
+-        }
+-    }
+-
+-    private void launchLegacyProbeRound(int level, boolean select) {
+-        // Probe flags below open() are too late to distinguish this entry.
+-        this.launchingLegacyProbe = true;
+-        try {
+-            if (select) choose(this.levels.indexOf(Integer.valueOf(level)));
+-            else if (this.explicitNativeOpeningPreview) begin(level, false, NATIVE_OPENING_PREVIEW_BUILD);
+-            else open(level);
+-        } finally {
+-            this.launchingLegacyProbe = false;
+-        }
+-    }
+-
+-    private boolean normalFlatOpening(Game stage) {
+-        // Preview APKs may be debuggable even from the normal launcher.
+-        return !this.launchingPreviewEntry && !this.launchingLegacyProbe
+-                && !this.renderProbe && this.multiTouchProbe == 0 && supportsFlatNativeRound(stage);
++        }
++    }
++
++    private boolean orderAt(int offset, String name) {
++        int following = this.index + offset;
++        return following >= 0 && following < this.order.length && name.equals(this.order[following]);
+     }
+ 
+     static boolean supportsFlatNativeRound(Game stage) {
+         return OriginalLiveOpeningBody.supportsAuthoredFlatOpening(stage);
+-    }
+-
+-    private boolean directPreviewEpilogue() {
+-        return this.previewEntry!=null && this.previewEntry.directEpilogue();
+     }
+ 
+     void open(int i) {
+@@ -957,10 +728,8 @@
+         if (z) {
+             this.game.beginSisEpilogue();
+             this.screen = END;
+-            if (!directPreviewEpilogue()) {
+-                record();
+-                this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+-            }
++            record();
++            this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+             tune("game_end_1");
+             return;
+         }
+@@ -974,7 +743,7 @@
+         this.screen = PLAY;
+         this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingOrdinary(this.order, this.index);
+         this.game.enableOriginalWhitePreview(str2);
+-        configureStandalonePreview(this.game, str2, (getApplicationInfo().flags & INTRO) != 0);
++        configureCampaignOpening(this.game, str2);
+         this.game.runtimeCamera = new RuntimeCamera(this.game, this.game.levelCamera, this.camera);
+         save();
+         if (this.game.bonus) {
+@@ -992,7 +761,6 @@
+     }
+ 
+     void next() {
+-        if (isSettlementDemo() && settlementDemoFinished) return;
+         if (this.practice) {
+             choose(this.selection);
+             return;
+@@ -1022,7 +790,6 @@
+     }
+ 
+     void menu() {
+-        if (directPreviewEpilogue()) { finish(); return; }
+         this.completionScoreAudio.clear(this.completionScoreStreams);
+         this.screen = MENU;
+         this.game = load("level-01");
+@@ -1030,7 +797,7 @@
+     }
+ 
+     void record() {
+-        if (isSettlementDemo() || this.practice) {
++        if (this.practice) {
+             return;
+         }
+         int i = this.game.score;
+@@ -1060,9 +827,19 @@
+ 
+     static final int SAVE_CADENCE_LOG = 0x631;
+     private String pendingCadenceExport;
+-    void chooseCadenceFile() {
+-        if (frameCadence == null) return;
+-        frameCadence.finishWindow();
++    synchronized void toggleCadenceLog() {
++        if (frameCadence == null) {
++            LocalFrameLog.clear();
++            frameCadence = new SceneFrameCadence();
++        } else {
++            frameCadence.finishWindow();
++            frameCadence = null;
++        }
++    }
++    boolean cadenceLogVisible() { return frameCadence != null || LocalFrameLog.hasData(); }
++
++    synchronized void chooseCadenceFile() {
++        if (frameCadence != null) frameCadence.finishWindow();
+         if (!LocalFrameLog.hasData()) {
+             android.widget.Toast.makeText(this,tr("还没有记录，先正常玩几秒。","Play for a few seconds first."),android.widget.Toast.LENGTH_LONG).show();
+             return;
+@@ -1123,8 +900,6 @@
+ 
+     @Override // android.app.Activity
+     public synchronized void onBackPressed() {
+-        if (directPreviewEpilogue()) { finish(); return; }
+-        if (isSettlementDemo()) { finish(); return; }
+         if (this.hud == null) {
+             super.onBackPressed();
+             return;
+@@ -1151,7 +926,6 @@
+ 
+     @Override // android.app.Activity, android.view.Window.Callback
+     public boolean dispatchTouchEvent(MotionEvent motionEvent) {
+-        if (isSettlementDemo()) return settlementDemoVisible && !settlementDemoFinished || super.dispatchTouchEvent(motionEvent);
+         int actionMasked = motionEvent.getActionMasked();
+         if (actionMasked == 0) {
+             this.playTouchStream = this.screen == PLAY && this.hud != null && this.hud.isShown() && this.hud.getWidth() > 0;
+@@ -1163,9 +937,6 @@
+         try {
+             this.hud.getLocationOnScreen(this.hudScreenOrigin);
+             motionEventObtain.offsetLocation((motionEvent.getRawX() - motionEvent.getX()) - this.hudScreenOrigin[MENU], (motionEvent.getRawY() - motionEvent.getY()) - this.hudScreenOrigin[PLAY]);
+-            if (actionMasked == 0) {
+-                this.hud.probeRoute("window", motionEvent.getPointerId(MENU), null, motionEventObtain.getX(), motionEventObtain.getY());
+-            }
+             return this.hud.dispatchTouchEvent(motionEventObtain);
+         } finally {
+             motionEventObtain.recycle();
+@@ -1211,8 +982,7 @@
+         To view partially-correct add '--show-bad-code' argument
+     */
+     private void playPress(int owner, TouchControls.Action action) {
+-      if (isSettlementDemo()) return;
+-      if (screen != PLAY || game == null || renderProbe
++      if (screen != PLAY || game == null
+           || (game.done && action!=TouchControls.Action.PAUSE)
+           || (game.dying() && action!=TouchControls.Action.PAUSE)
+           || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+@@ -1378,7 +1148,6 @@
+         private GameViewport insetScrimViewport;
+         boolean keyFocus;
+         long last;
+-        String lastProbePoints;
+         int layoutScreen;
+         final HashMap<Integer, MenuTouch> menuTouches;
+         final int muted;
+@@ -1434,7 +1203,7 @@
+         public void activateSideHold(int i, PlayTouch playTouch) {
+             synchronized (Main.this) {
+                 if (playTouch != null) {
+-                    if (this.playTouches.get(Integer.valueOf(i)) == playTouch && !playTouch.heldStarted && TouchControls.delayedSideHold(playTouch.action) && Main.this.screen == Main.PLAY && Main.this.game == playTouch.target && !Main.this.game.dying() && !Main.this.renderProbe && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
++                    if (this.playTouches.get(Integer.valueOf(i)) == playTouch && !playTouch.heldStarted && TouchControls.delayedSideHold(playTouch.action) && Main.this.screen == Main.PLAY && Main.this.game == playTouch.target && !Main.this.game.dying() && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
+                         playTouch.heldStarted = Main.NATIVE_OPENING_PREVIEW_BUILD;
+                         Main.this.playPress(i, playTouch.action);
+                     }
+@@ -1445,7 +1214,7 @@
+         void startPlayTouch(final int i, TouchControls.Action action, float f, float f2, long j) {
+             TouchControls.Action actionSideTap = TouchControls.sideTap(action);
+             if (TouchControls.delayedSideHold(action)) {
+-                if (!Main.this.game.dying() && !Main.this.renderProbe) {
++                if (!Main.this.game.dying()) {
+                     if (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening()) {
+                         return;
+                     }
+@@ -1480,31 +1249,6 @@
+             Main.this.clearInput();
+             this.viewport = null;
+             invalidate();
+-        }
+-
+-        private void probePoints() {
+-            TouchControls.Field field;
+-            if (Main.this.frameProbeGame == Main.this.game && Main.this.screen == Main.PLAY && hasWindowFocus() && (field = TouchControls.field(this.W, this.H, this.H - 108.0f)) != null) {
+-                int[] iArr = new int[Main.INTRO];
+-                getLocationOnScreen(iArr);
+-                String str = "POINTS case=" + Main.this.frameProbeCase + " left=" + coord(field, 0.17f, 0.46f, iArr) + " right=" + coord(field, 0.83f, 0.46f, iArr) + " camera=" + coord(field, 0.5f, 0.09f, iArr) + " origin=" + iArr[Main.MENU] + "," + iArr[Main.PLAY] + " size=" + getWidth() + "," + getHeight();
+-                if (!str.equals(this.lastProbePoints)) {
+-                    this.lastProbePoints = str;
+-                    Log.i("SnakesProbeInput", str);
+-                }
+-            }
+-        }
+-
+-        private String coord(TouchControls.Field field, float f, float f2, int[] iArr) {
+-            return (iArr[Main.MENU] + this.viewport.left + Math.round((field.x + (field.w * f)) * this.unit)) + "," + (iArr[Main.PLAY] + this.viewport.top + Math.round((field.y + (field.h * f2)) * this.unit));
+-        }
+-
+-        /* JADX INFO: Access modifiers changed from: private */
+-        public void probeRoute(String str, int i, TouchControls.Action action, float f, float f2) {
+-            if (Main.this.frameProbeGame != Main.this.game) {
+-                return;
+-            }
+-            Log.i("SnakesProbeInput", "ROUTE case=" + Main.this.frameProbeCase + " " + str + " id=" + i + " action=" + action + " x=" + f + " y=" + f2 + " screen=" + Main.this.screen + " layout=" + this.layoutScreen + " frozen=" + Main.this.renderProbe);
+         }
+ 
+         final class MenuTouch {
+@@ -2336,14 +2080,12 @@
+                 this.H = this.viewport.height;
+                 this.C = this.W / 2.0f;
+                 if (Main.this.screen == Main.PLAY) {
+-                    if (!Main.this.renderProbe) {
+-                        if (Main.this.game.completionActive() || (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening())) {
+-                            Main.this.game.visualClock += fMin;
+-                        } else {
+-                            Main.this.game.advanceVisual(fMin);
+-                            if (Main.this.game.runtimeCamera != null) {
+-                                Main.this.game.runtimeCamera.update(Main.this.game, fMin, Main.this.camera, Main.this.presentationElapsed(Main.this.game) >= 0);
+-                            }
++                    if (Main.this.game.completionActive() || (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening())) {
++                        Main.this.game.visualClock += fMin;
++                    } else {
++                        Main.this.game.advanceVisual(fMin);
++                        if (Main.this.game.runtimeCamera != null) {
++                            Main.this.game.runtimeCamera.update(Main.this.game, fMin, Main.this.camera, Main.this.presentationElapsed(Main.this.game) >= 0);
+                         }
+                     }
+                     if (Main.this.game.over) {
+@@ -2356,7 +2098,7 @@
+                         Main.this.clearInput();
+                         Main.this.screen = Main.COMPLETE;
+                     }
+-                } else if (!Main.this.renderProbe && (Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT)) {
++                } else if ((Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT)) {
+                     Main.this.game.clock += fMin;
+                     Main.this.game.visualClock += fMin;
+                     if (Main.this.screen == Main.INTRO) {
+@@ -2398,18 +2140,6 @@
+                         drawCompletionOverlay(canvas);
+                     } else if (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening()) {
+                         play(canvas);
+-                        probePoints();
+-                        if (Main.this.multiTouchProbe != 0 && Main.this.game.wait && !Main.this.renderProbe) {
+-                            final int i = Main.this.multiTouchProbe;
+-                            Main.this.multiTouchProbe = Main.MENU;
+-                            final Game game = Main.this.game;
+-                            post(new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda3
+-                                @Override // java.lang.Runnable
+-                                public final void run() {
+-                                    Hud.this.m3lambda$onDraw$6$iomonazitesnakesMain$Hud(game, i);
+-                                }
+-                            });
+-                        }
+                     } else {
+                         drawOpeningOverlay(canvas);
+                     }
+@@ -2459,11 +2189,6 @@
+             }
+         }
+ 
+-        /* renamed from: lambda$onDraw$6$io-monazite-snakes-Main$Hud, reason: not valid java name */
+-        /* synthetic */ void m3lambda$onDraw$6$iomonazitesnakesMain$Hud(Game game, int i) {
+-            TouchProbe.exercise(Main.this, game, i);
+-        }
+-
+         @Override // android.view.View
+         public boolean onTouchEvent(MotionEvent motionEvent) {
+             synchronized (Main.this) {
+@@ -2495,7 +2220,6 @@
+                             if (rectF.contains(fX, fY)) {
+                                 if (Main.this.screen == Main.PLAY) {
+                                     TouchControls.Action action = this.playBindings.get(size);
+-                                    probeRoute("down-control", pointerId, action, fX, fY);
+                                     if (action != null) {
+                                         startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
+                                     }
+@@ -2509,13 +2233,11 @@
+                         }
+                         if (Main.this.screen == Main.PLAY) {
+                             TouchControls.Action actionGesture = TouchControls.gesture(fX, fY, this.W, this.H, this.H - 108.0f, Main.this.game.dirs, Main.this.game.wait);
+-                            probeRoute("down-playfield", pointerId, actionGesture, fX, fY);
+                             if (actionGesture != null) {
+                                 startPlayTouch(pointerId, actionGesture, fX, fY, motionEvent.getEventTime());
+                             }
+                         }
+                     } else {
+-                        probeRoute("stale-layout", pointerId, null, fX, fY);
+                         return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                     }
+                 } else if (actionMasked == Main.INTRO) {
+@@ -2528,7 +2250,6 @@
+                 } else if (actionMasked == Main.PLAY || actionMasked == Main.HELP) {
+                     Main.this.releaseInput(pointerId);
+                     PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
+-                    probeRoute("up", pointerId, playTouchRemove == null ? null : playTouchRemove.action, fX, fY);
+                     if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
+                         playTouchRemove.track(fX, fY);
+                         if (playTouchRemove.tapTurn != null) {
+diff --git a/src/io/monazite/snakes/SisPages.java b/src/io/monazite/snakes/SisPages.java
+--- a/src/io/monazite/snakes/SisPages.java
++++ b/src/io/monazite/snakes/SisPages.java
+@@ -9,7 +9,7 @@
+ final class SisPages {
+     private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5;
+     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
+-    private static final int SAVE_FPS_LOG=899;
++    private static final int SAVE_FPS_LOG=899, TOGGLE_FPS_LOG=898;
+     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
+     final Main m;
+     final Main.Hud h;
+@@ -108,6 +108,7 @@
+         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
+         case CHANGE_VIEW:m.camera();break;
+         case SAVE_FPS_LOG:m.chooseCadenceFile();break;
++        case TOGGLE_FPS_LOG:m.toggleCadenceLog();break;
+         case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,0);break;
+         case 203:
+             if(screen!=OPTIONS || (sub!=RESET&&sub!=ERASE))break;
+@@ -239,11 +240,13 @@
+         float gap=24*u;
+         if(sub==NORMAL){
+             boolean paused=m.returnTo==PAUSE;
+-            float start=H*.5f-(paused?1:2.5f)*gap;
++            float start=H*.5f-(paused?1.5f:3f)*gap;
+             title(t(71),start-34*u);
+             row(72,start);row(73,start+gap);
+             if(!paused){row(74,start+2*gap);row(106,start+3*gap);row(219,start+4*gap);}
+-            row(202,start+(paused?2:5)*gap);
++            row(TOGGLE_FPS_LOG,tr("录制帧率日志","Record FPS log")+"    "+
++                (m.frameCadence!=null?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
++            row(202,start+(paused?3:6)*gap);
+         }else if(sub==CONTROL){
+             title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
+             row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+(m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),btm-48*u);
+@@ -323,8 +326,8 @@
+             label(t(m.game.nameId),x,H*.195f+15*u,11,151*u,INK,true);
+             arrows(H*.807f,true);add(202,t(202),H*.807f+24*u,50,false);initial=1;break;
+         case PAUSE:
+-            title(t(111),H*.5f-(m.frameCadence==null?69:80)*u);row(112,H*.5f-(m.frameCadence==null?32:44)*u);
+-            if(m.frameCadence==null) {
++            title(t(111),H*.5f-(!m.cadenceLogVisible()?69:80)*u);row(112,H*.5f-(!m.cadenceLogVisible()?32:44)*u);
++            if(!m.cadenceLogVisible()) {
+                 row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
+             }else{
+                 row(119,H*.5f-20*u);row(113,H*.5f+4*u);
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -100,7 +100,6 @@
+         return this.l07CompletionTrial==null?null:this.l07CompletionTrial.observe();
+     }
+     private L26HeldTrial l26HeldTrial;
+-    private boolean l02SettlementDemo;
+     private boolean auditedTimedSquareSettlement;
+     private java.util.function.BooleanSupplier bonusNoticeBusy;
+     private int bonusWorldTicks;
+@@ -177,39 +176,9 @@
+     }
+ 
+     boolean recordsLiveSettlementSpeed() {
+-        return this.l26HeldTrial!=null && !this.l02SettlementDemo;
+-    }
+-
+-    void enableL02SettlementDemo() {
+-        if (!"level-02".equals(this.levelName) || this.rawMode!=2 || this.dirs!=4 || this.n!=16
+-                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null || this.l26HeldTrial!=null
+-                || this.ticks!=0 || !this.wait || this.respawn!=null || !this.ordinaryCompletionEnabled) {
+-            throw new IllegalStateException("L02 exact demo only");
+-        }
+-        enableNativeOpeningBodyTrial();
+-        this.l26HeldTrial=new L26HeldTrial();
+-        this.l02SettlementDemo=true;
+-    }
+-
+-    int[] observeL02DemoHeld() {
+-        return !this.l02SettlementDemo ? null : new int[]{this.l26HeldTrial.writer,this.l26HeldTrial.reader};
+-    }
+-    private L26HeldTrial l06DemoHeld;
+-
+-    void enableL06SettlementDemo() {
+-        if (!"level-06_boss1".equals(this.levelName) || this.rawMode!=2 || this.dirs!=4
+-                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
+-                || this.l06DemoHeld!=null || this.ticks!=0 || !this.wait
+-                || this.respawn!=null || !this.ordinaryCompletionEnabled) {
+-            throw new IllegalStateException("L06 exact demo only");
+-        }
+-        enableNativeOpeningBodyTrial();
+-        this.l06DemoHeld=new L26HeldTrial();
+-    }
+-
+-    int[] observeL06DemoHeld() {
+-        return this.l06DemoHeld==null ? null : new int[]{this.l06DemoHeld.writer,this.l06DemoHeld.reader};
+-    }
++        return this.l26HeldTrial!=null;
++    }
++
+     private int l26LiveSpeed;
+     void enableL26HeldTrial() {
+         if (!"level-26".equals(this.levelName) || this.rawMode != 7 || this.dirs != 4
+@@ -345,8 +314,7 @@
+     }
+ 
+     void enableAuditedTimedMode3Settlement() {
+-        if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null
+-                || this.l06DemoHeld!=null || this.l02SettlementDemo)
++        if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
+             throw new IllegalStateException("unverified timed mode-3 settlement");
+         enableAuditedSquareOpeningTrial();
+         this.l26HeldTrial=new L26HeldTrial();
+@@ -395,7 +363,7 @@
+     }
+ 
+     void nativeOpeningTrialVisit() throws NumberFormatException {
+-        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null && this.l06DemoHeld == null);
++        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null);
+     }
+ 
+     void nativeOpeningTrialCells(int i, int i2) {
+@@ -2042,7 +2010,6 @@
+             this.pickupRetirements.worldUpdate();
+             if (this.l26HeldTrial != null) stepL26Settlement(delta);
+             else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
+-            else if (this.l06DemoHeld != null) l06DemoSettlementWorld(delta);
+             boolean bonusBusy=this.nativeBonusSettlementEnabled() && this.completionScene.phase==0
+                     && this.completionScene.phaseTicks!=0 && this.bonusNoticeBusy.getAsBoolean();
+             boolean firstPhase=this.completionScene.phase==0;
+@@ -2125,19 +2092,6 @@
+         if (this.white != null) this.white.endWorld();
+     }
+ 
+-    private void l06DemoSettlementWorld(float delta) {
+-        int phase=this.completionScene.phase;
+-        if (phase==0) this.time=Math.max(0f,this.time-delta);
+-        if (phase==2 && this.completionScene.phaseTicks==0)
+-            this.completionScene.refreshSettlementEarned(this.score);
+-        int newly=this.l06DemoHeld.before(phase);
+-        int pulse=(newly&2)!=0 ? -1 : (newly&1)!=0 ? 1 : 0;
+-        if (this.nativeOpeningTrial.sourceFace()==0) pulse=-pulse;
+-        int q=this.currentQ, target=this.targetQ;
+-        this.currentQ=q+(q>=target ? -Math.max(250,(q-4096)>>4) : 512);
+-        this.nativeOpeningTrial.advanceRecordedL06Settlement(pulse);
+-    }
+-
+     private void l07SettlementWorld(float delta) {
+         int phase=this.completionScene.phase;
+         if(phase==2&&this.completionScene.phaseTicks==0)
+@@ -2264,12 +2218,6 @@
+             } else if(this.l07CompletionTrial!=null) {
+                 this.l07CompletionTrial.captureSpeed(l07RawSpeed);
+                 this.l07CompletionTrial.record(playedPulse,this.nativeOpeningTrial.sourceFace());
+-            } else if (this.l06DemoHeld != null) {
+-                if (this.nativeOpeningTrial.sourceFace()!=1 || playedPulse< -1 || playedPulse>1
+-                        || this.boost || this.brake || this.peek!=0) {
+-                    throw new IllegalStateException("unsupported L06 recorded input");
+-                }
+-                this.l06DemoHeld.active(playedPulse>0 ? 1 : playedPulse<0 ? 2 : 0);
+             }
+             this.nativeOpeningTrial.playWorld();
+             if (this.nativeBonusSettlementEnabled()) checkAuditedBonusFinish(false);
+diff --git a/src/io/monazite/snakes/Scene.java b/src/io/monazite/snakes/Scene.java
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -6934,6 +6934,8 @@
+         long frameStart = probe == null && cadence == null ? 0L : System.nanoTime();
+         boolean profileStages = probe != null && probe.sampleStages();
+         synchronized (host) {
++            // A recorder can be stopped or replaced in Options while a GL callback waits.
++            if (cadence != host.frameCadence) cadence = null;
+             long acquired = profileStages || cadence != null ? System.nanoTime() : 0L;
+             Game g = host.game;
+             RuntimeCamera camera = g == null ? null : g.runtimeCamera;
+diff --git a/src/io/monazite/snakes/SceneFrameCadence.java b/src/io/monazite/snakes/SceneFrameCadence.java
+--- a/src/io/monazite/snakes/SceneFrameCadence.java
++++ b/src/io/monazite/snakes/SceneFrameCadence.java
+@@ -1,8 +1,7 @@
+ package io.monazite.snakes;
+ 
+-/** Debug-only chronology. All calls are under Main's existing monitor. */
++/** Local opt-in chronology. All calls are under Main's existing monitor. */
+ final class SceneFrameCadence {
+-    static final String EXTRA = "record_frame_cadence";
+     private static final int CAP = 32;
+     private static final long SECOND_NS = 1_000_000_000L;
+     private static final long REPORT_NS = 8 * SECOND_NS;
+diff --git a/AndroidManifest-preview7.xml b/AndroidManifest-preview7.xml
+--- a/AndroidManifest-preview7.xml
++++ b/AndroidManifest-preview7.xml
+@@ -3,7 +3,7 @@
+     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+     <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+     <application android:label="Snakes 3D 预览" android:icon="@mipmap/launcher_icon" android:roundIcon="@mipmap/launcher_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:enableOnBackInvokedCallback="false">
+-        <activity android:name="io.monazite.snakes.ScenePreviewChooser" android:exported="true" android:screenOrientation="portrait" android:theme="@android:style/Theme.Material.NoActionBar">
++        <activity android:name="io.monazite.snakes.GameLauncher" android:exported="true" android:screenOrientation="portrait">
+             <intent-filter>
+                 <action android:name="android.intent.action.MAIN"/>
+                 <category android:name="android.intent.category.LAUNCHER"/>
+diff --git a/src/io/monazite/snakes/GameLauncher.java b/src/io/monazite/snakes/GameLauncher.java
+new file mode 100644
+--- /dev/null
++++ b/src/io/monazite/snakes/GameLauncher.java
+@@ -0,0 +1,15 @@
++package io.monazite.snakes;
++
++import android.app.Activity;
++import android.content.Intent;
++import android.os.Bundle;
++
++/** Exported shell: delegates to the private game, never copies the caller's Intent. */
++public final class GameLauncher extends Activity {
++    @Override public void onCreate(Bundle state) {
++        super.onCreate(state);
++        startActivity(new Intent(this, Main.class)
++            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
++        finish();
++    }
++}
