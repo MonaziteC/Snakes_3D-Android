@@ -1,0 +1,276 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -110,6 +110,7 @@
+     int returnTo;
+     boolean running;
+     Scene scene;
++    SceneFrameCadence frameCadence;
+     volatile int screen;
+     int selection;
+     boolean sfx;
+@@ -181,6 +182,19 @@
+             return -1L;
+         }
+         return Math.max(0L, System.nanoTime() - this.presentationWorldStamp);
++    }
++
++    // Timings for the opt-in build only. Existing Main monitor owns recorder state.
++    boolean cadenceEligible(Game g) {
++        return running && screen == PLAY && !renderProbe && frameProbeGame == null
++            && g != null && g.runtimeCamera != null && !g.runtimeCamera.opening()
++            && !g.launching && !g.wait && !g.done && !g.over && !g.dying()
++            && g.respawn == null && g.flip == 0f;
++    }
++
++    long cadenceWorldAge(Game g, long sampledNs) {
++        return g == presentationGame && g.runtimeCamera == presentationCamera
++            && presentationWorldStamp != 0 ? sampledNs - presentationWorldStamp : -1L;
+     }
+ 
+     boolean showingSisEpilogue() {
+@@ -554,6 +568,10 @@
+             this.scene = new Scene(this);
+             if ((getApplicationInfo().flags & INTRO) != 0 && getIntent().getBooleanExtra("probe_frame_perf", false) && getIntent().getIntExtra("probe_ticks", -1) < 0 && !getIntent().getBooleanExtra("probe_select", false) && getIntent().getIntExtra("probe_multitouch", MENU) == 0) {
+                 this.scene.framePerfProbe = new SceneFramePerfProbe();
++            }
++            if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
++                && getIntent().getBooleanExtra("probe_frame_cadence", false)) {
++                this.frameCadence = new SceneFrameCadence();
+             }
+             this.gl.setRenderer(this.scene);
+             this.gl.setRenderMode(MENU);
+@@ -2197,6 +2215,8 @@
+ 
+         @Override // android.view.View
+         protected void onDraw(Canvas canvas) {
++            SceneFrameCadence cadence = Main.this.frameCadence;
++            long hudEntry = cadence == null ? 0L : System.nanoTime();
+             synchronized (Main.this) {
+                 long jNanoTime = System.nanoTime();
+                 float fMin = this.last == 0 ? Main.MENU : Math.min(0.09f, (jNanoTime - this.last) * 1.0E-9f);
+@@ -2299,7 +2319,34 @@
+                 }
+                 Main.this.syncWorldClock();
+                 if (SisMenu.world(Main.this)) {
++                    boolean measured = cadence != null && Main.this.cadenceEligible(Main.this.game);
++                    long requestNs = measured ? System.nanoTime() : 0L;
+                     Main.this.gl.requestRender();
++                    if (measured) {
++                        Game g = Main.this.game;
++                        cadence.level(g);
++                        cadence.hud(g.units, hudEntry, jNanoTime, requestNs);
++                        if (cadence.wantsDisplay()) {
++                            android.view.Display display = getDisplay();
++                            if (display != null) {
++                                android.view.Display.Mode current = display.getMode();
++                                float bestAtSize = current.getRefreshRate();
++                                for (android.view.Display.Mode mode : display.getSupportedModes()) {
++                                    if (mode.getPhysicalWidth() == current.getPhysicalWidth()
++                                        && mode.getPhysicalHeight() == current.getPhysicalHeight()) {
++                                        bestAtSize = Math.max(bestAtSize, mode.getRefreshRate());
++                                    }
++                                }
++                                cadence.display(current.getModeId(), current.getRefreshRate(),
++                                    display.getRefreshRate(), bestAtSize,
++                                    Main.this.getApplicationInfo().category);
++                            }
++                        }
++                    } else if (cadence != null) {
++                        cadence.suspend();
++                    }
++                } else if (cadence != null) {
++                    cadence.suspend();
+                 }
+                 if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())) {
+                     postInvalidateOnAnimation();
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -6917,10 +6917,11 @@
+     @Override
+     public void onDrawFrame(GL10 ignored) {
+         SceneFramePerfProbe probe = framePerfProbe;
+-        long frameStart = probe == null ? 0L : System.nanoTime();
++        SceneFrameCadence cadence = host.frameCadence;
++        long frameStart = probe == null && cadence == null ? 0L : System.nanoTime();
+         boolean profileStages = probe != null && probe.sampleStages();
+         synchronized (host) {
+-            long acquired = profileStages ? System.nanoTime() : 0L;
++            long acquired = profileStages || cadence != null ? System.nanoTime() : 0L;
+             Game g = host.game;
+             RuntimeCamera camera = g == null ? null : g.runtimeCamera;
+             int introTick = camera == null ? -1 : camera.introTick();
+@@ -6959,6 +6960,7 @@
+             if (g == null || width <= 0 || height <= 0) {
+                 historyTick = -1;
+                 if (probe != null) probe.suspend();
++                if (cadence != null) cadence.suspend();
+                 return;
+             }
+             boolean introHistory = !pausedHistory && camera != null && camera.opening() && historyW > 0 && historyH > 0;
+@@ -7016,6 +7018,25 @@
+                 if (!line.equals(lastProbeFrame)) {lastProbeFrame = line;Log.i("SnakesProbe", line);}
+             }
+             if (performance != null) Log.i("SnakesFramePerf", performance);
++            if (cadence != null) {
++                if (host.cadenceEligible(g)) {
++                    long callbackEnd = System.nanoTime();
++                    cadence.level(g);
++                    cadence.gl(g.units, frameStart, acquired, callbackEnd,
++                               host.cadenceWorldAge(g, acquired));
++                    if (cadence.shouldReport(callbackEnd)) {
++                        StringBuilder text = new StringBuilder(900)
++                            .append("level=").append(g.levelName)
++                            .append(" body=").append(g.nativeOpeningBody() == null ? "legacy" : "native")
++                            .append(" view=").append(camera.chain.camera.mode)
++                            .append(" size=").append(width).append('x').append(height);
++                        cadence.append(text, callbackEnd);
++                        Log.i("SnakesCadence", text.toString());
++                    }
++                } else {
++                    cadence.suspend();
++                }
++            }
+         }
+     }
+     private static final class SceneDexRegs {
+--- /dev/null
++++ b/src/io/monazite/snakes/SceneFrameCadence.java
+@@ -0,0 +1,124 @@
++package io.monazite.snakes;
++
++/** Debug-only chronology. All calls are under Main's existing monitor. */
++final class SceneFrameCadence {
++    private static final int CAP = 32;
++    private static final long SECOND_NS = 1_000_000_000L;
++    private static final long REPORT_NS = 8 * SECOND_NS;
++    private final long[] requestNs = new long[CAP];
++    private final int[] requestBin = new int[CAP];
++    private final Bin[] bins = {new Bin(),new Bin(),new Bin()};
++    private int first, size, displayMode=-1, displayReads, displayChanges;
++    private long lastHud, lastGl, dropped;
++    private int lastHudBin=-1, lastGlBin=-1;
++    private float modeHz=-1, reportedHz=-1, supportedHz=-1;
++    private int category=-1;
++    private Object owner;
++    private long began=-1;
++    private int hudSamples;
++
++    private static final class Stat {
++        long n,sum,max;
++        void add(long ns) { if(ns>=0) { n++;sum+=ns;max=Math.max(max,ns); } }
++        void gap(long ns) { if(ns>0 && ns<SECOND_NS) add(ns); }
++        void append(StringBuilder out,String label) {
++            out.append(' ').append(label).append('=');
++            if(n==0)out.append('-');
++            else out.append(sum/n/1000).append('/').append(max/1000);
++        }
++        void clear(){n=sum=max=0;}
++    }
++
++    private static final class Bin {
++        final Stat hudGap=new Stat(), hudLock=new Stat(), hudBody=new Stat(),
++                glGap=new Stat(), glLock=new Stat(), glBody=new Stat(), reqLead=new Stat(), worldAge=new Stat();
++        long hud,gl,reqEvents,multiReq,noReq,otherUnitReq;
++        void clear(){
++            hud=gl=reqEvents=multiReq=noReq=otherUnitReq=0;
++            hudGap.clear();hudLock.clear();hudBody.clear();glGap.clear();glLock.clear();glBody.clear();
++            reqLead.clear();worldAge.clear();
++        }
++    }
++
++    static int band(int units){return units<=4?0:units<=24?1:2;}
++
++    void level(Object level){
++        if(owner!=level) {
++            reset();
++            owner=level;
++        }
++    }
++
++    void suspend(){ first=size=0;lastHudBin=lastGlBin=-1; }
++    void reset(){
++        suspend();dropped=0;
++        for(Bin bin:bins)bin.clear();
++        displayReads=displayChanges=hudSamples=0;displayMode=category=-1;modeHz=reportedHz=supportedHz=-1;began=-1;
++    }
++
++    boolean wantsDisplay(){return (hudSamples++&127)==0;}
++
++    void display(int mode,float nominal,float reported,float bestAtSize,int installedCategory){
++        if(mode<=0 || nominal<=0f || reported<=0f) return;
++        if(displayReads++>0 && (displayMode!=mode || modeHz!=nominal || reportedHz!=reported)) displayChanges++;
++        displayMode=mode;modeHz=nominal;reportedHz=reported;supportedHz=bestAtSize;category=installedCategory;
++    }
++
++    void hud(int units,long entered,long acquired,long requested){
++        if(requested<acquired || acquired<entered)return;
++        int bucket=band(units);Bin b=bins[bucket];
++        b.hud++;b.hudLock.add(acquired-entered);b.hudBody.add(requested-acquired);
++        if(lastHudBin==bucket)b.hudGap.gap(entered-lastHud);
++        lastHud=entered;lastHudBin=bucket;
++        if(size==CAP){first=(first+1)%CAP;size--;dropped++;}
++        int slot=(first+size)%CAP;
++        requestNs[slot]=requested;requestBin[slot]=bucket;size++;
++    }
++
++    void gl(int units,long entered,long acquired,long ended,long sampledWorldAge){
++        if(ended<acquired || acquired<entered)return;
++        if(began<0)began=entered;
++        int bucket=band(units);Bin b=bins[bucket];
++        b.gl++;b.glLock.add(acquired-entered);b.glBody.add(ended-acquired);
++        if(sampledWorldAge>=0 && sampledWorldAge<SECOND_NS)b.worldAge.add(sampledWorldAge);
++        if(lastGlBin==bucket)b.glGap.gap(entered-lastGl);
++        lastGl=entered;lastGlBin=bucket;
++        int seen=0,from=-1;
++        long lead=0;
++        // A newer HUD request may have arrived while this GL callback was
++        // blocked on Main. Never attribute it to a callback already started.
++        while(size>0 && requestNs[first]<=entered){
++            seen++;lead=entered-requestNs[first];from=requestBin[first];
++            first=(first+1)%CAP;size--;
++        }
++        b.reqEvents+=seen;
++        if(seen>1)b.multiReq++;
++        if(seen==0)b.noReq++;
++        else if(from!=bucket)b.otherUnitReq++;
++        else b.reqLead.gap(lead);
++    }
++
++    boolean shouldReport(long now) { return began>=0 && now-began>=REPORT_NS; }
++
++    void append(StringBuilder out,long now){
++        out.append(" callbacks_not_presents=1 wall_ms=").append((now-began)/1_000_000)
++           .append(" display_mode=").append(displayMode)
++           .append(" mode_hz=").append(modeHz).append(" display_report_hz=").append(reportedHz)
++           .append(" same_mode_size_max_hz=").append(supportedHz).append(" application_category=").append(category)
++           .append(" display_samples=").append(displayReads).append(" display_changes=").append(displayChanges)
++           .append(" hud_ring_overflow=").append(dropped).append(" timing_us=avg/max");
++        for(int i=0;i<bins.length;i++){
++            Bin b=bins[i];
++            if(b.hud==0 && b.gl==0)continue;
++            out.append(" {len_band=").append(i).append(" hud=").append(b.hud).append(" gl=").append(b.gl)
++               .append(" earlier_req=").append(b.reqEvents).append(" multiple_earlier_req=").append(b.multiReq)
++               .append(" no_earlier_req=").append(b.noReq).append(" other_unit_req=").append(b.otherUnitReq);
++            b.hudGap.append(out,"hud_gap");b.hudLock.append(out,"hud_lock");
++            b.hudBody.append(out,"hud_body");b.glGap.append(out,"gl_gap");b.glLock.append(out,"gl_lock");b.glBody.append(out,"gl_callback_body");
++            b.reqLead.append(out,"latest_req_to_gl_entry");b.worldAge.append(out,"world_age_at_gl");
++            out.append('}');
++        }
++        reset();
++    }
++}
++
+--- a/src/io/monazite/snakes/ScenePreviewChooser.java
++++ b/src/io/monazite/snakes/ScenePreviewChooser.java
+@@ -74,6 +74,11 @@
+         Intent intent = new Intent(this, Main.class);
+         intent.setAction(ScenePreviewRoute.ACTION);
+         intent.putExtra(ScenePreviewRoute.EXTRA, entry.token);
++        // Only forward this one read-only diagnostic bit; never forward arbitrary extras.
++        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
++            && getIntent().getBooleanExtra("probe_frame_cadence", false)) {
++            intent.putExtra("probe_frame_cadence", true);
++        }
+         startActivity(intent);
+     }
+ 
