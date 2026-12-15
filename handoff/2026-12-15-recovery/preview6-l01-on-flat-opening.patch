@@ -1,0 +1,91 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -101,6 +101,25 @@
+     }
+     private L26HeldTrial l26HeldTrial;
+     private boolean l02SettlementDemo;
++    private boolean auditedTimedSquareSettlement;
++
++    // Reuses the same exact actor and held-frame ledger as the other proven
++    // campaign paths. Topology checks are not a blanket admission for other
++    // maps; the preview router owns which authored scene has a native witness.
++    void enableAuditedTimedSquareSettlement() {
++        if (!this.ordinaryCompletionEnabled || this.rawMode!=2 || this.dirs!=4
++                || this.bonus || this.training || this.ending || this.respawn!=null
++                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
++                || this.l26HeldTrial!=null || this.ticks!=0 || !this.wait)
++            throw new IllegalStateException("unverified timed square settlement");
++        enableNativeOpeningBodyTrial();
++        this.l26HeldTrial=new L26HeldTrial();
++        this.auditedTimedSquareSettlement=true;
++    }
++
++    boolean recordsLiveSettlementSpeed() {
++        return this.l26HeldTrial!=null && !this.l02SettlementDemo;
++    }
+ 
+     void enableL02SettlementDemo() {
+         if (!"level-02".equals(this.levelName) || this.rawMode!=2 || this.dirs!=4 || this.n!=16
+@@ -148,7 +167,9 @@
+             throw failure;
+         }
+     }
+-    boolean nativeL26PreviewEnabled() { return this.l26HeldTrial != null && !this.l02SettlementDemo; }
++    boolean nativeL26PreviewEnabled() {
++        return recordsLiveSettlementSpeed() && !this.auditedTimedSquareSettlement;
++    }
+     boolean nativeRecordedTimedOpening() { return this.l26HeldTrial != null || this.l07CompletionTrial != null; }
+     void l26CaptureSpeed(TouchControls.Action speed) {
+         if (this.l26HeldTrial != null && !this.done) {
+@@ -1195,8 +1216,10 @@
+         // The loaded Game has a new body and a fresh ring, not the old dead one.
+         this.nativeOpeningRespawnAudited = this.nativeOpeningRespawnPending
+                 && game.nativeOpeningTrial.auditedSquareRing() != null;
+-        if (this.nativeOpeningRespawnPending && game.nativeL26PreviewEnabled())
++        if (this.nativeOpeningRespawnPending && game.recordsLiveSettlementSpeed()) {
+             this.l26HeldTrial = new L26HeldTrial();
++            this.auditedTimedSquareSettlement = game.auditedTimedSquareSettlement;
++        }
+         this.respawn = originalRespawnTimeline;
+         this.death.state = 3;
+         this.death.fade = game.death.fade;
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -300,7 +300,7 @@
+         if (this.multiTouchProbe != 0) {
+             z2 = false;
+         }
+-        if (!z && game.nativeL26PreviewEnabled()) game.l26CaptureSpeed(this.controls.speed());
++        if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
+         game.stepRound(f, i, z2);
+         if (settlementDemoArrived && !settlementDemoFinished && game.runtimeCamera!=null
+                 && !game.runtimeCamera.opening()) {
+@@ -867,15 +867,24 @@
+         } else if (explicit && this.previewEntry.squareOpening() && this.practice) {
+             attempt.enableAuditedSquareOpeningTrial();
+             attempt.ordinaryCompletionEnabled = false;
++        } else if (!this.practice && attempt.ordinaryCompletionEnabled && "level-01".equals(level)
++                && (legacyDebuggable || normalFlatOpening(attempt, legacyDebuggable))) {
++            // This authored path has a natural state6 witness. Use the
++            // timed owner once, before the generic ordinary opening fallback.
++            attempt.enableAuditedTimedSquareSettlement();
+         } else if ((legacyDebuggable || explicit) && nativeOpeningPreviewLevel(level)) {
+             attempt.enableNativeOpeningBodyTrial();
+             attempt.ordinaryCompletionEnabled = false;
+-        } else if (!legacyDebuggable && !this.launchingPreviewEntry && !this.renderProbe && this.multiTouchProbe == 0
+-                && supportsFlatNativeRound(attempt)) {
++        } else if (normalFlatOpening(attempt, legacyDebuggable)) {
+             // Ordinary launch/advance: real Q14 body from the first opening
+             // callback into play. Never change campaign settlement policy.
+             attempt.enableNativeOpeningBodyTrial();
+         }
++    }
++
++    private boolean normalFlatOpening(Game stage, boolean legacyDebuggable) {
++        return !legacyDebuggable && !this.launchingPreviewEntry && !this.renderProbe
++                && this.multiTouchProbe == 0 && supportsFlatNativeRound(stage);
+     }
+ 
+     static boolean supportsFlatNativeRound(Game stage) {
