@@ -1,0 +1,215 @@
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -28,8 +28,10 @@
+     // original lift of a periodic flat chart (not the wrapped cell).
+     private Point firstFlatReservationChart;
+     private SignedApronRenderRing apronRing;
+     private SignedTurnRenderRing sameFaceTurnRing;
++    private int observedFlatSoftImpactTick=Integer.MIN_VALUE;
++    int observedFlatSoftImpactTick() { return observedFlatSoftImpactTick; }
+     SignedTurnRenderRing sameFaceTurnRenderRing() {
+         return sameFaceTurnRing!=null && playable && (apronRing==null || !apronRing.active()) && !game.wait && !game.training && !game.launching
+                 && !game.bonus && !game.ending && !game.dying() && !game.done && !game.over
+                 && game.respawn==null && game.hitTint<=0f && game.ticks-game.presentationHardWallTick>2
+@@ -612,9 +614,12 @@
+         if (this.game.wall(iCoordinate)) {
+             boolean zSolid = this.game.solid(iCoordinate);
+             if (z) {
+                 final boolean alreadyDying = this.game.dying();
++                float priorHitTint=this.game.hitTint;
+                 this.game.nativeOpeningTrialWall(iCoordinate, zSolid);
++                if(this.game.rawMode==2 && this.game.hitTint>priorHitTint)
++                    observedFlatSoftImpactTick=zSolid?Integer.MIN_VALUE:this.game.ticks;
+                 lethalHardWall = !this.game.nativeBonusSettlementEnabled()
+                         && zSolid && !alreadyDying && this.game.dying();
+                 if (lethalHardWall) this.game.currentQ = 4096; // 42f78; nonfatal speed unchanged
+             }
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -388,8 +388,11 @@
+     private int flatDisplayTick=Integer.MIN_VALUE,flatDisplayMode;
+     private int flatFromX,flatFromZ,flatToX,flatToY,flatToZ;
+     private float flatViewShiftX,flatViewShiftZ;
+     private boolean flatDisplayEase;
++    private final FlatTurnCameraPhase flatTurnCamera=new FlatTurnCameraPhase();
++    private boolean flatYawSynth;
++    private int flatYawRendered;
+ 
+     // Flat native rounds build ground in a chart relative to the committed
+     // head, which otherwise changes only once per world callback. Shift the
+     // submitted view to a shared visual anchor and compensate the snake with
+@@ -400,12 +403,26 @@
+                 (game.dirs!=4&&game.dirs!=6) || game.edgeMode() ||
+                 owner.sourceFace()!=owner.reservedFace() || ageNs<0 || opening() ||
+                 (mode!=6&&mode!=7) || game.wait||game.launching||game.bonus||
+                 game.training||game.ending||game.dying()||game.done||game.over||
+-                game.respawn!=null||game.flip!=0f||game.peek!=0f||game.hitTint>0f||
++                game.respawn!=null||game.flip!=0f||game.peek!=0f||
+                 this.chain.camera.view.f1b4!=0||game.ticks-game.presentationHardWallTick<=2) {
+             flatDisplayOwner=null;
+             flatDisplayEase=false;
++            flatTurnCamera.reset();
++            return;
++        }
++        if(game.hitTint>0f) {
++            flatDisplayOwner=null;
++            flatDisplayEase=false;
++            // The exact native soft-wall impact keeps filtering the currently
++            // committed yaw, even while its translation/body fallbacks remain.
++            // Never begin a camera arc, follow a hard wall, or alter the actor.
++            if(mode==6 && flatTurnCamera.continueAcrossSoftImpact(
++                        game,owner,chain.camera.view.f180,ageNs)) {
++                flatYawSynth=true;
++                flatYawRendered=flatTurnCamera.renderedYaw();
++            } else flatTurnCamera.reset();
+             return;
+         }
+         OriginalLiveOpeningBody.Point p=owner.pose();
+         int t=game.ticks;
+@@ -416,8 +433,12 @@
+             flatFromX=flatToX;flatFromZ=flatToZ;
+             flatToX=p.x;flatToY=p.y;flatToZ=p.z;
+             flatDisplayOwner=owner;flatDisplayTick=t;flatDisplayMode=mode;
+         }
++        if(mode==6) {
++            flatYawSynth=flatTurnCamera.frame(game,owner,chain.camera.view.f180,ageNs,flatDisplayEase);
++            flatYawRendered=flatTurnCamera.renderedYaw();
++        } else flatTurnCamera.reset();
+         if(!flatDisplayEase)return;
+         long age=Math.min(ageNs,CURVED_FRAME_NS);
+         flatViewShiftX=(float)((flatToX-flatFromX)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
+         flatViewShiftZ=(float)((flatToZ-flatFromZ)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS)/2048f;
+@@ -433,8 +454,9 @@
+         OriginalView.Fields f=this.chain.camera.view;
+         int mode=this.chain.camera.mode;
+         bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
+         flatViewShiftX=flatViewShiftZ=0f;
++        flatYawSynth=false;
+         if (this.terrain.mode==2) {
+             presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
+             return;
+         }
+@@ -728,9 +750,9 @@
+         // Only build a committed curve view if a display view was not already built.
+         if (this.curvedView==null && this.sampledCurvedHead && (curvedAnchorX!=fields.f168
+                 ||curvedAnchorY!=fields.f16c||curvedAnchorZ!=fields.f170))
+             this.curvedView=OriginalView.view108(fields,fields.f180,curvedAnchorX,curvedAnchorY,curvedAnchorZ);
+-        boolean synthesized=this.curvedView!=null||this.renderYawActive;
++        boolean synthesized=this.curvedView!=null||this.renderYawActive||this.flatYawSynth;
+         int[] v=null;
+         if(display!=null&&display.owner!=null){
+             sampleDisplayAngles(display,fields);
+             int pitch=displayAngles[0],yaw=displayAngles[1],roll=displayAngles[2];
+@@ -741,9 +763,10 @@
+                 v=OriginalView.view108(fields,pitch,yaw,roll,x,y,z);
+                 synthesized=true;
+             }
+         }else displayAngleOwner=null;
+-        if(v==null)v=this.curvedView!=null?this.curvedView:this.renderYawActive?
++        if(v==null)v=this.curvedView!=null?this.curvedView:this.flatYawSynth?
++                OriginalView.view108(fields,this.flatYawRendered):this.renderYawActive?
+                 OriginalView.view108(fields,this.renderYaw):OriginalView.view108(fields);
+         int[] iArrCompose = synthesized ? OriginalView.compose(v, this.chain.matrixC8) : this.chain.final48;
+         float f2 = canvasFit.sx;
+         float f3 = canvasFit.sy;
+--- a/src/io/monazite/snakes/SignedTurnRenderRing.java
++++ b/src/io/monazite/snakes/SignedTurnRenderRing.java
+@@ -35,9 +35,9 @@
+         if(delta<-period/2)return delta+period;
+         return delta;
+     }
+ 
+-    private static int yaw(Game g,int raw) {
++    static int yaw(Game g,int raw) {
+         if(g.dirs==6)return SignedApronRenderRing.yaw(raw);
+         switch(raw) {
+             case 1:return 0;
+             case 2:return 2048;
+--- /dev/null
++++ b/src/io/monazite/snakes/FlatTurnCameraPhase.java
+@@ -0,0 +1,85 @@
++package io.monazite.snakes;
++
++/** A presentation-only copy of Mode 6 yaw's native movement filter. */
++final class FlatTurnCameraPhase {
++    private OriginalLiveOpeningBody owner;
++    private int tick=Integer.MIN_VALUE,priorStock,from,to,shown,targetRaw;
++    private boolean following,joinStock,unmatchedStart;
++
++    void reset() {
++        owner=null;tick=Integer.MIN_VALUE;following=false;joinStock=false;unmatchedStart=false;
++    }
++    int renderedYaw() {return shown;}
++    boolean continueAcrossSoftImpact(Game game,OriginalLiveOpeningBody body,int stock,long age) {
++        int hit=body.observedFlatSoftImpactTick();
++        return hit!=Integer.MIN_VALUE && game.ticks-hit>=0 && game.ticks-hit<=3
++                && owner==body && following && body.headingRaw()==targetRaw
++                && frame(game,body,stock,age,false);
++    }
++
++    // Camera-only admission check, not a proposed reservation. The current
++    // committed heading already describes this lane. Do not opt into a new
++    // angle arc pointing towards an unmodelled hard retry, gap, or chart cut.
++    // A real soft impact is handled separately by the original yaw filter.
++    private static boolean interiorCorridor(Game game,OriginalLiveOpeningBody body) {
++        if(!game.foes.isEmpty())return false;
++        int p=body.committedCell(),q=body.reservedCell();
++        for(int i=0;i<4;i++) {
++            if(!game.onMap(p)||!game.onMap(q)||game.face(p)!=game.face(q)||
++                    game.gap(q)||game.solid(q)||Math.abs(game.gridX(q)-game.gridX(p))>1||
++                    Math.abs(game.gridZ(q)-game.gridZ(p))>1)return false;
++            p=q;
++            if(i<3)q=game.next(p,game.heading);
++        }
++        return true;
++    }
++
++    boolean frame(Game game,OriginalLiveOpeningBody body,int stock,long age,boolean sharedChartSample) {
++        SignedTurnRenderRing ring=body.sameFaceTurnRenderRing();
++        OriginalLiveOpeningBody.Point e=ring==null?null:ring.headAngles(body.progressQ14());
++        if(owner!=body||tick!=game.ticks) {
++            boolean continuous=owner==body&&tick!=Integer.MIN_VALUE&&game.ticks==tick+1;
++            owner=body;tick=game.ticks;
++            if(!continuous) {
++                following=false;
++                joinStock=false;
++                unmatchedStart=e!=null;
++                priorStock=stock;
++            }
++            if(joinStock) {
++                following=false;
++                joinStock=false;
++            }
++            if(e==null)unmatchedStart=false;
++            else if(!following&&!unmatchedStart
++                    && (!sharedChartSample||!interiorCorridor(game,body)))unmatchedStart=true;
++            // A wrapped/rebased first sample did not have a continuous
++            // translation anchor. Do not start angle-only smoothing inside
++            // that same arc on a later frame, after the mesh has turned.
++            if(!unmatchedStart&&(e!=null||following)) {
++                from=following?to:priorStock;
++                if(e!=null) {
++                    targetRaw=body.headingRaw();
++                    to=OriginalCamera.stepAngle(from,e.y);
++                } else if(body.headingRaw()==targetRaw) {
++                    to=OriginalCamera.stepAngle(from,SignedTurnRenderRing.yaw(game,targetRaw));
++                } else {
++                    // A subsequent leg without an audited render spline
++                    // retains its shipped orientation target, not a guessed one.
++                    targetRaw=body.headingRaw();
++                    to=OriginalCamera.stepAngle(from,stock);
++                }
++                following=true;
++                if(e==null&&Math.abs(OriginalView.angleDelta(to,stock))<=2) {
++                    to=from+OriginalView.angleDelta(from,stock);
++                    joinStock=true;
++                }
++            }
++        }
++        priorStock=stock;
++        if(!following)return false;
++        long dt=Math.min(age,OriginalWorldClock.PERIOD_NS);
++        shown=from+(int)(OriginalView.angleDelta(from,to)*dt/OriginalWorldClock.PERIOD_NS);
++        return true;
++    }
++}
