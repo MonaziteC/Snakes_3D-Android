@@ -1462,6 +1462,13 @@ final class Scene implements GLSurfaceView.Renderer {
         if ((iRetained & 1) != 0) {
             liveSection(game, originalLiveOpeningBody, SnakeMesh.RING, 15, iRetained);
             faceSet(SnakeMesh.BODY_F, iFaceColor);
+            // SIS 3fa1c submits the join's transverse rib before the taper.
+            // Keep the retained tail trajectory and its side silhouette unchanged.
+            if (this.ribStencil) {
+                for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex, iEdgeColor);
+            } else {
+                ridges(OriginalSnakeRib.TRANSVERSE, iEdgeColor);
+            }
             advanceSnakeSection();
         }
         liveSection(game, originalLiveOpeningBody, SnakeMesh.TAIL, 0, iRetained);
