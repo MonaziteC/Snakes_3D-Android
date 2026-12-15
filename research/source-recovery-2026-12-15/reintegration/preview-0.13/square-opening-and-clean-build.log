@@ -1,0 +1,16 @@
+ENTRY 15 explicit practice admitted, wrong package/token/launch/mode rejected
+ENTRY 16 explicit practice admitted, wrong package/token/launch/mode rejected
+ENTRY 17 explicit practice admitted, wrong package/token/launch/mode rejected
+SCENE_PASS L15 first 1 centers 861 max 0.006237 px, tails 148 max 0.010033 px
+SCENE_PASS L15 first -1 centers 853 max 0.006237 px, tails 148 max 0.010033 px
+SCENE_PASS L15 first 0 centers 861 max 0.006237 px, tails 148 max 0.010033 px
+SCENE_PASS L16 first 1 centers 861 max 0.000000 px, tails 148 max 0.000000 px
+SCENE_PASS L16 first -1 centers 841 max 0.000000 px, tails 148 max 0.000000 px
+SCENE_PASS L16 first 0 centers 861 max 0.000000 px, tails 148 max 0.000000 px
+CURVE_PASS 17 1 anchors 1156 projected 1156 max 0.01521133 px
+CURVE_PASS 17 -1 anchors 1156 projected 1156 max 0.01521133 px
+CURVE_PASS 17 0 anchors 1156 projected 1156 max 0.01521133 px
+3a51e7650fe9bda09bb19aef100988eb9d83435ca162130280a4e93e2a32339b  -
+
+CLEAN_ARCHIVE_REBUILD_PASS: 565 byte-identical non-signature APK members, including classes.dex
+Host projection/replay and Android SDK compilation only; not device visual verification.
