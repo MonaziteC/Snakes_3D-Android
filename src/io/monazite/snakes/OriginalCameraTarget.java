@@ -1,100 +1,219 @@
 package io.monazite.snakes;
 
+import io.monazite.snakes.OriginalCamera;
+import io.monazite.snakes.OriginalCameraSpecial;
+import io.monazite.snakes.OriginalView;
 import java.util.Arrays;
 
-/** SIS camera target getters 447b0/44b44, with terrain helpers 33028/331c4/3a974.
- * Inputs are original Q12 struct fields and original column matrices, not Android grid coordinates.
- * Column generation and runtime field production are separate from these getters. */
+/* loaded from: classes.dex */
 public final class OriginalCameraTarget {
-    private OriginalCameraTarget(){}
-    static int mul(int a,int b){return (int)(((long)a*b)>>12);}
-    static int wrapOnce(int x,int period,int half){if(x< -half)x+=period;if(x>half)x-=period;return x;}
+    private OriginalCameraTarget() {
+    }
+
+    static int mul(int i, int i2) {
+        return (int) ((i * i2) >> 12);
+    }
+
+    static int wrapOnce(int i, int i2, int i3) {
+        if (i < (-i3)) {
+            i += i2;
+        }
+        return i > i3 ? i - i2 : i;
+    }
+
     public static final class Terrain {
-        public int mode,width,height,centerX,centerZ,header,originX,originZ,bend;
-        public boolean deforming;
-        /** CLevel+308: original column matrix array, including boundary columns. */
+        public int bend;
+        public int centerX;
+        public int centerZ;
         public int[] columns;
-        public int zTranslation(int z){
-            int period=height<<12;
-            if(header==3)period=mul(period,3547);
-            if(mode==2||mode==8)return wrapOnce(z-(originZ+2048),period,period>>1)<<1;
-            if(mode==9&&originZ!=(centerZ<<12))return wrapOnce(z-originZ,period,period>>1)<<1;
-            return (z-(centerZ<<12))<<1;
-        }
-        public int[] localMatrix(int x){
-            int i=x>>12;
-            if(mode!=2&&mode!=1&&mode!=9&&x==(i<<12))return column(i);
-            if(mode==4||mode==6||mode==7||mode==8){
-                int[] a=column(i),b=column(i+1);int f=x-(i<<12);
-                for(int j=0;j<16;j++)a[j]+=mul(b[j]-a[j],f);
-                return a;
+        public boolean deforming;
+        public int header;
+        public int height;
+        public int mode;
+        public int originX;
+        public int originZ;
+        public int width;
+
+        public int zTranslation(int i) {
+            int iMul = this.height << 12;
+            if (this.header == 3) {
+                iMul = OriginalCameraTarget.mul(iMul, 3547);
             }
-            int p=x-(centerX<<12);
-            if(mode==2||(mode==9&&originX!=(centerX<<12)))p=wrapOnce(x-originX,width<<12,(width/2)<<12);
-            return OriginalView.translation(p<<1,0,0);
+            if (this.mode == 2 || this.mode == 8) {
+                return OriginalCameraTarget.wrapOnce(i - (this.originZ + 2048), iMul, iMul >> 1) << 1;
+            }
+            return (this.mode != 9 || this.originZ == (this.centerZ << 12)) ? (i - (this.centerZ << 12)) << 1 : OriginalCameraTarget.wrapOnce(i - this.originZ, iMul, iMul >> 1) << 1;
         }
-        void sampleColumn(int x,int[] out){
-            int i=Math.max(-1,Math.min(width,x>>12));
-            int f=Math.max(0,Math.min(4096,x-(i<<12)));
-            int a=(i+1)*16,b=a+16;
-            for(int j=0;j<16;j++)out[j]=columns[a+j]+mul(columns[b+j]-columns[a+j],f);
+
+        public int[] localMatrix(int i) {
+            int i2 = i >> 12;
+            if (this.mode != 2 && this.mode != 1 && this.mode != 9 && i == (i2 << 12)) {
+                return column(i2);
+            }
+            if (this.mode == 4 || this.mode == 6 || this.mode == 7 || this.mode == 8) {
+                int[] iArrColumn = column(i2);
+                int[] iArrColumn2 = column(i2 + 1);
+                int i3 = i - (i2 << 12);
+                for (int i4 = 0; i4 < 16; i4++) {
+                    iArrColumn[i4] = iArrColumn[i4] + OriginalCameraTarget.mul(iArrColumn2[i4] - iArrColumn[i4], i3);
+                }
+                return iArrColumn;
+            }
+            int iWrapOnce = i - (this.centerX << 12);
+            if (this.mode == 2 || (this.mode == 9 && this.originX != (this.centerX << 12))) {
+                iWrapOnce = OriginalCameraTarget.wrapOnce(i - this.originX, this.width << 12, (this.width / 2) << 12);
+            }
+            return OriginalView.translation(iWrapOnce << 1, 0, 0);
         }
-        private int[] column(int i){int o=(i+1)*16;if(columns==null||o<0||o+16>columns.length)throw new IllegalArgumentException("missing original column matrix "+i);return Arrays.copyOfRange(columns,o,o+16);}
-        public int tilt(int x){
-            int d=x-(centerX<<12);
-            if(mode==7)return mul(-(-1024/width),d);
-            if(mode==4)return mul(-((deforming?bend:4096)/width),d);
-            // 3c00(1024) is a fixed inverse tangent lookup result from original table (159).
-            if(mode==6)return mul(159,OriginalIntro.trig(d>>3,true));
+
+        void sampleColumn(int i, int[] iArr) {
+            int iMax = Math.max(-1, Math.min(this.width, i >> 12));
+            int iMax2 = Math.max(0, Math.min(4096, i - (iMax << 12)));
+            int i2 = (iMax + 1) * 16;
+            int i3 = i2 + 16;
+            for (int i4 = 0; i4 < 16; i4++) {
+                int i5 = i2 + i4;
+                iArr[i4] = this.columns[i5] + OriginalCameraTarget.mul(this.columns[i3 + i4] - this.columns[i5], iMax2);
+            }
+        }
+
+        private int[] column(int i) {
+            int i2;
+            int i3 = (i + 1) * 16;
+            if (this.columns == null || i3 < 0 || (i2 = i3 + 16) > this.columns.length) {
+                throw new IllegalArgumentException("missing original column matrix " + i);
+            }
+            return Arrays.copyOfRange(this.columns, i3, i2);
+        }
+
+        public int tilt(int i) {
+            int i2 = i - (this.centerX << 12);
+            if (this.mode == 7) {
+                return OriginalCameraTarget.mul(-((-1024) / this.width), i2);
+            }
+            if (this.mode == 4) {
+                return OriginalCameraTarget.mul(-((this.deforming ? this.bend : 4096) / this.width), i2);
+            }
+            if (this.mode == 6) {
+                return OriginalCameraTarget.mul(159, OriginalIntro.trig(i2 >> 3, true));
+            }
             return 0;
         }
     }
+
     public static final class Body {
-        public final int[] position=new int[3],positionDelta=new int[3],angles=new int[3],angleDelta=new int[3];
-        public int weight,yawOffset;
-        public int[] interpolatedPosition(){return interpolate(position,positionDelta,weight);}
-        public int[] interpolatedAngles(){return interpolate(angles,angleDelta,weight);}
+        public int weight;
+        public int yawOffset;
+        public final int[] position = new int[3];
+        public final int[] positionDelta = new int[3];
+        public final int[] angles = new int[3];
+        public final int[] angleDelta = new int[3];
+
+        public int[] interpolatedPosition() {
+            return OriginalCameraTarget.interpolate(this.position, this.positionDelta, this.weight);
+        }
+
+        public int[] interpolatedAngles() {
+            return OriginalCameraTarget.interpolate(this.angles, this.angleDelta, this.weight);
+        }
     }
-    private static int[] interpolate(int[] base,int[] delta,int weight){int[] a=new int[3];for(int i=0;i<3;i++)a[i]=base[i]+mul(delta[i],weight);return a;}
-    public static int[] position(Body b,Terrain t){
-        int[] p=b.interpolatedPosition(),a=b.interpolatedAngles();
-        int[] m=OriginalView.compose(OriginalView.rx(-a[0]),OriginalView.ry(-(a[1]+b.yawOffset)));
-        m[3]=0;m[7]=p[1];m[11]=t.zTranslation(p[2]);
-        m=OriginalView.compose(m,t.localMatrix(p[0]));
-        // 4fe0 transform of homogeneous origin; return four transformed coordinates.
-        return new int[]{m[3],m[7],m[11],m[15]};
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static int[] interpolate(int[] iArr, int[] iArr2, int i) {
+        int[] iArr3 = new int[3];
+        for (int i2 = 0; i2 < 3; i2++) {
+            iArr3[i2] = iArr[i2] + mul(iArr2[i2], i);
+        }
+        return iArr3;
     }
-    public static int[] angles(Body b,Terrain t){int[] a=b.interpolatedAngles();return new int[]{a[0],a[1]+b.yawOffset,-t.tilt(b.interpolatedPosition()[0])};}
-    /** 26c30: clear the three transient vectors; caller owns +fd and C8 lifecycle. */
-    public static void reset(OriginalCamera.State s,boolean useLevel,int level){
-        s.mode=OriginalCamera.selectMode(s.mode,useLevel,level);
-        OriginalView.Fields f=s.view;
-        f.f190=f.f194=f.f198=f.f1a0=f.f1a4=f.f1a8=f.f1b0=f.f1b4=f.f1b8=0;
+
+    public static int[] position(Body body, Terrain terrain) {
+        int[] iArrInterpolatedPosition = body.interpolatedPosition();
+        int[] iArrInterpolatedAngles = body.interpolatedAngles();
+        int[] iArrCompose = OriginalView.compose(OriginalView.rx(-iArrInterpolatedAngles[0]), OriginalView.ry(-(iArrInterpolatedAngles[1] + body.yawOffset)));
+        iArrCompose[3] = 0;
+        iArrCompose[7] = iArrInterpolatedPosition[1];
+        iArrCompose[11] = terrain.zTranslation(iArrInterpolatedPosition[2]);
+        int[] iArrCompose2 = OriginalView.compose(iArrCompose, terrain.localMatrix(iArrInterpolatedPosition[0]));
+        return new int[]{iArrCompose2[3], iArrCompose2[7], iArrCompose2[11], iArrCompose2[15]};
     }
-    /** 306f8: user view selection clears +fc and sets +fd (caller owns flags). */
-    public static int cycleMode(int mode){switch(mode){case 0:return 6;case 6:return 7;case 7:return 10;case 10:return 0;default:return mode;}}
-    /** Constructor subset dfb8..e124. Returns initial C8; view108 starts identity. */
-    public static int[] initialize(OriginalCamera.State s){
-        s.view.f178=s.g18c=16793;
-        s.g100=(int)(((long)(1073741824/s.g18c)*4096)>>18);
-        OriginalView.Fields f=s.view;f.f190=f.f194=f.f198=f.f1a0=f.f1a4=f.f1a8=f.f1b0=f.f1b4=f.f1b8=0;
-        int[] c=OriginalView.identity();c[5]=-4096;c[10]=0;c[14]=s.g100;return c;
+
+    public static int[] angles(Body body, Terrain terrain) {
+        int[] iArrInterpolatedAngles = body.interpolatedAngles();
+        return new int[]{iArrInterpolatedAngles[0], iArrInterpolatedAngles[1] + body.yawOffset, -terrain.tilt(body.interpolatedPosition()[0])};
     }
-    /** 24ee0 through final 63a8, convenience overload for regular gameplay.
-     * Special dispatches 3/5/7/8 require the overload with explicit inputs.
-     * The supplied C8 is an in/out array. */
-    public static int[] completeView(OriginalCamera.State s,boolean useLevel,int level,boolean fd,int width,int height,Body b,Terrain t,int[] matrixC8){
-        return completeView(s,useLevel,level,fd,width,height,b,t,matrixC8,new OriginalCameraSpecial.Inputs());
+
+    public static void reset(OriginalCamera.State state, boolean z, int i) {
+        state.mode = OriginalCamera.selectMode(state.mode, z, i);
+        OriginalView.Fields fields = state.view;
+        fields.f1b8 = 0;
+        fields.f1b4 = 0;
+        fields.f1b0 = 0;
+        fields.f1a8 = 0;
+        fields.f1a4 = 0;
+        fields.f1a0 = 0;
+        fields.f198 = 0;
+        fields.f194 = 0;
+        fields.f190 = 0;
     }
-    /** Full secondary dispatch; caller supplies actual selected body and level/object state. */
-    public static int[] completeView(OriginalCamera.State s,boolean useLevel,int level,boolean fd,int width,int height,Body b,Terrain t,int[] matrixC8,OriginalCameraSpecial.Inputs special){
-        if(matrixC8.length!=16)throw new IllegalArgumentException("C8");
-        int[] p=position(b,t),a=angles(b,t);
-        OriginalCamera.front(s,useLevel,level,fd,width,height,Arrays.copyOf(p,3),a);
-        if(fd&&(s.mode==0||s.mode==6||s.mode==7)){matrixC8[5]=-4096;matrixC8[10]=0;}
-        if(fd&&(s.mode==0||s.mode==6||s.mode==7||s.mode==10))matrixC8[14]=s.g100;
-        OriginalView.Fields f=s.view;
-        OriginalCameraSpecial.apply(s.dispatch,f,p,a,t,special);
-        return OriginalView.final48(f,matrixC8);
+
+    public static int cycleMode(int i) {
+        switch (i) {
+            case 0:
+                return 6;
+            case 6:
+                return 7;
+            case 7:
+                return 10;
+            case 10:
+                return 0;
+            default:
+                return i;
+        }
+    }
+
+    public static int[] initialize(OriginalCamera.State state) {
+        OriginalView.Fields fields = state.view;
+        state.g18c = 16793;
+        fields.f178 = 16793;
+        state.g100 = (int) (((1073741824 / state.g18c) * 4096) >> 18);
+        OriginalView.Fields fields2 = state.view;
+        fields2.f1b8 = 0;
+        fields2.f1b4 = 0;
+        fields2.f1b0 = 0;
+        fields2.f1a8 = 0;
+        fields2.f1a4 = 0;
+        fields2.f1a0 = 0;
+        fields2.f198 = 0;
+        fields2.f194 = 0;
+        fields2.f190 = 0;
+        int[] iArrIdentity = OriginalView.identity();
+        iArrIdentity[5] = -4096;
+        iArrIdentity[10] = 0;
+        iArrIdentity[14] = state.g100;
+        return iArrIdentity;
+    }
+
+    public static int[] completeView(OriginalCamera.State state, boolean z, int i, boolean z2, int i2, int i3, Body body, Terrain terrain, int[] iArr) {
+        return completeView(state, z, i, z2, i2, i3, body, terrain, iArr, new OriginalCameraSpecial.Inputs());
+    }
+
+    public static int[] completeView(OriginalCamera.State state, boolean z, int i, boolean z2, int i2, int i3, Body body, Terrain terrain, int[] iArr, OriginalCameraSpecial.Inputs inputs) {
+        if (iArr.length != 16) {
+            throw new IllegalArgumentException("C8");
+        }
+        int[] iArrPosition = position(body, terrain);
+        int[] iArrAngles = angles(body, terrain);
+        OriginalCamera.front(state, z, i, z2, i2, i3, Arrays.copyOf(iArrPosition, 3), iArrAngles);
+        if (z2 && (state.mode == 0 || state.mode == 6 || state.mode == 7)) {
+            iArr[5] = -4096;
+            iArr[10] = 0;
+        }
+        if (z2 && (state.mode == 0 || state.mode == 6 || state.mode == 7 || state.mode == 10)) {
+            iArr[14] = state.g100;
+        }
+        OriginalView.Fields fields = state.view;
+        OriginalCameraSpecial.apply(state.dispatch, fields, iArrPosition, iArrAngles, terrain, inputs);
+        return OriginalView.final48(fields, iArr);
     }
 }

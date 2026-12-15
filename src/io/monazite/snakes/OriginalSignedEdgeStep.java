@@ -1,63 +1,199 @@
 package io.monazite.snakes;
 
-/** Experimental SIS CLevel signed-grid step, independent of Android Game.idx. 
- * Outer margin 39174/391ec/394e4; wrapping 38e80; raw publication 4312c/42ba4. 
- * Validated paths: 2/3/7, plus 1/8 table alias. Mode 4/9 have separate axis 
- * normalization, deliberately rejected by this implementation.
- */
+/* loaded from: classes.dex */
 final class OriginalSignedEdgeStep {
- static final class Pos {
-  final int x,z,face;
-  Pos(int x,int z,int face){this.x=x;this.z=z;this.face=face;}
-  int x(){return x;} int z(){return z;} int face(){return face;}
-  @Override public boolean equals(Object x){if(!(x instanceof Pos))return false;Pos p=(Pos)x;return this.x==p.x&&z==p.z&&face==p.face;}
-  @Override public int hashCode(){return (x*31+z)*31+face;}
-  @Override public String toString(){return x+","+z+"@"+face;}
- }
- enum Kind { HORIZONTAL, PERIODIC, APERTURE, OUTER }
- static final class Step {
-  final Pos target;final int rawHeading;final Kind kind;
-  Step(Pos target,int rawHeading,Kind kind){this.target=target;this.rawHeading=rawHeading;this.kind=kind;}
-  Pos target(){return target;} int rawHeading(){return rawHeading;} Kind kind(){return kind;}
-  @Override public boolean equals(Object x){if(!(x instanceof Step))return false;Step p=(Step)x;return target.equals(p.target)&&rawHeading==p.rawHeading&&kind==p.kind;}
-  @Override public int hashCode(){return (target.hashCode()*31+rawHeading)*31+kind.hashCode();}
-  @Override public String toString(){return target+":"+rawHeading+":"+kind;}
- }
- static final int[] S_CANON={8,1,4,2}, H_CANON={130,132,131,129,133,134};
- private static boolean bounded(int mode) {return mode==3||mode==7;}
- private static boolean periodic(int mode) {return mode==1||mode==2||mode==8;}
- static boolean inBoard(Pos p,int width,int depth){
-  return p.x>=0&&p.z>=0&&p.x<width&&p.z<depth;
- }
- static Step step(int mode,boolean hex,int width,int depth,Pos current,
-    int previousFace,int committedRaw,int pendingRaw,boolean aperture) {
-  if(!bounded(mode)&&!periodic(mode))throw new IllegalArgumentException("mode not admitted");
-  if(width<1||depth<1||current.face<0||current.face>1)throw new IllegalArgumentException();
-  if(periodic(mode)&&!inBoard(current,width,depth))throw new IllegalArgumentException();
-  if(bounded(mode)&&(current.x< -1||current.x>width||current.z< -1||current.z>depth))throw new IllegalArgumentException();
-  // 42c64 clears pending in a real aperture even if the prior face disallows vertical.
-  // 42cb4 resets it while live position is outside the playable mask.
-  int raw=aperture || (bounded(mode)&&!inBoard(current,width,depth)) ? committedRaw : pendingRaw;
-  if(aperture&&previousFace==current.face)
-    return new Step(new Pos(current.x,current.z,1-current.face),raw,Kind.APERTURE);
-  int dx=0,dz=0;
-  boolean odd=(current.z&1)!=0;
-  if(!hex) switch(raw){
-   case 1:dz=1;break;case 2:dz=-1;break;case 4:dx=-1;break;case 8:dx=1;break;
-   default:throw new IllegalArgumentException("square raw heading");
-  } else switch(raw) {
-   case 129:dx=-1;break;case 130:dx=1;break;
-   case 131:dz=1;dx=odd?0:-1;break;case 132:dz=1;dx=odd?1:0;break;
-   case 133:dz=-1;dx=odd?0:-1;break;case 134:dz=-1;dx=odd?1:0;break;
-   default:throw new IllegalArgumentException("hex raw heading");
-  }
-  // 393b0 sec sign-negates vectors for face 0 AFTER computing row parity.
-  if(current.face==0){dx=-dx;dz=-dz;}
-  int x=current.x+dx,z=current.z+dz;
-  if(bounded(mode)&&(x< -1||x>width||z< -1||z>depth))
-   return new Step(new Pos(current.x,current.z,1-current.face),raw,Kind.OUTER);
-  if(periodic(mode)&&!inBoard(new Pos(x,z,current.face),width,depth))
-   return new Step(new Pos(Math.floorMod(x,width),Math.floorMod(z,depth),current.face),raw,Kind.PERIODIC);
-  return new Step(new Pos(x,z,current.face),raw,Kind.HORIZONTAL);
- }
+    static final int[] S_CANON = {8, 1, 4, 2};
+    static final int[] H_CANON = {130, 132, 131, 129, 133, 134};
+
+    enum Kind {
+        HORIZONTAL,
+        PERIODIC,
+        APERTURE,
+        OUTER
+    }
+
+    OriginalSignedEdgeStep() {
+    }
+
+    static final class Pos {
+        final int face;
+        final int x;
+        final int z;
+
+        Pos(int i, int i2, int i3) {
+            this.x = i;
+            this.z = i2;
+            this.face = i3;
+        }
+
+        int face() {
+            return this.face;
+        }
+
+        int x() {
+            return this.x;
+        }
+
+        int z() {
+            return this.z;
+        }
+
+        public boolean equals(Object obj) {
+            if (!(obj instanceof Pos)) {
+                return false;
+            }
+            Pos pos = (Pos) obj;
+            return this.x == pos.x && this.z == pos.z && this.face == pos.face;
+        }
+
+        public int hashCode() {
+            return (((this.x * 31) + this.z) * 31) + this.face;
+        }
+
+        public String toString() {
+            return this.x + "," + this.z + "@" + this.face;
+        }
+    }
+
+    static final class Step {
+        final Kind kind;
+        final int rawHeading;
+        final Pos target;
+
+        Step(Pos pos, int i, Kind kind) {
+            this.target = pos;
+            this.rawHeading = i;
+            this.kind = kind;
+        }
+
+        Kind kind() {
+            return this.kind;
+        }
+
+        int rawHeading() {
+            return this.rawHeading;
+        }
+
+        Pos target() {
+            return this.target;
+        }
+
+        public boolean equals(Object obj) {
+            if (!(obj instanceof Step)) {
+                return false;
+            }
+            Step step = (Step) obj;
+            return this.target.equals(step.target) && this.rawHeading == step.rawHeading && this.kind == step.kind;
+        }
+
+        public int hashCode() {
+            return (((this.target.hashCode() * 31) + this.rawHeading) * 31) + this.kind.hashCode();
+        }
+
+        public String toString() {
+            return this.target + ":" + this.rawHeading + ":" + this.kind;
+        }
+    }
+
+    private static boolean bounded(int i) {
+        return i == 3 || i == 7;
+    }
+
+    private static boolean periodic(int i) {
+        return i == 1 || i == 2 || i == 8;
+    }
+
+    static boolean inBoard(Pos pos, int i, int i2) {
+        return pos.x >= 0 && pos.z >= 0 && pos.x < i && pos.z < i2;
+    }
+
+    static Step step(int i, boolean z, int i2, int i3, Pos pos, int i4, int i5, int i6, boolean z2) {
+        int i7;
+        if (!bounded(i) && !periodic(i)) {
+            throw new IllegalArgumentException("mode not admitted");
+        }
+        if (i2 < 1 || i3 < 1 || pos.face < 0 || pos.face > 1) {
+            throw new IllegalArgumentException();
+        }
+        if (periodic(i) && !inBoard(pos, i2, i3)) {
+            throw new IllegalArgumentException();
+        }
+        if (bounded(i) && (pos.x < -1 || pos.x > i2 || pos.z < -1 || pos.z > i3)) {
+            throw new IllegalArgumentException();
+        }
+        if (!z2 && (!bounded(i) || inBoard(pos, i2, i3))) {
+            i5 = i6;
+        }
+        if (!z2 || i4 != pos.face) {
+            int i8 = 0;
+            int i9 = (pos.z & 1) != 0 ? 1 : 0;
+            if (!z) {
+                switch (i5) {
+                    case 1:
+                        i7 = 1;
+                        break;
+                    case 2:
+                        i7 = -1;
+                        break;
+                    case 4:
+                        i7 = 0;
+                        i8 = -1;
+                        break;
+                    case 8:
+                        i7 = 0;
+                        i8 = 1;
+                        break;
+                    default:
+                        throw new IllegalArgumentException("square raw heading");
+                }
+            } else {
+                switch (i5) {
+                    case 129:
+                        i7 = 0;
+                        i8 = -1;
+                        break;
+                    case 130:
+                        i7 = 0;
+                        i8 = 1;
+                        break;
+                    case 131:
+                        if (i9 == 0) {
+                            i8 = -1;
+                        }
+                        i7 = 1;
+                        break;
+                    case 132:
+                        i8 = i9;
+                        i7 = 1;
+                        break;
+                    case 133:
+                        if (i9 == 0) {
+                            i8 = -1;
+                        }
+                        i7 = -1;
+                        break;
+                    case 134:
+                        i8 = i9;
+                        i7 = -1;
+                        break;
+                    default:
+                        throw new IllegalArgumentException("hex raw heading");
+                }
+            }
+            if (pos.face == 0) {
+                i8 = -i8;
+                i7 = -i7;
+            }
+            int i10 = pos.x + i8;
+            int i11 = pos.z + i7;
+            if (bounded(i) && (i10 < -1 || i10 > i2 || i11 < -1 || i11 > i3)) {
+                return new Step(new Pos(pos.x, pos.z, 1 - pos.face), i5, Kind.OUTER);
+            }
+            if (periodic(i) && !inBoard(new Pos(i10, i11, pos.face), i2, i3)) {
+                return new Step(new Pos(Math.floorMod(i10, i2), Math.floorMod(i11, i3), pos.face), i5, Kind.PERIODIC);
+            }
+            return new Step(new Pos(i10, i11, pos.face), i5, Kind.HORIZONTAL);
+        }
+        return new Step(new Pos(pos.x, pos.z, 1 - pos.face), i5, Kind.APERTURE);
+    }
 }

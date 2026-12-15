@@ -1,31 +1,67 @@
 package io.monazite.snakes;
 
-/** Placement within the safe uniformly scaled Android HUD (dimensions are logical pixels).
- * The first anchor matches the normal SIS projection; the second extrapolates to
- * the actual safe screen edges, so the HUD need not remain a 4:3 letterbox. */
+import io.monazite.snakes.RuntimeCamera;
+
+/* loaded from: classes.dex */
 final class OpeningHudPlacement {
-  final float width,height,scale,originalLeft,originalTop;
-  final float barX,playBarY,playClockX,playClockY;
-  OpeningHudPlacement(float w,float h){
-    width=w;height=h;
-    RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(w/h);
-    scale=fit.sx*w/240f;
-    originalLeft=(1-fit.sx)*w*.5f;
-    originalTop=(1-fit.sy-fit.shiftY)*h*.5f;
-    barX=originalLeft+74*scale;
-    playBarY=17*scale;
-    playClockX=3*scale;
-    playClockY=h-26*scale;
-  }
-  float barWidth(){return 93*scale;}
-  float barHeight(){return 4*scale;}
-  float clockSize(){return 22*scale;}
-  float barY(int phase,int tick){return interpolate(originalTop+128*scale,playBarY,phase,tick);}
-  float clockX(int phase,int tick){return interpolate(originalLeft+79*scale,playClockX,phase,tick);}
-  float clockY(int phase,int tick){return interpolate(originalTop+170*scale,playClockY,phase,tick);}
-  private static float interpolate(float original,float active,int phase,int tick){
-    if(phase!=2||tick<=16)return original;
-    if(tick>=32)return active;
-    return original+(active-original)*((tick-16)/16f);
-  }
+    final float barX;
+    final float height;
+    final float originalLeft;
+    final float originalTop;
+    final float playBarY;
+    final float playClockX;
+    final float playClockY;
+    final float playScoreTop;
+    final float scale;
+    final float width;
+
+    OpeningHudPlacement(float f, float f2) {
+        this.width = f;
+        this.height = f2;
+        RuntimeCamera.CanvasFit canvasFit = RuntimeCamera.canvasFit(f / f2);
+        this.scale = (canvasFit.sx * f) / 240.0f;
+        this.originalLeft = (1.0f - canvasFit.sx) * f * 0.5f;
+        this.originalTop = ((1.0f - canvasFit.sy) - canvasFit.shiftY) * f2 * 0.5f;
+        this.barX = this.originalLeft + (this.scale * 74.0f);
+        this.playScoreTop = (this.scale * 21.0f) + 8.0f;
+        this.playBarY = this.playScoreTop + 17f * scale;
+        PlayStatusPlacement playStatusPlacement = new PlayStatusPlacement(f, f2);
+        this.playClockX = playStatusPlacement.clockLeft;
+        this.playClockY = playStatusPlacement.clockTop;
+    }
+
+    float barWidth() {
+        return this.scale * 93.0f;
+    }
+
+    float barHeight() {
+        return this.scale * 4.0f;
+    }
+
+    float clockSize() {
+        return this.scale * 22.0f;
+    }
+
+    float clockSize(int i, int i2) {
+        return interpolate(clockSize(), 28.0f, i, i2);
+    }
+
+    float barY(int i, int i2) {
+        return interpolate(this.originalTop + (this.scale * 128.0f), this.playBarY, i, i2);
+    }
+
+    float clockX(int i, int i2) {
+        return interpolate(this.originalLeft + (this.scale * OpeningTextSlots.CLOCK_LEFT), this.playClockX, i, i2);
+    }
+
+    float clockY(int i, int i2) {
+        return interpolate(this.originalTop + (this.scale * OpeningTextSlots.CLOCK_TOP), this.playClockY, i, i2);
+    }
+
+    private static float interpolate(float f, float f2, int i, int i2) {
+        if (i != 2 || i2 <= 16) {
+            return f;
+        }
+        return i2 >= 32 ? f2 : f + ((f2 - f) * ((i2 - 16) / 16.0f));
+    }
 }

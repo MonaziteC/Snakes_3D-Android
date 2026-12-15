@@ -1,52 +1,173 @@
 package io.monazite.snakes;
-/** Raw row-major 4x4 Q12 matrix operations recovered from S60. No guessed camera inputs.
- * 4fb8(out,a,b) invokes 6e2fc and computes b*a (not a*b).
- * 63a8 constructs gfx+108 and finally gfx+48. The caller must supply actual gfx fields,
- * including the existing +c8 matrix; the game-mode state producer remains separate.
- */
+
+/* loaded from: classes.dex */
 public final class OriginalView {
-    private OriginalView(){}
-    public static int[] identity(){return new int[]{4096,0,0,0,0,4096,0,0,0,0,4096,0,0,0,0,4096};}
-    public static int[] translation(int x,int y,int z){int[] m=identity();m[3]=x;m[7]=y;m[11]=z;return m;}
-    public static int[] rx(int a){int s=OriginalIntro.trig(a,false),c=OriginalIntro.trig(a,true);return new int[]{4096,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,4096};}
-    public static int[] ry(int a){int s=OriginalIntro.trig(a,false),c=OriginalIntro.trig(a,true);return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};}
-    public static int[] rz(int a){int s=OriginalIntro.trig(a,false),c=OriginalIntro.trig(a,true);return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};}
-    public static int[] compose(int[] a,int[] b){
-        if(a.length!=16||b.length!=16)throw new IllegalArgumentException();
-        int[] out=new int[16];
-        for(int r=0;r<4;r++)for(int c=0;c<4;c++){long s=0;for(int k=0;k<4;k++)s+=(long)b[4*r+k]*a[4*k+c];out[4*r+c]=(int)(s>>12);}
-        return out;
-    }
-    /** Offsets are literal gfx struct byte offsets, not camera semantic names. */
+
     public static final class Fields {
-        public int f168,f16c,f170,f178,f17c,f180,f184,f190,f194,f198,f1a0,f1a4,f1a8,f1b0,f1b4,f1b8,f1c0;
+        public int f168;
+        public int f16c;
+        public int f170;
+        public int f178;
+        public int f17c;
+        public int f180;
+        public int f184;
+        public int f190;
+        public int f194;
+        public int f198;
+        public int f1a0;
+        public int f1a4;
+        public int f1a8;
+        public int f1b0;
+        public int f1b4;
+        public int f1b8;
+        public int f1c0;
     }
-    public static int[] rotation(Fields f){return rotation(f,f.f180);}
-    private static int[] rotation(Fields f,int yaw){
-        int[] r=identity();
-        if(f.f184!=0||f.f1b8!=0)r=compose(r,rz(f.f184+f.f1b8));
-        if(yaw!=0||f.f1b4!=0)r=compose(r,ry(yaw+f.f1b4));
-        if(f.f17c!=0||f.f1b0!=0)r=compose(r,rx(f.f17c+f.f1b0));
-        return r;
+
+    private OriginalView() {
     }
-    /** 63a8..6700. Preserve each intermediate Q12 rounding and the original +17c gate. */
-    public static int[] view108(Fields f){return view108(f,f.f180);}
-    static int[] view108(Fields f,int yaw){
-        return view108(f,yaw,f.f168,f.f16c,f.f170);
+
+    public static int[] identity() {
+        return new int[]{4096, 0, 0, 0, 0, 4096, 0, 0, 0, 0, 4096, 0, 0, 0, 0, 4096};
     }
-    static int[] view108(Fields f,int yaw,int x,int y,int z){
-        int[] r=rotation(f,yaw);
-        r=compose(r,translation(0,0,f.f1a8));
-        int[] v=compose(translation(x,y,z),r);
-        v=compose(v,translation(0,0,f.f178));
-        r=identity();
-        if(f.f198!=0)r=compose(r,rz(f.f198));
-        if(f.f194!=0)r=compose(r,ry(f.f194));
-        if(f.f17c!=0)r=compose(r,rx(f.f190));
-        v=compose(v,r);
-        return compose(v,translation(f.f1a0+f.f1c0,f.f1a4,0));
+
+    public static int[] translation(int i, int i2, int i3) {
+        int[] iArrIdentity = identity();
+        iArrIdentity[3] = i;
+        iArrIdentity[7] = i2;
+        iArrIdentity[11] = i3;
+        return iArrIdentity;
     }
-    public static int[] final48(Fields f,int[] matrixC8){return compose(view108(f),matrixC8);}
-    /** 3ca0: signed shortest delta with both +/-2048 ties retained. */
-    public static int angleDelta(int current,int target){int d=target-current;while(d>2048)d-=4096;while(d< -2048)d+=4096;return d;}
+
+    public static int[] rx(int i) {
+        int iTrig = OriginalIntro.trig(i, false);
+        int iTrig2 = OriginalIntro.trig(i, true);
+        return new int[]{4096, 0, 0, 0, 0, iTrig2, -iTrig, 0, 0, iTrig, iTrig2, 0, 0, 0, 0, 4096};
+    }
+
+    public static int[] ry(int i) {
+        int iTrig = OriginalIntro.trig(i, false);
+        int iTrig2 = OriginalIntro.trig(i, true);
+        return new int[]{iTrig2, 0, iTrig, 0, 0, 4096, 0, 0, -iTrig, 0, iTrig2, 0, 0, 0, 0, 4096};
+    }
+
+    public static int[] rz(int i) {
+        int iTrig = OriginalIntro.trig(i, false);
+        int iTrig2 = OriginalIntro.trig(i, true);
+        return new int[]{iTrig2, -iTrig, 0, 0, iTrig, iTrig2, 0, 0, 0, 0, 4096, 0, 0, 0, 0, 4096};
+    }
+
+    public static int[] compose(int[] iArr, int[] iArr2) {
+        if (iArr.length != 16 || iArr2.length != 16) {
+            throw new IllegalArgumentException();
+        }
+        int[] iArr3 = new int[16];
+        for (int i = 0; i < 4; i++) {
+            for (int i2 = 0; i2 < 4; i2++) {
+                long j = 0;
+                for (int i3 = 0; i3 < 4; i3++) {
+                    j += iArr2[(i * 4) + i3] * iArr[(i3 * 4) + i2];
+                }
+                iArr3[(i * 4) + i2] = (int) (j >> 12);
+            }
+        }
+        return iArr3;
+    }
+
+    public static int[] rotation(Fields fields) {
+        return rotation(fields, fields.f180);
+    }
+
+    private static int[] rotation(Fields fields, int i) {
+        return rotation(fields,fields.f17c,i,fields.f184);
+    }
+
+    private static int[] rotation(Fields fields,int pitch,int yaw,int roll) {
+        int[] matrix=identity();
+        if(roll!=0||fields.f1b8!=0)matrix=compose(matrix,rz(roll+fields.f1b8));
+        if(yaw!=0||fields.f1b4!=0)matrix=compose(matrix,ry(yaw+fields.f1b4));
+        return (pitch==0&&fields.f1b0==0)?matrix:compose(matrix,rx(pitch+fields.f1b0));
+    }
+
+    public static int[] view108(Fields fields) {
+        return view108(fields, fields.f180);
+    }
+
+    static int[] view108(Fields fields, int i) {
+        return view108(fields, i, fields.f168, fields.f16c, fields.f170);
+    }
+
+    static int[] view108(Fields fields, int i, int i2, int i3, int i4) {
+        return view108(fields, fields.f17c, i, fields.f184, i2, i3, i4);
+    }
+
+    static int[] view108(Fields fields, int pitch,int yaw,int roll,int i2,int i3,int i4) {
+        return viewWithRotation(fields,rotation(fields,pitch,yaw,roll),i2,i3,i4);
+    }
+
+    private static int[] betweenRotations(int from,int to,double u,boolean yaw) {
+        int c0=OriginalIntro.trig(from,true),s0=OriginalIntro.trig(from,false);
+        int c1=OriginalIntro.trig(to,true),s1=OriginalIntro.trig(to,false);
+        int c=c0,s=s0;
+        if(c0!=c1||s0!=s1) {
+            // Interpolate the endpoint radius as well as its direction, so
+            // native Q12 endpoint rounding is preserved exactly. Renormalize
+            // the pair, rather than shrinking/shearing the camera basis.
+            double cs=c0+(c1-c0)*u,ss=s0+(s1-s0)*u;
+            double a=Math.sqrt((double)c0*c0+(double)s0*s0);
+            double b=Math.sqrt((double)c1*c1+(double)s1*s1);
+            double d=Math.sqrt(cs*cs+ss*ss);
+            double norm=d==0?1:(a+(b-a)*u)/d;
+            c=(int)Math.round(cs*norm);s=(int)Math.round(ss*norm);
+        }
+        if(yaw)return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};
+        return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};
+    }
+
+    // Blend the actual native sine/cosine pairs. Looking up a rounded
+    // intermediate angle reintroduces quantization as the camera settles.
+    static int[] flatYaw(Fields f,int from,float phase) {
+        int[] m=betweenRotations(from,f.f180,phase,true);
+        if(f.f184!=0||f.f1b8!=0)m=compose(rz(f.f184+f.f1b8),m);
+        if(f.f17c!=0||f.f1b0!=0)m=compose(m,rx(f.f17c+f.f1b0));
+        return viewWithRotation(f,m,f.f168,f.f16c,f.f170);
+    }
+
+    static int[] steadyTerrainRoll(Fields f,int[] a,int[] b,long sub,long span,int x,int y,int z) {
+        if(sub<=0||sub>=span||a[5]==b[5])
+            return view108(f,a[3],a[4],sub>=span?b[5]:a[5],x,y,z);
+        int[] m=betweenRotations(a[5]+f.f1b8,b[5]+f.f1b8,(double)sub/span,false);
+        if(a[4]!=0||f.f1b4!=0) m=compose(m,ry(a[4]+f.f1b4));
+        if(a[3]!=0||f.f1b0!=0) m=compose(m,rx(a[3]+f.f1b0));
+        return viewWithRotation(f,m,x,y,z);
+    }
+
+    private static int[] viewWithRotation(Fields fields,int[] rotation,int i2,int i3,int i4) {
+        int[] iArrCompose = compose(compose(translation(i2, i3, i4), compose(rotation, translation(0, 0, fields.f1a8))), translation(0, 0, fields.f178));
+        int[] iArrIdentity = identity();
+        if (fields.f198 != 0) {
+            iArrIdentity = compose(iArrIdentity, rz(fields.f198));
+        }
+        if (fields.f194 != 0) {
+            iArrIdentity = compose(iArrIdentity, ry(fields.f194));
+        }
+        if (fields.f17c != 0) {
+            iArrIdentity = compose(iArrIdentity, rx(fields.f190));
+        }
+        return compose(compose(iArrCompose, iArrIdentity), translation(fields.f1a0 + fields.f1c0, fields.f1a4, 0));
+    }
+
+    public static int[] final48(Fields fields, int[] iArr) {
+        return compose(view108(fields), iArr);
+    }
+
+    public static int angleDelta(int i, int i2) {
+        int i3 = i2 - i;
+        while (i3 > 2048) {
+            i3 -= 4096;
+        }
+        while (i3 < -2048) {
+            i3 += 4096;
+        }
+        return i3;
+    }
 }

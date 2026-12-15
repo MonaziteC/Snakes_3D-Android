@@ -1,13 +1,24 @@
 package io.monazite.snakes;
 
-/** Physical decoration fill only. This geometry deliberately has no input mapping. */
+/* loaded from: classes.dex */
 final class StatusScrimCoverage {
-  final float width,height,left,right,top,bottom;
-  StatusScrimCoverage(GameViewport v){
-    width=v.pixelWidth;height=v.pixelHeight;
-    left=v.left;right=Math.round(v.left+v.width*v.unit);
-    bottom=Math.round(v.top+v.height*v.unit);
-    top=bottom-108*v.unit;
-  }
-  boolean hasExtension(){return left>0||right<width||bottom<height;}
+    final float bottom;
+    final float height;
+    final float left;
+    final float right;
+    final float top;
+    final float width;
+
+    StatusScrimCoverage(GameViewport gameViewport) {
+        this.width = gameViewport.pixelWidth;
+        this.height = gameViewport.pixelHeight;
+        this.left = gameViewport.left;
+        this.right = Math.round(gameViewport.left + (gameViewport.width * gameViewport.unit));
+        this.bottom = Math.round(gameViewport.top + (gameViewport.height * gameViewport.unit));
+        this.top = this.bottom - (gameViewport.unit * 108.0f);
+    }
+
+    boolean hasExtension() {
+        return this.left > 0.0f || this.right < this.width || this.bottom < this.height;
+    }
 }

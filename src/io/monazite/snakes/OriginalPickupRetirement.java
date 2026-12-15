@@ -1,65 +1,138 @@
 package io.monazite.snakes;
 
+import io.monazite.snakes.OriginalWhiteOccupancy;
 import java.util.ArrayList;
+import java.util.Iterator;
 
-/** Presentation-only retained CPickup(+53) slot. This list owns no collectible or score state. */
+/* loaded from: classes.dex */
 final class OriginalPickupRetirement {
-  static final int WORD=0x20000000, NOKIA=0x40000000, FRAMES=10;
-  // 47524,47750: update sees old age >=16 and sets +52 (hidden) as a fallback.
-  static final int MAX_UPDATES=17;
-  static final class Burst {
-    final int cell, type, yaw, pitch, rgb444;
-    final long plateGeneration;
-    int frame, updates, presented=-1;
-    long drawTicket=Long.MIN_VALUE;
-    Burst(int cell,int type,int angle,int face,long generation,int tint444) {
-      this.cell=cell;this.type=type;plateGeneration=generation;
-      yaw=angle&4095;
-      pitch=(type==WORD||type==NOKIA)?(face==0?1024:3072):yaw;
-      rgb444=tint444;
+    static final int FRAMES = 10;
+    static final int MAX_UPDATES = 17;
+    static final int NOKIA = 1073741824;
+    static final int WORD = 536870912;
+    final ArrayList<Burst> active = new ArrayList<>();
+    private long worldTicket;
+
+    OriginalPickupRetirement() {
     }
-  }
-  final ArrayList<Burst> active=new ArrayList<>();
-  void addPlate(OriginalWhiteOccupancy.Item item,int face) {
-    if(item==null||!item.plate())return;
-    for(Burst b:active)if(b.plateGeneration==item.generation)return;
-    active.add(new Burst(item.cell,item.type,item.angleQ12,face,item.generation,item.rgb444));
-  }
-  void addLetter(int cell,int tileType,int angle,int face) {
-    if(tileType<24||tileType>34)return;
-    boolean word=tileType<=29;
-    active.add(new Burst(cell,word?WORD:NOKIA,angle,face,-1,word?0x8f8:0xc8f));
-  }
-  private long worldTicket;
-  int visibleFrame(Burst b,boolean advancing) {
-    if(b.plateGeneration<0)return b.frame;
-    if(!advancing||b.drawTicket==worldTicket)return b.presented;
-    return b.frame<FRAMES?b.frame:-1;
-  }
-  void worldUpdate() {
-    ++worldTicket;
-    for(int i=active.size()-1;i>=0;i--) if(++active.get(i).updates>=MAX_UPDATES||active.get(i).frame>=FRAMES)active.remove(i);
-  }
-  // Called after actually submitting this object's frame to GL, under Scene's
-  // existing synchronized(host). Paused/hidden frames don't consume the burst.
-  void submitted(Burst b) {
-    if(b.plateGeneration<0) {
-      if(++b.frame==FRAMES)active.remove(b);
-      return;
+
+    static final class Burst {
+        final int cell;
+        int frame;
+        final int pitch;
+        final long plateGeneration;
+        final int rgb444;
+        final int type;
+        int updates;
+        final int yaw;
+        int presented = -1;
+        long drawTicket = Long.MIN_VALUE;
+
+        Burst(int i, int i2, int i3, int i4, long j, int i5) {
+            this.cell = i;
+            this.type = i2;
+            this.plateGeneration = j;
+            this.yaw = i3 & 4095;
+            this.pitch = (i2 == OriginalPickupRetirement.WORD || i2 == OriginalPickupRetirement.NOKIA) ? i4 == 0 ? 1024 : 3072 : this.yaw;
+            this.rgb444 = i5;
+        }
     }
-    if(b.drawTicket!=worldTicket&&b.frame<FRAMES) {
-      b.drawTicket=worldTicket;
-      b.presented=b.frame++;
+
+    void addPlate(OriginalWhiteOccupancy.Item item, int i) {
+        if (item == null || !item.plate()) {
+            return;
+        }
+        Iterator<Burst> it = this.active.iterator();
+        while (it.hasNext()) {
+            if (it.next().plateGeneration == item.generation) {
+                return;
+            }
+        }
+        this.active.add(new Burst(item.cell, item.type, item.angleQ12, i, item.generation, item.rgb444));
     }
-  }
-  void reset(){active.clear();}
-  static void rotate(float x,float y,float z,Burst b,float[] out){
-    float c=OriginalIntro.trig(b.yaw,true)/4096f,s=OriginalIntro.trig(b.yaw,false)/4096f,
-      cx=OriginalIntro.trig(b.pitch,true)/4096f,sx=OriginalIntro.trig(b.pitch,false)/4096f;
-    float a=c*x-s*y,e=s*x+c*y;
-    float f=cx*e-sx*z,g=sx*e+cx*z;
-    // BIX authoring units -> raw world units at Q12 scale 4096. The
-    // scene's grid-unit .5 is converted back to its native world at the pivot.
-    out[0]=c*a+s*g;out[1]=f;out[2]=-s*a+c*g;
-  }
+
+    void addLetter(int i, int i2, int i3, int i4) {
+        if (i2 < 24 || i2 > 34) {
+            return;
+        }
+        boolean z = i2 <= 29;
+        this.active.add(new Burst(i, z ? WORD : NOKIA, i3, i4, -1L, z ? 2296 : 3215));
+    }
+
+    int visibleFrame(Burst burst, boolean z) {
+        if (burst.plateGeneration < 0) {
+            return burst.frame;
+        }
+        if (!z || burst.drawTicket == this.worldTicket) {
+            return burst.presented;
+        }
+        if (burst.frame < FRAMES) {
+            return burst.frame;
+        }
+        return -1;
+    }
+
+    void worldUpdate() {
+        this.worldTicket++;
+        for (int size = this.active.size() - 1; size >= 0; size--) {
+            Burst burst = this.active.get(size);
+            int i = burst.updates + 1;
+            burst.updates = i;
+            if (i >= MAX_UPDATES || this.active.get(size).frame >= FRAMES) {
+                this.active.remove(size);
+            }
+        }
+    }
+
+    void submitted(Burst burst) {
+        if (burst.plateGeneration < 0) {
+            int i = burst.frame + 1;
+            burst.frame = i;
+            if (i == FRAMES) {
+                this.active.remove(burst);
+                return;
+            }
+            return;
+        }
+        if (burst.drawTicket != this.worldTicket && burst.frame < FRAMES) {
+            burst.drawTicket = this.worldTicket;
+            int i2 = burst.frame;
+            burst.frame = i2 + 1;
+            burst.presented = i2;
+        }
+    }
+
+    void reset() {
+        this.active.clear();
+    }
+
+    static boolean letterTriangleVisible(float[] fArr, float[] fArr2) {
+        double dClip = clip(fArr, fArr2, 0, 3);
+        double dClip2 = clip(fArr, fArr2, 3, 3);
+        double dClip3 = clip(fArr, fArr2, 6, 3);
+        if (dClip <= 0.0d || dClip2 <= 0.0d || dClip3 <= 0.0d) {
+            return true;
+        }
+        double dClip4 = clip(fArr, fArr2, 0, 0) / dClip;
+        double dClip5 = clip(fArr, fArr2, 0, 1) / dClip;
+        return (((clip(fArr, fArr2, 3, 0) / dClip2) - dClip4) * ((clip(fArr, fArr2, 6, 1) / dClip3) - dClip5)) - (((clip(fArr, fArr2, 3, 1) / dClip2) - dClip5) * ((clip(fArr, fArr2, 6, 0) / dClip3) - dClip4)) > 0.0d;
+    }
+
+    private static double clip(float[] fArr, float[] fArr2, int i, int i2) {
+        return (fArr[i2] * fArr2[i]) + (fArr[i2 + 4] * fArr2[i + 1]) + (fArr[i2 + 8] * fArr2[i + 2]) + fArr[i2 + 12];
+    }
+
+    static void rotate(float f, float f2, float f3, Burst burst, float[] fArr) {
+        float fTrig = OriginalIntro.trig(burst.yaw, true) / 4096.0f;
+        float fTrig2 = OriginalIntro.trig(burst.yaw, false) / 4096.0f;
+        float fTrig3 = OriginalIntro.trig(burst.pitch, true) / 4096.0f;
+        float fTrig4 = OriginalIntro.trig(burst.pitch, false) / 4096.0f;
+        float f4 = (fTrig * f) - (fTrig2 * f2);
+        float f5 = (f * fTrig2) + (f2 * fTrig);
+        float f6 = (fTrig3 * f5) - (fTrig4 * f3);
+        float f7 = (fTrig4 * f5) + (fTrig3 * f3);
+        fArr[0] = (fTrig * f4) + (fTrig2 * f7);
+        fArr[1] = f6;
+        fArr[2] = ((-fTrig2) * f4) + (fTrig * f7);
+    }
 }

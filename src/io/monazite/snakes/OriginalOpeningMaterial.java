@@ -1,21 +1,44 @@
 package io.monazite.snakes;
 
-/** Partial normal-state-5 port: colors only, not the original mesh/rasterizer. */
+/* loaded from: classes.dex */
 final class OriginalOpeningMaterial {
-  private OriginalOpeningMaterial() {}
-  static boolean active(Game g) {
-    return !g.bonus && !g.training && !g.ending && g.runtimeCamera!=null && g.runtimeCamera.opening();
-  }
-  static boolean completionOutline(Game g) {
-    return !g.bonus&&!g.training&&!g.ending&&g.completionScene!=null&&g.completionScene.fieldFilter();
-  }
-  // State-6 phase2 selects the same native terrain/body outline flags as opening.
-  static boolean snakeOutline(Game g){return active(g)||completionOutline(g);}
-  static boolean terrainOutline(Game g,boolean openingTerrain){return openingTerrain||completionOutline(g);}
-  static int faceColor(boolean opening,boolean shield) {
-    return opening?0:(shield?0x37efff:0xff130d);
-  }
-  static int edgeColor(boolean opening) {
-    return opening ? 0x888888 : 0xffffff;
-  }
+    private static final int RED_BRIGHT = 0xff0000;
+    private static final int RED_DARK = 0xbb0000;
+
+    private OriginalOpeningMaterial() {
+    }
+
+    static boolean active(Game game) {
+        return (game.training || game.ending || game.runtimeCamera == null || !game.runtimeCamera.opening()) ? false : true;
+    }
+
+    static boolean completionOutline(Game game) {
+        return !game.training && !game.ending && game.completionScene!=null && game.completionScene.fieldFilter();
+    }
+
+    static boolean snakeOutline(Game game) {
+        return active(game) || completionOutline(game);
+    }
+
+    static boolean terrainOutline(Game game, boolean z) {
+        return z || completionOutline(game);
+    }
+
+    static int faceColor(boolean z, boolean z2) {
+        if (z) {
+            return 0;
+        }
+        return z2 ? 3665919 : RED_BRIGHT;
+    }
+
+    // SIS body renderer 3f268-3f2b0: even stations 2,4,6,... select
+    // dark, bright, dark,...; head, final connecting sleeve and tip stay bright.
+    // Preserve the existing opening/completion outline and shield material.
+    static int bodyBandColor(int bright, int ordinal) {
+        return bright == RED_BRIGHT && (ordinal & 1) == 0 ? RED_DARK : bright;
+    }
+
+    static int edgeColor(boolean z) {
+        return z ? 8947848 : 16777215;
+    }
 }

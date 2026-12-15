@@ -1,39 +1,56 @@
 package io.monazite.snakes;
+
 import java.util.function.LongSupplier;
-/** Research model of SIS CGameTimer, ARM fa8..fd4; no render or countdown coupling. */
+
+/* loaded from: classes.dex */
 final class OriginalWorldClock {
-    static final long PERIOD_NS = 46_874_000L;
+    static final long PERIOD_NS = 46874000;
+    private long deadline;
+    private long generation;
     private final LongSupplier now;
     private boolean running;
-    private long deadline;
-    // Identity of the scheduled one-shot; stale callbacks cannot affect a resumed clock.
-    private long generation;
-    OriginalWorldClock(LongSupplier now) { this.now = now; }
+
+    OriginalWorldClock(LongSupplier longSupplier) {
+        this.now = longSupplier;
+    }
+
     long resume() {
-        if (!running) {
-            running = true;
-            deadline = now.getAsLong() + PERIOD_NS;
-            ++generation;
+        if (!this.running) {
+            this.running = true;
+            this.deadline = this.now.getAsLong() + PERIOD_NS;
+            this.generation++;
         }
-        return generation;
+        return this.generation;
     }
+
     void pause() {
-        running = false;
-        ++generation;
+        this.running = false;
+        this.generation++;
     }
-    long deadline() { return deadline; }
-    long generation() { return generation; }
-    boolean dispatch(long ticket, Runnable worldTick) {
-        if (!running || ticket != generation) return false;
-        long t = now.getAsLong();
-        if (t - deadline < 0) return false;
-        deadline = t + PERIOD_NS; // SIS re-arms before world dispatch.
-        ++generation;
-        worldTick.run();
+
+    long deadline() {
+        return this.deadline;
+    }
+
+    long generation() {
+        return this.generation;
+    }
+
+    boolean dispatch(long j, Runnable runnable) {
+        if (!this.running || j != this.generation) {
+            return false;
+        }
+        long asLong = this.now.getAsLong();
+        if (asLong - this.deadline < 0) {
+            return false;
+        }
+        this.deadline = asLong + PERIOD_NS;
+        this.generation++;
+        runnable.run();
         return true;
     }
-    // ARM 4274c..4276c; for nonnegative velocity and normal SIS factor 4096.
-    static long microsPerWorldQ12(int currentQ12, int paceFactorQ12) {
-        return 4L * ((((long) currentQ12 * paceFactorQ12) >> 12) >> 2);
+
+    static long microsPerWorldQ12(int i, int i2) {
+        return (((i * i2) >> 12) >> 2) * 4;
     }
 }

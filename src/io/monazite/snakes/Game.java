@@ -1,683 +1,1390 @@
 package io.monazite.snakes;
 
-import static java.lang.Math.*;
+import io.monazite.snakes.OriginalSignedEdgeStep;
+import io.monazite.snakes.OriginalWhiteOccupancy;
+import java.io.BufferedInputStream;
+import java.io.BufferedReader;
+import java.io.DataInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Iterator;
+import java.util.Random;
 
-import java.io.*;
-import java.util.*;
-
-/** Pure Java simulation. Locations are packed as (side * size + row) * size + column. */
+/* loaded from: classes.dex */
 final class Game {
-  interface Audio {
-    void play(String id);
-  }
+    static final float HZ = 21.333788f;
+    static final int TURN_HOLE = 1;
+    static final int TURN_OUTSIDE = 2;
+    float angle;
+    final int area;
+    private boolean automaticStartPending;
+    final int base;
+    int[] body;
+    boolean bonus;
+    boolean boost;
+    boolean brake;
+    private boolean channelPickupSound;
+    float clock;
+    int[] colors;
+    int completionCampaignEntryScore;
+    OrdinaryCompletionSequence completionScene;
+    int currentQ;
+    int curvedWallFrom;
+    int curvedWallTo;
+    final OriginalDeathFlow death;
+    final int dirs;
+    boolean done;
+    final boolean doubleSided;
+    final ArrayList<Drop> drops;
+    boolean ending;
+    float enemyClock;
+    float energy;
+    boolean fill;
+    int flash;
+    float flip;
+    final ArrayList<Integer> foes;
+    int forcedTurnEvents;
+    float frac;
+    float fuel;
+    int[] fx;
+    int[] fxColor;
+    float[] fxDuration;
+    int fxIdx;
+    float[] fxTime;
+    int[] fxType;
+    int goal;
+    boolean gotNokia;
+    int grow;
+    int head;
+    int heading;
+    final int[] hintIds=new int[BriefingLayout.SLOTS];
+    float hitTint;
+    float invulnerable;
+    int lastRelativeTurn;
+    int lastTurnHeading;
+    int lastTurnSuppression;
+    boolean launching;
+    boolean launchingGrowth;
+    int length;
+    int letters;
+    int levelCamera;
+    final String levelName;
+    final int limit;
+    int lives;
+    byte[] map;
+    int multi;
+    final int n;
+    int nameId;
+    private boolean nativeOpeningRespawnPending;
+    private boolean nativeOpeningRespawnAudited;
+    private OriginalLiveOpeningBody nativeOpeningTrial;
+    private L07CompletionTrial l07CompletionTrial;
 
-  static final class Rule {
-    int id, point, initial, amount, hits, progress, pickupBorn;
-    char mode;
-    String to;
-    boolean on;
-    float deadline;
-  }
-
-  final ArrayList<Rule> rules = new ArrayList<>();
-  final ArrayList<Integer> foes = new ArrayList<>();
-  final Random rng;
-  final Audio sound;
-  final int n, area, dirs, limit, target, base, spawn;
-  final int[] tier = new int[4], pools = new int[32];
-  final int startDir, pathAward, neutral, rawMode;
-  final boolean doubleSided;
-  int levelCamera=7;
-  RuntimeCamera runtimeCamera;
-  boolean ordinaryCompletionEnabled;
-  OrdinaryCompletionSequence completionScene;
-  boolean completionActive(){return completionScene!=null&&completionScene.active();}
-  int[] override;
-  int[][] routes;
-  int units, grow, currentQ, targetQ, ticks;
-  int curvedWallFrom=-1,curvedWallTo=-1;
-  int presentationHardWallTick = -100; // read only by Android display
-  // Native state 5 advances CLevel pickups even while the stage HUD/controls
-  // are held. It is a fixed callback clock, not a render or per-snake clock.
-  private int pickupWorldUpdates;
-  final OriginalPickupRetirement pickupRetirements=new OriginalPickupRetirement();
-  int pickupVisualAge(Rule r) {return pickupWorldUpdates-r.pickupBorn+1;}
-  int pickupVisualAge(Drop d) {return pickupWorldUpdates-d.pickupBorn+1;}
-  boolean fill, timedOut;
-  static final float HZ = 1000000f / 46874f;
-  static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, 0, 5, 0, 0, 5};
-  final ArrayList<Drop> drops = new ArrayList<>();
-
-  static class Drop {
-    int pos, type, ttl, pickupBorn;
-  }
-
-  int[] style, body = new int[256], colors, fx = new int[32], fxType = new int[32];
-  float[] fxTime = new float[32], fxDuration = new float[32];
-  byte[] map;
-  int head,
-      length,
-      goal = 4,
-      heading,
-      score,
-      lives = 3,
-      multi = 1,
-      progress,
-      nameId = 353,
-      hint,
-      letters,
-      nokia,
-      power;
-  int queue, second, flash, notice, fxIdx;
-  int turnEvents, forcedTurnEvents, lastRelativeTurn, lastTurnHeading;
-  static final int TURN_NONE=0, TURN_HOLE=1, TURN_OUTSIDE=2;
-  int lastTurnSuppression;
-  int queueOwner=-1, secondOwner=-1;
-  private boolean queueTouchFinished,secondTouchFinished;
-  // Only homogeneous touch bursts extend the established two-slot policy.
-  // Direction is implicit in the tail; preserve each OS owner's release state.
-  private final int[] repeatOwner=new int[2];
-  private final boolean[] repeatFinished=new boolean[repeatOwner.length];
-  private int repeats;
-  final OriginalDeathFlow death=new OriginalDeathFlow();
-  OriginalRespawnTimeline respawn;
-  boolean respawnHidesSnake(){return death.bareExplosion() && (respawn==null||respawn.state!=5||respawn.phase==0);}
-  boolean dying(){return death.active();}
-  boolean launching, bonus, training, done, over, boost, brake, wait, ending, gotNokia;
-  private boolean automaticStartPending;
-  float energy = 100,
-      fuel = 100,
-      shield,
-      time,
-      clock, visualClock,
-      angle,
-      frac,
-      speed,
-      enemyClock,
-      invulnerable,
-      toast,
-      flip,
-      peek, hitTint;
-
-  Game(InputStream board, InputStream script, String name, Audio audio) throws IOException {
-    this(board, script, name, audio, new Random());
-  }
-
-  Game(InputStream board, InputStream script, String name, Audio audio, Random random)
-      throws IOException {
-    rng = random;
-    sound = audio;
-    bonus = name.startsWith("bonus");
-    training = name.startsWith("intro");
-    ending = name.equals("level-37");
-    try (DataInputStream in = new DataInputStream(new BufferedInputStream(board))) {
-      n = in.readUnsignedShort();
-      area = n * n;
-      spawn = in.readUnsignedShort();
-      dirs = in.readUnsignedShort() * 2;
-      limit = in.readUnsignedShort();
-      target = max(1, in.readUnsignedShort());
-      base = in.readUnsignedShort();
-      int code = in.readUnsignedShort();
-      // CSnakeBody::reset and CLevel::direction use different enums for the two grids.
-      int dir =
-          dirs == 4
-              ? (code == 1 ? 1 : code == 2 ? 3 : code == 8 ? 0 : 2)
-              : (code == 130
-                  ? 0
-                  : code == 132 ? 1 : code == 131 ? 2 : code == 133 ? 4 : code == 134 ? 5 : 3);
-      startDir = (dir + (spawn / area == 0 ? dirs / 2 : 0)) % dirs;
-      for (int i = 0; i < 4; i++) tier[i] = in.readUnsignedShort();
-      pathAward = in.readUnsignedShort();
-      for (int i = 0; i < 32; i++) pools[i] = in.readUnsignedByte();
-      neutral = (int) ((((long) base * 4096 * 0x6666) >> 18) * 0xcccc >> 18);
-      map = new byte[area * 2];
-      in.readFully(map);
-      int count = in.readUnsignedShort();
-      routes = new int[count][];
-      style = new int[count];
-      override = new int[count];
-      Arrays.fill(override, -1);
-
-      for (int i = 0; i < count; i++) {
-        int[] line = routes[i] = new int[in.readUnsignedShort()];
-        for (int j = 0; j < line.length; j++) line[j] = in.readUnsignedShort();
-
-        int type = tile(line[0]);
-        if (type == 8 || type == 9) foes.add(line[0]);
-      }
-      colors = new int[area * 2];
-      for (int i = 0; i < colors.length; i++)
-        colors[i] =
-            (in.readUnsignedByte() << 16) | (in.readUnsignedByte() << 8) | in.readUnsignedByte();
-      rawMode = in.readUnsignedByte();
-      doubleSided = in.readUnsignedByte() != 0;
+    // Replay-qualified preview only. No default menu/controller admission.
+    void enableL07CompletionTrial() {
+        if (this.nativeOpeningTrial!=null || !"level-07".equals(this.levelName) || this.n!=32
+                || this.rawMode!=2 || this.dirs!=6 || this.doubleSided || this.bonus || this.training
+                || this.ending || this.runtimeCamera!=null || this.ticks!=0 || !this.wait
+                || !this.ordinaryCompletionEnabled)
+            throw new IllegalStateException("controlled L07 research only");
+        this.l07CompletionTrial=new L07CompletionTrial();
+        enableNativeOpeningBodyTrial();
     }
-    try (BufferedReader reader = new BufferedReader(new InputStreamReader(script, "UTF-8"))) {
-      for (String l; (l = reader.readLine()) != null; ) {
-        l = l.replaceAll("\\s+", "").replaceAll(";.*", "");
-        if (l.startsWith("n:0x")) nameId = Integer.decode(l.substring(2)) & 4095;
-        if (l.startsWith("T1:0x")) hint = Integer.decode(l.substring(3)) & 4095;
-        if (l.startsWith("p:") || l.startsWith("s:")) {
-          String[] s = l.substring(2).split(",");
-          (l.charAt(0) == 'p' ? style : override)[Integer.parseInt(s[0])] = Integer.parseInt(s[1]);
+
+    boolean nativeL07PreviewEnabled(){return this.l07CompletionTrial!=null;}
+
+    int[] l07HeldObservation(){
+        return this.l07CompletionTrial==null?null:this.l07CompletionTrial.observe();
+    }
+    private L26HeldTrial l26HeldTrial;
+    // Other stages replay turns without admitting new pickups or damage.
+    private final L26HeldTrial finishTurns = new L26HeldTrial();
+    private boolean auditedTimedSquareSettlement;
+    private java.util.function.BooleanSupplier bonusNoticeBusy;
+    private int bonusWorldTicks;
+    private int bonusClockStart64=-1;
+    private boolean bonusNoticeQueued,bonusNoticeVisible,bonusNoticeFading;
+    private int bonusNoticeHold,bonusNoticeFade;
+
+    boolean supportsNativeBonusSettlement() {
+        return this.bonus && !this.training && !this.ending && this.levelCamera==6
+                && ((this.rawMode==2 && (this.dirs==4 || this.dirs==6 && (this.n&1)==0))
+                       || this.rawMode==7 && this.dirs==4 && this.doubleSided);
+    }
+
+    void enableAuditedBonusSettlement() {
+        enableAuditedBonusSettlement(()->this.bonusNoticeVisible);
+    }
+
+    private void advanceAuditedBonusNotice() {
+        // Original 24da0 first advances slot9 through 22008, then accepts
+        // the pending actor notice. This is independent of audio playback.
+        if (this.bonusNoticeVisible) {
+            if (this.bonusNoticeFading) {
+                if (++this.bonusNoticeFade>16) {
+                    this.bonusNoticeVisible=false;
+                    this.bonusNoticeFading=false;
+                    this.bonusNoticeFade=0;
+                }
+            } else if (this.bonusNoticeHold>0 && --this.bonusNoticeHold==0) {
+                this.bonusNoticeFading=true;
+                this.bonusNoticeFade=0;
+            }
         }
-        if (l.isEmpty() || !Character.isDigit(l.charAt(0))) continue;
-        String[] a = l.replace(",s0", ",s,0").split(",");
-        if (a.length < 6) continue;
-        Rule r = new Rule();
-        r.id = Integer.parseInt(a[0]);
-        r.point = a[1].equals("x") ? -1 : Integer.parseInt(a[1]);
-        r.initial = Integer.parseInt(a[2]);
-        r.to = a[3];
-        r.mode = a[4].charAt(0);
-        r.amount = Integer.parseInt(a[5]);
-        if (r.point >= routes.length) r.point = -1;
-        rules.add(r);
-      }
-    }
-    for (Rule r : rules) if (r.initial == 1) activate(r, 0);
-    if (rules.isEmpty())
-      for (int j = 0; j < routes.length; j++) {
-        Rule r = new Rule();
-        r.point = j;
-        r.to = "x";
-        r.on = true;
-        rules.add(r);
-      }
-    time = limit;
-    reset();
-    refreshDrops(true);
-  }
-
-  int idx(int x, int z, int side) {
-    return side * area + ((z % n + n) % n) * n + (x % n + n) % n;
-  }
-
-  boolean edgeMode() { return doubleSided && !training && (rawMode == 3 || rawMode == 7); }
-  boolean onMap(int p) { return p >= 0 && p < 2 * area; }
-  private int edgeSpan() { return n + 2; }
-  private int edgeArea() { return edgeSpan() * edgeSpan(); }
-
-  int coordinate(int x, int z, int side) {
-    if (x >= 0 && z >= 0 && x < n && z < n) return side*area+z*n+x;
-    if (!edgeMode() || x < -1 || z < -1 || x > n || z > n || side < 0 || side > 1)
-      throw new IllegalArgumentException("coordinate outside the native edge apron");
-    return 2*area+side*edgeArea()+(z+1)*edgeSpan()+x+1;
-  }
-
-  int face(int p) { return onMap(p) ? p / area : (p-2*area)/edgeArea(); }
-  int gridX(int p) { return onMap(p) ? p % n : ((p-2*area)%edgeArea())%edgeSpan()-1; }
-  int gridZ(int p) { return onMap(p) ? (p % area) / n : ((p-2*area)%edgeArea())/edgeSpan()-1; }
-  int tile(int p) { return onMap(p) ? map[p]-1 : -1; } // native 37f1c returns no flags outside.
-  int edgeProjectedNext(int p,int selected,int committed) {
-    // The Android chart staggers odd rows to the right on BOTH faces.
-    // On the curved underside, negating a raw hex step after the odd-row
-    // offset has been applied alternates +0.5 and -1.5 columns on a diagonal.
-    // Step in world headings on the shared chart, then map the face back.
-    boolean undersideHex=rawMode==7&&dirs==6&&face(p)==0;
-    int side=undersideHex?1:face(p);
-    int[] raw=dirs==4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
-    int si=Math.floorMod(selected+(side==0?dirs/2:0),dirs);
-    int ci=Math.floorMod(committed+(side==0?dirs/2:0),dirs);
-    OriginalSignedEdgeStep.Step step=OriginalSignedEdgeStep.step(rawMode,dirs==6,n,n,
-        new OriginalSignedEdgeStep.Pos(gridX(p),gridZ(p),side),
-        -1,raw[ci],raw[si],false);
-    int destFace=step.target().face();
-    return coordinate(step.target().x(),step.target().z(),undersideHex?1-destFace:destFace);
-  }
-
-  // CLevel placement 0x35bc0..0x35c1c: x+=2048 on odd rows,
-  // and raw grid Q12 z is multiplied by 3547 then shifted right 12.
-  float gridRowSpacing() { return dirs == 6 ? 3547 / 4096f : 1f; }
-
-  float gridRowOffset(int row) { return dirs == 6 ? (row & 1) * .5f : 0f; }
-
-  float x(int p) {
-    return gridX(p) + gridRowOffset(gridZ(p));
-  }
-
-  float z(int p) {
-    return gridZ(p) * gridRowSpacing();
-  }
-
-  float delta(float v, float span) {
-    return v - round(v / span) * span;
-  }
-
-  float dx(int p, int q) {
-    return edgeMode() ? x(p)-x(q) : delta(x(p) - x(q), n);
-  }
-
-  float dz(int p, int q) {
-    return edgeMode() ? z(p)-z(q) : delta(z(p) - z(q), n * gridRowSpacing());
-  }
-
-  int next(int p, int d) {
-    int x = gridX(p), z = gridZ(p);
-    d = (d + dirs) % dirs;
-    if (d == 0) x++;
-    else if (d == dirs / 2) x--;
-    else {
-      if (dirs == 6) x += (z & 1) - (d == 2 || d == 4 ? 1 : 0);
-      z += d < dirs / 2 ? 1 : -1;
-    }
-    return idx(x, z, face(p));
-  }
-
-  static final class WhiteDraw {
-    final int cell,type,scaleQ12,rgb444,angleQ12;
-    final long generation;
-    WhiteDraw(int cell,int type,int scaleQ12,int rgb444,long generation,int angleQ12){
-      this.cell=cell;this.type=type;this.scaleQ12=scaleQ12;this.rgb444=rgb444;
-      this.generation=generation;this.angleQ12=angleQ12;
-    }
-  }
-  private OriginalWhiteOccupancy white;
-  void enableOriginalWhitePreview(String level) {
-    if(white==null){white=new OriginalWhiteOccupancy(this,level);white.reset();}
-  }
-  WhiteDraw[] whiteDrawSnapshot(){return white==null?null:white.drawSnapshot();}
-  int nativeRouteFloorColor(int cell){return white==null?-1:white.floorColor(cell);}
-  boolean nativeWhiteSwitch(Rule r){return white!=null&&white.isSwitch(r);}
-
-  private int previousCommittedHead = -1;
-  // Visual-only committed endpoint; a failed move or reset cannot reuse an older leg.
-  int presentationLegFrom = -1;
-  // Visual-only retained cell positions. Collisions, turn queues, score and
-  // quarter-step growth still use body/units, never this history.
-  private final int[] presentationBody=new int[18];
-  private int presentationBodyHead,presentationBodySize;
-  private void resetPresentationBody(int cell) {
-    presentationBodyHead=0;presentationBodySize=1;presentationBody[0]=cell;
-  }
-  int presentationBodyCell(int offset) {
-    if(offset<0||offset>=presentationBodySize)return -1;
-    return presentationBody[(presentationBodyHead+presentationBody.length-offset)%presentationBody.length];
-  }
-  private boolean adjacentPresentationCells(int from,int to) {
-    if(!onMap(from)||!onMap(to)||face(from)!=face(to)||gap(from)||gap(to))return false;
-    int x=abs(gridX(from)-gridX(to)),z=abs(gridZ(from)-gridZ(to));
-    if(dirs==4)return (rawMode==2||rawMode==7)&&x+z==1;
-    // On the staggered hex grid a diagonal neighbour is half a column away.
-    return rawMode==7&&dirs==6&&(z==0?x==1:z==1&&abs(dx(from,to))==.5f);
-  }
-  private void recordPresentationBody(int from,int to) {
-    if(presentationBodyCell(0)!=from||!adjacentPresentationCells(from,to)) {
-      resetPresentationBody(to);
-      return;
-    }
-    presentationBodyHead=(presentationBodyHead+1)%presentationBody.length;
-    presentationBody[presentationBodyHead]=to;
-    presentationBodySize=min(presentationBodySize+1,presentationBody.length);
-  }
-
-
-  // Include the older end of the last leg and its neighbour for the tail
-  // tangent. Never join the trail across a reset, gap, flip or failed move.
-  int curvedPresentationLength() {
-    if(rawMode!=7||length<2||presentationBodySize<length||presentationLegFrom!=body[1]
-        ||head!=presentationBodyCell(0))return 0;
-    for(int i=0;i<length;i++)if(body[i]!=presentationBodyCell(i))return 0;
-    return presentationBodySize;
-  }
-
-  final OriginalWordHud wordHud=new OriginalWordHud();
-
-  SisEffects sisFX;
-
-  void reset() {
-    SisEffects.reset(this);
-    wordHud.clearAnimation();
-    pickupRetirements.reset();
-    previousCommittedHead = -1;
-    presentationLegFrom = -1;
-    head = spawn;
-    resetPresentationBody(head);
-    length = 1;
-    units = 5;
-    launchingGrowth = true;
-    grow = 0;
-    fill = false;
-    goal = 4;
-    currentQ = 4096;
-    targetQ = neutral;
-    ticks = 0;
-    presentationHardWallTick = -100;
-    curvedWallFrom=curvedWallTo=-1;
-    body[0] = head;
-    energy = units;
-    fuel = 100;
-    clearTurns();
-    turnEvents=forcedTurnEvents=lastRelativeTurn=lastTurnHeading=0;
-    lastTurnSuppression=TURN_NONE;
-    shield = 0;
-    invulnerable = .3f;
-    heading = startDir;
-    int tail = head;
-    for (int i = 1; i < 2; i++) {
-      tail = next(tail, heading + dirs / 2);
-      if (wall(tail) || gap(tail)) break;
-      body[length++] = tail;
-    }
-
-    angle = heading * stepAngle();
-    frac = 1;
-    flip = peek = 0;
-    launching = true;
-    wait = true;
-    automaticStartPending=true;
-    boost = brake = false;
-    if(white!=null)white.reset();
-  }
-
-  float stepAngle() {
-    return (float) (2 * PI / dirs);
-  }
-
-  boolean wall(int p) {
-    return tile(p) == 0 || tile(p) == 1;
-  }
-
-  boolean solid(int p) {
-    return tile(p) == 1;
-  }
-
-  // Some maps store a single mask for a hole through the whole board.
-  boolean gap(int p) {
-    return onMap(p) && (tile(p) == 7 || tile((p + area) % (2 * area)) == 7);
-  }
-
-  int landing(int from, int to) {
-    if (!training && !gap(from) && gap(to)) return (to + area) % (2 * area);
-    return to;
-  }
-
-  void activate(Rule r, int depth) {
-    if (depth > 30) return;
-    if (r.initial == 2) return;
-    if (r.mode == 'a' && ++r.hits < r.amount) return;
-    r.hits = 0;
-    r.progress = 0;
-    r.on = true;
-    r.deadline = clock + r.amount;
-    r.pickupBorn = pickupWorldUpdates;
-    if(white!=null)white.rule(r,true);
-    if (r.point < 0 && r.mode != 't') fire(r, depth + 1);
-  }
-
-  void fire(Rule r, int depth) {
-    r.on = false;
-    r.progress = 0;
-    if(white!=null)white.rule(r,false);
-    if (depth > 30 || r.to.equals("x") || r.to.isEmpty()) return;
-    String[] refs = r.to.replaceAll("[^0-9:]", "").split(":");
-    if (refs.length == 0) return;
-    int choose = r.to.startsWith("|") ? rng.nextInt(refs.length) : -1;
-    for (int i = 0; i < refs.length; i++)
-      if ((choose < 0 || choose == i) && refs[i].length() > 0) {
-        int id = Integer.parseInt(refs[i]);
-        for (Rule q : rules) if (q.id == id) activate(q, depth + 1);
-      }
-  }
-
-  Rule active(int loc) {
-    for (Rule r : rules) if (r.on && r.point >= 0 && routes[r.point][r.progress] == loc) return r;
-    return null;
-  }
-
-  // Both ends carry the same 0x100000 flag. Entry via a middle tile cannot complete the path.
-  Rule pathAt(int loc) {
-    Rule r = active(loc);
-    if (r != null) return r;
-    for (Rule q : rules)
-      if (q.on && q.point >= 0 && q.progress == 0) {
-        int[] a = routes[q.point];
-        if (a.length > 1 && a[a.length - 1] == loc) {
-          for (int i = 0; i < a.length / 2; i++) {
-            int v = a[i];
-            a[i] = a[a.length - 1 - i];
-            a[a.length - 1 - i] = v;
-          }
-          return q;
+        if (this.bonusNoticeQueued) {
+            this.bonusNoticeQueued=false;
+            this.bonusNoticeVisible=true;
+            this.bonusNoticeFading=false;
+            this.bonusNoticeHold=100;
+            this.bonusNoticeFade=0;
         }
-      }
-    return null;
-  }
-
-  // SIS 4397c–439cc arms a partial traversal on a middle tile, and
-  // 43758–437a8 ends it at an endpoint without arming a fresh run.
-  // Only apply to one unambiguous, active route on one face. Shared paths
-  // need native trigger/occupancy ownership and are left unchanged.
-  private Rule partialEndpoint(int from,int to) {
-    if (!onMap(from) || !onMap(to) || face(from)!=face(to) || tile(from)!=4) return null;
-    int type=tile(to);
-    if(type!=5 && type!=6)return null;
-    Rule result=null;
-    int routesTouching=0;
-    for(Rule q:rules)if(q.on && q.point>=0) {
-      int[] path=routes[q.point];
-      if(path.length==0)continue;
-      boolean fromIn=false,toIn=false,fromMiddle=false;
-      for(int i=0;i<path.length;i++) {
-        if(path[i]==from){fromIn=true; if(i>0&&i<path.length-1)fromMiddle=true;}
-        if(path[i]==to)toIn=true;
-      }
-      if(fromIn||toIn)routesTouching++;
-      if(q.progress==0 && fromMiddle && (to==path[0]||to==path[path.length-1]))result=q;
     }
-    return routesTouching==1?result:null;
-  }
 
-  void turn(int d){turn(d,-1);}
-
-  boolean turn(int d,int owner) {
-    if(dying())return false;
-    if(queue==0){queue=d;queueOwner=owner;queueTouchFinished=false;}
-    else if(owner>=0&&queueOwner>=0&&secondOwner>=0&&queue==d&&second==d){
-      if(repeats==repeatOwner.length)return false;
-      repeatOwner[repeats]=owner;repeatFinished[repeats++]=false;
-    }else{
-      // Preserve latest-tail correction for a direction change or physical
-      // key. A new steering intent can displace the remaining touch burst.
-      second=d;secondOwner=owner;secondTouchFinished=false;repeats=0;
-    }
-    wait=false;
-    return true;
-  }
-
-  void clearTurns(){
-    queue=second=0;queueOwner=secondOwner=-1;
-    queueTouchFinished=secondTouchFinished=false;
-    repeats=0;
-  }
-
-  /** A non-final pointer can complete before another finger's stream is canceled. */
-  void finishTouchPointer(int owner){
-    if(owner<0)return;
-    if(queueOwner==owner)queueTouchFinished=true;
-    if(secondOwner==owner)secondTouchFinished=true;
-    for(int i=0;i<repeats;i++)if(repeatOwner[i]==owner)repeatFinished[i]=true;
-  }
-
-  /** Final successful ACTION_UP commits pending pulses from this touch stream.
-   * The OS may reuse exactly the same pointer IDs for the next stream. */
-  void finishTouchTurns(){
-    if(queueOwner>=0)queueTouchFinished=true;
-    if(secondOwner>=0)secondTouchFinished=true;
-    for(int i=0;i<repeats;i++)repeatFinished[i]=true;
-  }
-
-  void cancelTouchTurns(){
-    int kept=0;
-    for(int i=0;i<repeats;i++)if(repeatFinished[i]){
-      repeatOwner[kept]=repeatOwner[i];repeatFinished[kept++]=true;
-    }
-    repeats=kept;
-    if(secondOwner>=0&&!secondTouchFinished)takeRepeatOrClearSecond();
-    if(queueOwner>=0&&!queueTouchFinished)shiftTurns();
-  }
-
-  private void takeRepeatOrClearSecond(){
-    if(repeats==0){second=0;secondOwner=-1;secondTouchFinished=false;return;}
-    secondOwner=repeatOwner[0];secondTouchFinished=repeatFinished[0];
-    if(--repeats!=0){repeatOwner[0]=repeatOwner[1];repeatFinished[0]=repeatFinished[1];}
-  }
-
-  private void shiftTurns(){
-    queue=second;queueOwner=secondOwner;queueTouchFinished=secondTouchFinished;
-    takeRepeatOrClearSecond();
-  }
-
-  void say(int id) {
-    notice = id;
-    toast = 1.25f;
-  }
-
-  void effect(int p, int type) {
-    int j = fxIdx++ % fx.length;
-    fx[j] = p;
-    fxType[j] = type;
-    fxTime[j] = fxDuration[j] = .55f;
-  }
-
-  // Original body stores samples at quarter-cell intervals in a 64-entry ring.
-  void segment() {
-    if (fill || grow > 0) {
-      units = min(63, units + 1);
-      if (units == 63) fill = false;
-      if (grow > 0) grow--;
-    } else if (units < 15 && launchingGrowth) units++;
-    if (units >= 15) launchingGrowth = false;
-    energy = units;
-    goal = max(1, (units + 3) / 4);
-  }
-
-  boolean launchingGrowth;
-
-  void hit(int amt) {
-    if (dying() || shield > 0 || invulnerable > 0) return;
-    flash = 8;
-    hitTint=8f/60;
-    invulnerable = .22f;
-    if (fill) {
-      fill = false;
-      return;
-    }
-    if (units > 4) amt = min(amt, units - 4);
-    units -= amt;
-    energy = units;
-    currentQ = 2048;
-    goal = max(1, (units + 3) / 4);
-    length = min(length, goal);
-    if (units < 4) {
-      say(393);
-      die();
-    }
-  }
-
-  void die() {
-    if(done||over||!death.begin())return;
-    clearTurns();
-    boost=brake=false;
-    peek=0;
-  }
-
-  private void advanceDeath() {
-      if(death.state==OriginalDeathFlow.SHRINK){
-        units=OriginalDeathFlow.shrinkLength(units);
-        energy=units;
-        goal=max(1,(units+3)/4);
-        length=min(length,goal);
-        if(units>1)return;
-        death.startExplosion();
-        sound.play("die2_1");
-      }
-      if(death.advanceExplosion()) {
-        multi=1;
-        power=0;
-        --lives;
-        int currentOffset=runtimeCamera==null?0:runtimeCamera.chain.camera.view.f1b4;
-        respawn=new OriginalRespawnTimeline(lives,currentOffset);
-      }
-  }
-
-  void continueRespawnAfterLevelLoad(Game previous) {
-    OriginalRespawnTimeline handoff=previous.respawn;
-    if(handoff==null||handoff.state!=5||handoff.phase!=0||previous.lives<=0||rng!=previous.rng)
-      throw new IllegalStateException("not the native same-level reload boundary");
-    score=previous.score;
-    lives=previous.lives;
-    letters=previous.letters;
-    nokia=previous.nokia;
-    gotNokia=previous.gotNokia;
-    wordHud.nokia.collected=previous.wordHud.nokia.collected;
-    ordinaryCompletionEnabled=previous.ordinaryCompletionEnabled;
-    respawn=handoff;
-    death.state=OriginalDeathFlow.ENGINE_DEATH;
-    death.fade=previous.death.fade;
-  }
-
-  private void advanceRespawn() {
-    respawn.dispatch();
-    if(respawn.state==7){
-      over=true;
-      respawn=null;death.reset();
-    }else if(respawn.resetSnake){
-      reset();time=limit;timedOut=false;
-    }else if(respawn.startLevelClock){
-      time=limit;
-      respawn=null;death.reset();
-    }
-  }
-
-  void use() {
-    if(dying())return;
-    if (power == 0) return;
-    if (power == 1) {
-      effect(head,4);
-      shield = 160f / HZ;
-      say(385);
-      sound.play("invincible1_2");
-    } else {
-      if (power == 2) {
-        effect(head,5);
-        previousCommittedHead = -1;
-        presentationLegFrom = -1;
-        head = coordinate(gridX(head),gridZ(head),1-face(head));
-        effect(head,5);
-        flip = .45f;
-        say(387);
-        sound.play("tunnel2_2");
-      } else {
-        effect(head,6);
-        for (int i = 0; i < area; i++) {
-          int p = rng.nextInt(area) + face(head) * area;
-          if (!wall(p) && !gap(p)) {
-            head = p;
-            break;
-          }
+    boolean nativeBonusSettlementEnabled() { return this.bonusNoticeBusy!=null; }
+    void enableAuditedBonusSettlement(java.util.function.BooleanSupplier noticeBusy) {
+        if (!supportsNativeBonusSettlement() || this.respawn!=null
+                || this.ticks!=0 || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
+                || this.l26HeldTrial!=null || !this.wait || (this.dirs!=4 && this.dirs!=6))
+            throw new IllegalStateException("unverified bonus settlement");
+        this.bonusNoticeBusy=java.util.Objects.requireNonNull(noticeBusy);
+        try {
+            enableNativeOpeningBodyTrial();
+            this.l26HeldTrial=new L26HeldTrial();
+        } catch (RuntimeException | Error failure) {
+            this.bonusNoticeBusy=null;
+            throw failure;
         }
-        effect(head,6);
-        say(388);
-        sound.play("hyperspace2_2");
-      }
-      length = 1;
-      body[0] = head;
-      resetPresentationBody(head);
-      invulnerable = 1;
     }
-    power = 0;
-  }
 
-  void reward(int points) {
-    int v = points * multi;
-    score += v;
-    progress += points;
-  }
+    private int bonusAbsoluteClock64(int callbackTick) {
+        return (int)((callbackTick * OriginalWorldClock.PERIOD_NS * 64L) / 1_000_000_000L);
+    }
 
-  // Block 3d350 loads the initial count. At 38de8 the refill probability is inclusive.
-  void refreshDrops(boolean initial) {
+    // Reuses the same exact actor and held-frame ledger as the other proven
+    // campaign paths. Topology checks are not a blanket admission for other
+    // maps; the preview router owns which authored scene has a native witness.
+    void enableAuditedTimedSquareSettlement() {
+        if (!this.ordinaryCompletionEnabled || this.rawMode!=2 || this.dirs!=4
+                || this.bonus || this.training || this.ending || this.respawn!=null
+                || this.nativeOpeningTrial!=null || this.runtimeCamera!=null
+                || this.l26HeldTrial!=null || this.ticks!=0 || !this.wait)
+            throw new IllegalStateException("unverified timed square settlement");
+        enableNativeOpeningBodyTrial();
+        this.l26HeldTrial=new L26HeldTrial();
+        this.auditedTimedSquareSettlement=true;
+    }
+
+    boolean recordsLiveSettlementSpeed() {
+        return this.l26HeldTrial!=null;
+    }
+
+    private int l26LiveSpeed;
+    void enableL26HeldTrial() {
+        if (!"level-26".equals(this.levelName) || this.rawMode != 7 || this.dirs != 4
+                || this.n != 64 || !this.doubleSided || !this.ordinaryCompletionEnabled) {
+            throw new IllegalStateException("authored L26 campaign only");
+        }
+        if(this.l26HeldTrial!=null || this.nativeOpeningTrial!=null || this.runtimeCamera!=null || this.ticks!=0 || !this.wait)
+            throw new IllegalStateException("choose L26 before the first frame");
+        this.l26HeldTrial = new L26HeldTrial();
+        try {
+            enableNativeOpeningBodyTrial();
+        } catch(RuntimeException | Error failure) {
+            this.l26HeldTrial=null;
+            throw failure;
+        }
+    }
+    boolean nativeL26PreviewEnabled() {
+        return recordsLiveSettlementSpeed() && !this.auditedTimedSquareSettlement && !this.bonus;
+    }
+    boolean nativeRecordedTimedOpening() { return this.l26HeldTrial != null || this.l07CompletionTrial != null; }
+    void l26CaptureSpeed(TouchControls.Action speed) {
+        if (this.l26HeldTrial != null && !this.done) {
+            this.l26LiveSpeed = speed == TouchControls.Action.BOOST ? 4 : speed == TouchControls.Action.SLOW ? 32 : 0;
+        }
+    }
+    final int neutral;
+    int nokia;
+    int notice;
+    boolean ordinaryCompletionEnabled;
+    boolean over;
+    int[] override;
+    final int pathAward;
+    float peek;
+    final OriginalPickupRetirement pickupRetirements;
+    private int pickupWorldUpdates;
+    final int[] pools;
+    int power;
+    private final int[] presentationBody;
+    private int presentationBodyHead;
+    private int presentationBodySize;
+    int presentationHardWallTick;
+    int presentationLegFrom;
+    private int previousCommittedHead;
+    int progress;
+    int queue;
+    int queueOwner;
+    private boolean queueTouchFinished;
+    final int rawMode;
+    private final boolean[] repeatFinished;
+    private final int[] repeatOwner;
+    private int repeats;
+    OriginalRespawnTimeline respawn;
+    final Random rng;
+    int[][] routes;
+    final ArrayList<Rule> rules;
+    RuntimeCamera runtimeCamera;
+    int score;
+    int second;
+    int secondOwner;
+    private boolean secondTouchFinished;
+    float shield;
+    SisEffects sisFX;
+    final Audio sound;
+    final int spawn;
+    float speed;
+    final int startDir;
+    int[] style;
+    final int target;
+    int targetQ;
+    int ticks;
+    final int[] tier;
+    float time;
+    boolean timedOut;
+    float toast;
+    boolean training;
+    int turnEvents;
+    int units;
+    float visualClock;
+    boolean wait;
+    private OriginalWhiteOccupancy white;
+    final OriginalWordHud wordHud;
+    static final int TURN_NONE = 0;
+    static final int[] VALUE = {5, 200, 5, 200, 5, 100, 100, 100, TURN_NONE, 5, TURN_NONE, TURN_NONE, 5};
+
+    interface Audio {
+        void play(String str);
+
+        default void stop(String str) {
+        }
+    }
+
+    static final class Rule {
+        int amount;
+        float deadline;
+        int hits;
+        int id;
+        int initial;
+        char mode;
+        boolean on;
+        int pickupBorn;
+        int point;
+        int progress;
+        String to;
+
+        Rule() {
+        }
+    }
+
+    boolean nativeOpeningRespawnWorld() {
+        return this.respawn != null && this.respawn.state == 5 && this.respawn.phase != 0 && this.death.state == 3 && this.lives > 0;
+    }
+
+    OriginalLiveOpeningBody nativeOpeningBody() {
+        return this.nativeOpeningTrial;
+    }
+
+    void enableNativeOpeningBodyTrial() {
+        if (this.runtimeCamera != null || this.ticks != 0 || !this.wait || this.nativeOpeningTrial != null) {
+            throw new IllegalStateException("trial must be selected before the first frame");
+        }
+        this.nativeOpeningTrial = new OriginalLiveOpeningBody(this);
+        this.launching = false;
+    }
+
+    // L15 is the witnessed ordinary mode-3 campaign. Do not make every
+    // bounded chart eligible by analogy. Other opening and test routes stay put.
+    boolean supportsAuditedMode3Settlement() {
+        return "level-15".equals(this.levelName) && this.rawMode==3 && this.dirs==4
+                && this.n==32 && this.doubleSided && this.levelCamera==6
+                && this.spawn==769 && this.limit==115 && this.target==3800
+                && !this.bonus && !this.training && !this.ending
+                && this.ordinaryCompletionEnabled;
+    }
+
+    void enableAuditedTimedMode3Settlement() {
+        if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
+            throw new IllegalStateException("unverified timed mode-3 settlement");
+        enableAuditedSquareOpeningTrial();
+        this.l26HeldTrial=new L26HeldTrial();
+        this.auditedTimedSquareSettlement=true;
+    }
+
+    // New three-board comparison only. Ordinary launcher and script paths do not call this.
+    void enableAuditedSquareOpeningTrial() {
+        if (this.runtimeCamera != null || this.ticks != 0 || !this.wait || this.respawn != null
+                || this.nativeOpeningTrial != null) throw new IllegalStateException("select square trial before first frame");
+        this.nativeOpeningTrial = new OriginalLiveOpeningBody(this, true);
+        this.launching = false;
+    }
+
+    void nativeOpeningTrialWall(int i, boolean z) {
+        this.sound.play(z ? "solid_wall4_2" : "break_wall3_2");
+        if(this.l07CompletionTrial!=null && completionActive()) {
+            // 26bf8→46528 clears body+0x1520; 42e90 bypasses length loss.
+            this.currentQ=2048;
+            this.flash=8;
+            this.hitTint=8f/60;
+        } else if (this.nativeBonusSettlementEnabled()) {
+            float previousInvulnerability=this.invulnerable;
+            this.invulnerable=0;
+            hit(z ? 16 : TURN_OUTSIDE);
+            this.invulnerable=previousInvulnerability;
+            if (this.dying() && this.death.state==OriginalDeathFlow.SHRINK) {
+                // Native impact arms the burst on this callback, not on the next.
+                this.currentQ=4096;
+                this.units=OriginalDeathFlow.shrinkLength(this.units);
+                this.energy=this.units;
+                this.death.startExplosion();
+                this.death.advanceExplosion();
+                this.sound.play("die2_1");
+            }
+        } else hit(z ? 16 : TURN_OUTSIDE);
+        if (z || dying()) {
+            return;
+        }
+        effect(i, TURN_HOLE);
+        this.map[i] = 0;
+    }
+
+    void nativeOpeningTrialTarget(int i) {
+        updateReservedSpeed(i);
+    }
+
+    void nativeOpeningTrialVisit() throws NumberFormatException {
+        visitReservedCell(this.l26HeldTrial == null && this.l07CompletionTrial == null);
+    }
+
+    void nativeOpeningTrialCells(int i, int i2) {
+        this.head = i2;
+        this.previousCommittedHead = i;
+        if (face(i) != face(i2)) {
+            i = -1;
+        }
+        this.presentationLegFrom = i;
+    }
+
+    boolean livePlayStatus() {
+        return !training && !ending && !wait && !done && !over && !dying() && respawn==null;
+    }
+
+    boolean completionActive() {
+        return this.completionScene != null && this.completionScene.active();
+    }
+
+    int pickupVisualAge(Rule rule) {
+        return (this.pickupWorldUpdates - rule.pickupBorn) + TURN_HOLE;
+    }
+
+    int pickupVisualAge(Drop drop) {
+        return (this.pickupWorldUpdates - drop.pickupBorn) + TURN_HOLE;
+    }
+
+    static class Drop {
+        int pickupBorn;
+        int pos;
+        int ttl;
+        int type;
+
+        Drop() {
+        }
+    }
+
+    boolean respawnHidesSnake() {
+        return this.death.bareExplosion() && (this.respawn == null || this.respawn.state != 5 || this.respawn.phase == 0);
+    }
+
+    boolean dying() {
+        return this.death.active();
+    }
+
+    Game(InputStream inputStream, InputStream inputStream2, String str, Audio audio) throws IOException {
+        this(inputStream, inputStream2, str, audio, new Random());
+    }
+
+    Game(InputStream inputStream, InputStream inputStream2, String str, Audio audio, Random random) throws IOException, NumberFormatException {
+        int i;
+        this.rules = new ArrayList<>();
+        this.foes = new ArrayList<>();
+        this.tier = new int[4];
+        this.pools = new int[32];
+        this.levelCamera = 7;
+        this.curvedWallFrom = -1;
+        this.curvedWallTo = -1;
+        this.presentationHardWallTick = -100;
+        this.pickupRetirements = new OriginalPickupRetirement();
+        this.drops = new ArrayList<>();
+        this.body = new int[256];
+        this.fx = new int[32];
+        this.fxType = new int[32];
+        this.fxColor = new int[32];
+        this.fxTime = new float[32];
+        this.fxDuration = new float[32];
+        this.goal = 4;
+        this.lives = 3;
+        this.multi = TURN_HOLE;
+        this.nameId = 353;
+        this.queueOwner = -1;
+        this.secondOwner = -1;
+        this.repeatOwner = new int[TURN_OUTSIDE];
+        this.repeatFinished = new boolean[this.repeatOwner.length];
+        this.death = new OriginalDeathFlow();
+        this.energy = 100.0f;
+        this.fuel = 100.0f;
+        this.previousCommittedHead = -1;
+        this.presentationLegFrom = -1;
+        this.presentationBody = new int[18];
+        this.wordHud = new OriginalWordHud();
+        this.rng = random;
+        this.sound = audio;
+        this.levelName = str;
+        this.bonus = str.startsWith("bonus");
+        this.training = str.startsWith("intro");
+        this.ending = str.equals("level-37");
+        DataInputStream dataInputStream = new DataInputStream(new BufferedInputStream(inputStream));
+        try {
+            this.n = dataInputStream.readUnsignedShort();
+            this.area = this.n * this.n;
+            this.spawn = dataInputStream.readUnsignedShort();
+            this.dirs = dataInputStream.readUnsignedShort() * TURN_OUTSIDE;
+            this.limit = dataInputStream.readUnsignedShort();
+            this.target = Math.max(TURN_HOLE, dataInputStream.readUnsignedShort());
+            this.base = dataInputStream.readUnsignedShort();
+            int unsignedShort = dataInputStream.readUnsignedShort();
+            int i2 = this.dirs;
+            if (i2 == 4) {
+                if (unsignedShort == TURN_HOLE) {
+                    i = TURN_HOLE;
+                } else if (unsignedShort == TURN_OUTSIDE) {
+                    i = 3;
+                } else {
+                    i = unsignedShort == 8 ? TURN_NONE : TURN_OUTSIDE;
+                }
+            } else if (unsignedShort == 130) {
+                i = TURN_NONE;
+            } else if (unsignedShort == 132) {
+                i = TURN_HOLE;
+            } else if (unsignedShort == 131) {
+                i = TURN_OUTSIDE;
+            } else if (unsignedShort == 133) {
+                i = 4;
+            } else {
+                i = unsignedShort == 134 ? 5 : 3;
+            }
+            this.startDir = (i + (this.spawn / this.area == 0 ? this.dirs / TURN_OUTSIDE : TURN_NONE)) % this.dirs;
+            for (int i3 = TURN_NONE; i3 < 4; i3 += TURN_HOLE) {
+                this.tier[i3] = dataInputStream.readUnsignedShort();
+            }
+            this.pathAward = dataInputStream.readUnsignedShort();
+            for (int i4 = TURN_NONE; i4 < 32; i4 += TURN_HOLE) {
+                this.pools[i4] = dataInputStream.readUnsignedByte();
+            }
+            this.neutral = (int) (((((long) this.base * 4096L * 26214L) >> 18) * 52428L) >> 18);
+            this.map = new byte[this.area * TURN_OUTSIDE];
+            dataInputStream.readFully(this.map);
+            int unsignedShort2 = dataInputStream.readUnsignedShort();
+            this.routes = new int[unsignedShort2][];
+            this.style = new int[unsignedShort2];
+            this.override = new int[unsignedShort2];
+            Arrays.fill(this.override, -1);
+            for (int i5 = TURN_NONE; i5 < unsignedShort2; i5 += TURN_HOLE) {
+                int[][] iArr = this.routes;
+                int unsignedShort3 = dataInputStream.readUnsignedShort();
+                int[] iArr2 = new int[unsignedShort3];
+                iArr[i5] = iArr2;
+                for (int i6 = TURN_NONE; i6 < unsignedShort3; i6 += TURN_HOLE) {
+                    iArr2[i6] = dataInputStream.readUnsignedShort();
+                }
+                int iTile = tile(iArr2[TURN_NONE]);
+                if (iTile == 8 || iTile == 9) {
+                    this.foes.add(Integer.valueOf(iArr2[TURN_NONE]));
+                }
+            }
+            this.colors = new int[this.area * TURN_OUTSIDE];
+            for (int i7 = TURN_NONE; i7 < this.colors.length; i7 += TURN_HOLE) {
+                this.colors[i7] = (dataInputStream.readUnsignedByte() << 16) | (dataInputStream.readUnsignedByte() << 8) | dataInputStream.readUnsignedByte();
+            }
+            this.rawMode = dataInputStream.readUnsignedByte();
+            this.doubleSided = dataInputStream.readUnsignedByte() != 0;
+            dataInputStream.close();
+            BufferedReader bufferedReader = new BufferedReader(new InputStreamReader(inputStream2, "UTF-8"));
+            while (true) {
+                try {
+                    String line = bufferedReader.readLine();
+                    if (line == null) {
+                        break;
+                    }
+                    String strReplaceAll = line.replaceAll("\\s+", "").replaceAll(";.*", "");
+                    if (strReplaceAll.startsWith("n:0x")) {
+                        this.nameId = Integer.decode(strReplaceAll.substring(TURN_OUTSIDE)).intValue() & 4095;
+                    }
+                    // SIS 0x3c938 reads each T1..T9 independently.
+                    if(training && strReplaceAll.length()>5 && strReplaceAll.startsWith(":0x",2)
+                            && (strReplaceAll.charAt(0)=='T' || strReplaceAll.charAt(0)=='t')) {
+                        int slot=strReplaceAll.charAt(1)-'1';
+                        if(slot>=0 && slot<hintIds.length)
+                            hintIds[slot]=Integer.decode(strReplaceAll.substring(3)) & 4095;
+                    }
+                    if (strReplaceAll.startsWith("p:") || strReplaceAll.startsWith("s:")) {
+                        String[] strArrSplit = strReplaceAll.substring(TURN_OUTSIDE).split(",");
+                        (strReplaceAll.charAt(TURN_NONE) == 'p' ? this.style : this.override)[Integer.parseInt(strArrSplit[TURN_NONE])] = Integer.parseInt(strArrSplit[TURN_HOLE]);
+                    }
+                    if (!strReplaceAll.isEmpty() && Character.isDigit(strReplaceAll.charAt(TURN_NONE))) {
+                        String[] strArrSplit2 = strReplaceAll.replace(",s0", ",s,0").split(",");
+                        if (strArrSplit2.length >= 6) {
+                            Rule rule = new Rule();
+                            rule.id = Integer.parseInt(strArrSplit2[TURN_NONE]);
+                            rule.point = strArrSplit2[TURN_HOLE].equals("x") ? -1 : Integer.parseInt(strArrSplit2[TURN_HOLE]);
+                            rule.initial = Integer.parseInt(strArrSplit2[TURN_OUTSIDE]);
+                            rule.to = strArrSplit2[3];
+                            rule.mode = strArrSplit2[4].charAt(TURN_NONE);
+                            rule.amount = Integer.parseInt(strArrSplit2[5]);
+                            if (rule.point >= this.routes.length) {
+                                rule.point = -1;
+                            }
+                            this.rules.add(rule);
+                        }
+                    }
+                } finally {
+                }
+            }
+            bufferedReader.close();
+            Iterator<Rule> it = this.rules.iterator();
+            while (it.hasNext()) {
+                Rule next = it.next();
+                if (next.initial == TURN_HOLE) {
+                    activate(next, TURN_NONE);
+                }
+            }
+            if (this.rules.isEmpty()) {
+                for (int i8 = TURN_NONE; i8 < this.routes.length; i8 += TURN_HOLE) {
+                    Rule rule2 = new Rule();
+                    rule2.point = i8;
+                    rule2.to = "x";
+                    rule2.on = true;
+                    this.rules.add(rule2);
+                }
+            }
+            this.time = this.limit;
+            reset();
+            refreshDrops(true);
+        } finally {
+        }
+    }
+
+    int idx(int i, int i2, int i3) {
+        return (i3 * this.area) + ((((i2 % this.n) + this.n) % this.n) * this.n) + (((i % this.n) + this.n) % this.n);
+    }
+
+    boolean edgeMode() {
+        return this.doubleSided && !this.training && (this.rawMode == 3 || this.rawMode == 7);
+    }
+
+    boolean onMap(int i) {
+        return i >= 0 && i < this.area * TURN_OUTSIDE;
+    }
+
+    private int edgeSpan() {
+        return this.n + TURN_OUTSIDE;
+    }
+
+    private int edgeArea() {
+        return edgeSpan() * edgeSpan();
+    }
+
+    int coordinate(int i, int i2, int i3) {
+        if (i >= 0 && i2 >= 0 && i < this.n && i2 < this.n) {
+            return (i3 * this.area) + (i2 * this.n) + i;
+        }
+        if (!edgeMode() || i < -1 || i2 < -1 || i > this.n || i2 > this.n || i3 < 0 || i3 > TURN_HOLE) {
+            throw new IllegalArgumentException("coordinate outside the native edge apron");
+        }
+        return (this.area * TURN_OUTSIDE) + (i3 * edgeArea()) + ((i2 + TURN_HOLE) * edgeSpan()) + i + TURN_HOLE;
+    }
+
+    int face(int i) {
+        int iEdgeArea;
+        if (onMap(i)) {
+            iEdgeArea = this.area;
+        } else {
+            i -= this.area * TURN_OUTSIDE;
+            iEdgeArea = edgeArea();
+        }
+        return i / iEdgeArea;
+    }
+
+    int gridX(int i) {
+        return onMap(i) ? i % this.n : (((i - (this.area * TURN_OUTSIDE)) % edgeArea()) % edgeSpan()) - 1;
+    }
+
+    int gridZ(int i) {
+        return onMap(i) ? (i % this.area) / this.n : (((i - (this.area * TURN_OUTSIDE)) % edgeArea()) / edgeSpan()) - 1;
+    }
+
+    int tile(int i) {
+        if (onMap(i)) {
+            return this.map[i] - 1;
+        }
+        return -1;
+    }
+
+    int edgeProjectedNext(int i, int i2, int i3) {
+        boolean z = this.rawMode == 7 && this.dirs == 6 && face(i) == 0;
+        int iFace = z ? TURN_HOLE : face(i);
+        int[] iArr = this.dirs == 4 ? OriginalSignedEdgeStep.S_CANON : OriginalSignedEdgeStep.H_CANON;
+        int iFloorMod = Math.floorMod(i2 + (iFace == 0 ? this.dirs / TURN_OUTSIDE : TURN_NONE), this.dirs);
+        OriginalSignedEdgeStep.Step step = OriginalSignedEdgeStep.step(this.rawMode, this.dirs == 6, this.n, this.n, new OriginalSignedEdgeStep.Pos(gridX(i), gridZ(i), iFace), -1, iArr[Math.floorMod(i3 + (iFace == 0 ? this.dirs / TURN_OUTSIDE : TURN_NONE), this.dirs)], iArr[iFloorMod], false);
+        int iFace2 = step.target().face();
+        int iX = step.target().x();
+        int iZ = step.target().z();
+        if (z) {
+            iFace2 = 1 - iFace2;
+        }
+        return coordinate(iX, iZ, iFace2);
+    }
+
+    float gridRowSpacing() {
+        return this.dirs == 6 ? 0.8659668f : 1.0f;
+    }
+
+    float gridRowOffset(int i) {
+        if (this.dirs == 6) {
+            return (i & TURN_HOLE) * 0.5f;
+        }
+        return 0.0f;
+    }
+
+    float x(int i) {
+        return gridX(i) + gridRowOffset(gridZ(i));
+    }
+
+    float z(int i) {
+        return gridZ(i) * gridRowSpacing();
+    }
+
+    float delta(float f, float f2) {
+        return f - (Math.round(f / f2) * f2);
+    }
+
+    float dx(int i, int i2) {
+        boolean zEdgeMode = edgeMode();
+        float fX = x(i) - x(i2);
+        return zEdgeMode ? fX : delta(fX, this.n);
+    }
+
+    float dz(int i, int i2) {
+        boolean zEdgeMode = edgeMode();
+        float fZ = z(i) - z(i2);
+        return zEdgeMode ? fZ : delta(fZ, this.n * gridRowSpacing());
+    }
+
+    int next(int i, int i2) {
+        int iGridX = gridX(i);
+        int iGridZ = gridZ(i);
+        int i3 = (i2 + this.dirs) % this.dirs;
+        int i4 = TURN_HOLE;
+        if (i3 == 0) {
+            iGridX += TURN_HOLE;
+        } else if (i3 == this.dirs / TURN_OUTSIDE) {
+            iGridX--;
+        } else {
+            if (this.dirs == 6) {
+                iGridX += (iGridZ & TURN_HOLE) - ((i3 == TURN_OUTSIDE || i3 == 4) ? TURN_HOLE : TURN_NONE);
+            }
+            if (i3 >= this.dirs / TURN_OUTSIDE) {
+                i4 = -1;
+            }
+            iGridZ += i4;
+        }
+        return idx(iGridX, iGridZ, face(i));
+    }
+
+    static final class WhiteDraw {
+        final int angleQ12;
+        final int cell;
+        final long generation;
+        final int rgb444;
+        final int scaleQ12;
+        final int type;
+
+        WhiteDraw(int i, int i2, int i3, int i4, long j, int i5) {
+            this.cell = i;
+            this.type = i2;
+            this.scaleQ12 = i3;
+            this.rgb444 = i4;
+            this.generation = j;
+            this.angleQ12 = i5;
+        }
+    }
+
+    void enableOriginalWhitePreview(String str) {
+        if (this.white == null) {
+            this.white = new OriginalWhiteOccupancy(this, str);
+            this.white.reset();
+        }
+    }
+
+    WhiteDraw[] whiteDrawSnapshot() {
+        if (this.white == null) {
+            return null;
+        }
+        return this.white.drawSnapshot();
+    }
+
+    int nativeRouteFloorColor(int i) {
+        if (this.white == null) {
+            return -1;
+        }
+        return this.white.floorColor(i);
+    }
+
+    boolean nativeWhiteSwitch(Rule rule) {
+        return this.white != null && this.white.isSwitch(rule);
+    }
+
+    private void resetPresentationBody(int i) {
+        this.presentationBodyHead = TURN_NONE;
+        this.presentationBodySize = TURN_HOLE;
+        this.presentationBody[TURN_NONE] = i;
+    }
+
+    int presentationBodyCell(int i) {
+        if (i < 0 || i >= this.presentationBodySize) {
+            return -1;
+        }
+        return this.presentationBody[((this.presentationBodyHead + this.presentationBody.length) - i) % this.presentationBody.length];
+    }
+
+    private boolean adjacentPresentationCells(int i, int i2) {
+        if (!onMap(i) || !onMap(i2) || face(i) != face(i2) || gap(i) || gap(i2)) {
+            return false;
+        }
+        int iAbs = Math.abs(gridX(i) - gridX(i2));
+        int iAbs2 = Math.abs(gridZ(i) - gridZ(i2));
+        if (this.dirs == 4) {
+            return (this.rawMode == TURN_OUTSIDE || this.rawMode == 7) && iAbs + iAbs2 == TURN_HOLE;
+        }
+        if (this.rawMode != 7 || this.dirs != 6) {
+            return false;
+        }
+        if (iAbs2 == 0) {
+            if (iAbs != TURN_HOLE) {
+                return false;
+            }
+        } else if (iAbs2 != TURN_HOLE || Math.abs(dx(i, i2)) != 0.5f) {
+            return false;
+        }
+        return true;
+    }
+
+    private void recordPresentationBody(int i, int i2) {
+        if (presentationBodyCell(TURN_NONE) != i || !adjacentPresentationCells(i, i2)) {
+            resetPresentationBody(i2);
+            return;
+        }
+        this.presentationBodyHead = (this.presentationBodyHead + TURN_HOLE) % this.presentationBody.length;
+        this.presentationBody[this.presentationBodyHead] = i2;
+        this.presentationBodySize = Math.min(this.presentationBodySize + TURN_HOLE, this.presentationBody.length);
+    }
+
+    int curvedPresentationLength() {
+        if (this.rawMode != 7 || this.length < TURN_OUTSIDE || this.presentationBodySize < this.length || this.presentationLegFrom != this.body[TURN_HOLE] || this.head != presentationBodyCell(TURN_NONE)) {
+            return TURN_NONE;
+        }
+        for (int i = TURN_NONE; i < this.length; i += TURN_HOLE) {
+            if (this.body[i] != presentationBodyCell(i)) {
+                return TURN_NONE;
+            }
+        }
+        return this.presentationBodySize;
+    }
+
+    void reset() {
+        SisEffects.reset(this);
+        this.wordHud.clearAnimation();
+        this.pickupRetirements.reset();
+        this.previousCommittedHead = -1;
+        this.presentationLegFrom = -1;
+        this.head = this.spawn;
+        resetPresentationBody(this.head);
+        this.length = TURN_HOLE;
+        this.units = 5;
+        this.launchingGrowth = true;
+        this.grow = TURN_NONE;
+        this.fill = false;
+        this.goal = 4;
+        this.currentQ = 4096;
+        this.targetQ = this.neutral;
+        this.ticks = TURN_NONE;
+        this.presentationHardWallTick = -100;
+        this.curvedWallTo = -1;
+        this.curvedWallFrom = -1;
+        this.body[TURN_NONE] = this.head;
+        this.energy = this.units;
+        this.fuel = 100.0f;
+        clearTurns();
+        this.lastTurnHeading = TURN_NONE;
+        this.lastRelativeTurn = TURN_NONE;
+        this.forcedTurnEvents = TURN_NONE;
+        this.turnEvents = TURN_NONE;
+        this.lastTurnSuppression = TURN_NONE;
+        this.shield = 0.0f;
+        this.invulnerable = 0.3f;
+        this.heading = this.startDir;
+        int next = this.head;
+        for (int i = TURN_HOLE; i < TURN_OUTSIDE; i += TURN_HOLE) {
+            next = next(next, this.heading + (this.dirs / TURN_OUTSIDE));
+            if (wall(next) || gap(next)) {
+                break;
+            }
+            int[] iArr = this.body;
+            int i2 = this.length;
+            this.length = i2 + TURN_HOLE;
+            iArr[i2] = next;
+        }
+        this.angle = this.heading * stepAngle();
+        this.frac = 1.0f;
+        this.peek = 0.0f;
+        this.flip = 0.0f;
+        this.launching = true;
+        this.wait = true;
+        this.automaticStartPending = true;
+        this.brake = false;
+        this.boost = false;
+        if (this.white != null) {
+            this.white.reset();
+        }
+    }
+
+    float stepAngle() {
+        return (float) (6.283185307179586d / this.dirs);
+    }
+
+    boolean wall(int i) {
+        return tile(i) == 0 || tile(i) == TURN_HOLE;
+    }
+
+    boolean solid(int i) {
+        return tile(i) == TURN_HOLE;
+    }
+
+    boolean gap(int i) {
+        return onMap(i) && (tile(i) == 7 || tile((i + this.area) % (this.area * TURN_OUTSIDE)) == 7);
+    }
+
+    int landing(int i, int i2) {
+        return (this.training || gap(i) || !gap(i2)) ? i2 : (i2 + this.area) % (this.area * TURN_OUTSIDE);
+    }
+
+    void activate(Rule rule, int i) throws NumberFormatException {
+        if (i <= 30 && rule.initial != TURN_OUTSIDE) {
+            if (rule.mode == 'a') {
+                int i2 = rule.hits + TURN_HOLE;
+                rule.hits = i2;
+                if (i2 < rule.amount) {
+                    return;
+                }
+            }
+            rule.hits = TURN_NONE;
+            rule.progress = TURN_NONE;
+            rule.on = true;
+            rule.deadline = this.clock + rule.amount;
+            rule.pickupBorn = this.pickupWorldUpdates;
+            if (this.white != null) {
+                this.white.rule(rule, true);
+            }
+            if (rule.point >= 0 || rule.mode == 't') {
+                return;
+            }
+            fire(rule, i + TURN_HOLE);
+        }
+    }
+
+    void fire(Rule rule, int i) throws NumberFormatException {
+        rule.on = false;
+        rule.progress = TURN_NONE;
+        if (this.white != null) {
+            this.white.rule(rule, false);
+        }
+        if (i > 30 || rule.to.equals("x") || rule.to.isEmpty()) {
+            return;
+        }
+        String[] strArrSplit = rule.to.replaceAll("[^0-9:]", "").split(":");
+        if (strArrSplit.length == 0) {
+            return;
+        }
+        int iNextInt = rule.to.startsWith("|") ? this.rng.nextInt(strArrSplit.length) : -1;
+        for (int i2 = TURN_NONE; i2 < strArrSplit.length; i2 += TURN_HOLE) {
+            if ((iNextInt < 0 || iNextInt == i2) && strArrSplit[i2].length() > 0) {
+                int i3 = Integer.parseInt(strArrSplit[i2]);
+                Iterator<Rule> it = this.rules.iterator();
+                while (it.hasNext()) {
+                    Rule next = it.next();
+                    if (next.id == i3) {
+                        activate(next, i + TURN_HOLE);
+                    }
+                }
+            }
+        }
+    }
+
+    Rule active(int i) {
+        Iterator<Rule> it = this.rules.iterator();
+        while (it.hasNext()) {
+            Rule next = it.next();
+            if (next.on && next.point >= 0 && this.routes[next.point][next.progress] == i) {
+                return next;
+            }
+        }
+        return null;
+    }
+
+    Rule pathAt(int i) {
+        Rule ruleActive = active(i);
+        if (ruleActive != null) {
+            return ruleActive;
+        }
+        Iterator<Rule> it = this.rules.iterator();
+        while (it.hasNext()) {
+            Rule next = it.next();
+            if (next.on && next.point >= 0 && next.progress == 0) {
+                int[] iArr = this.routes[next.point];
+                if (iArr.length > TURN_HOLE && iArr[iArr.length - TURN_HOLE] == i) {
+                    for (int i2 = TURN_NONE; i2 < iArr.length / TURN_OUTSIDE; i2 += TURN_HOLE) {
+                        int i3 = iArr[i2];
+                        iArr[i2] = iArr[(iArr.length - TURN_HOLE) - i2];
+                        iArr[(iArr.length - TURN_HOLE) - i2] = i3;
+                    }
+                    return next;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Rule partialEndpoint(int i, int i2) {
+        if (!onMap(i) || !onMap(i2) || face(i) != face(i2) || tile(i) != 4) {
+            return null;
+        }
+        int iTile = tile(i2);
+        if (iTile != 5 && iTile != 6) {
+            return null;
+        }
+        Iterator<Rule> it = this.rules.iterator();
+        Rule rule = null;
+        int i3 = TURN_NONE;
+        while (it.hasNext()) {
+            Rule next = it.next();
+            if (next.on && next.point >= 0) {
+                int[] iArr = this.routes[next.point];
+                if (iArr.length != 0) {
+                    int i4 = TURN_NONE;
+                    int i5 = i4;
+                    int i6 = i5;
+                    int i7 = i6;
+                    while (i4 < iArr.length) {
+                        if (iArr[i4] == i) {
+                            if (i4 <= 0 || i4 >= iArr.length - TURN_HOLE) {
+                                i5 = TURN_HOLE;
+                            } else {
+                                i5 = TURN_HOLE;
+                                i7 = i5;
+                            }
+                        }
+                        if (iArr[i4] == i2) {
+                            i6 = TURN_HOLE;
+                        }
+                        i4 += TURN_HOLE;
+                    }
+                    if (i5 != 0 || i6 != 0) {
+                        i3 += TURN_HOLE;
+                    }
+                    if (next.progress == 0 && i7 != 0 && (i2 == iArr[TURN_NONE] || i2 == iArr[iArr.length - TURN_HOLE])) {
+                        rule = next;
+                    }
+                }
+            }
+        }
+        if (i3 == TURN_HOLE) {
+            return rule;
+        }
+        return null;
+    }
+
+    void turn(int i) {
+        turn(i, -1);
+    }
+
+    boolean turn(int i, int i2) {
+        return enqueueTurn(i, i2, false);
+    }
+
+    boolean turnFromControls(int relative, int owner) {
+        // In the native owner a delayed turn belongs to the face on which it
+        // is consumed, not the face on which it was entered to the queue.
+        return enqueueTurn(relative, owner, this.nativeOpeningTrial != null);
+    }
+
+    private boolean queuePhysicalTurn, secondPhysicalTurn;
+
+    int nativeQueuedTurn() {
+        return this.queuePhysicalTurn && this.nativeOpeningTrial != null
+                && this.nativeOpeningTrial.sourceFace() == 0 ? -this.queue : this.queue;
+    }
+
+    private boolean enqueueTurn(int i, int i2, boolean physical) {
+        if (dying()) {
+            return false;
+        }
+        if (this.queue == 0) {
+            this.queue = i;
+            this.queuePhysicalTurn = physical;
+            this.queueOwner = i2;
+            this.queueTouchFinished = false;
+        } else if (i2 >= 0 && this.queueOwner >= 0 && this.secondOwner >= 0
+                && this.queue == i && this.second == i
+                && this.queuePhysicalTurn == physical && this.secondPhysicalTurn == physical) {
+            if (this.repeats == this.repeatOwner.length) {
+                return false;
+            }
+            this.repeatOwner[this.repeats] = i2;
+            boolean[] zArr = this.repeatFinished;
+            int i3 = this.repeats;
+            this.repeats = i3 + TURN_HOLE;
+            zArr[i3] = false;
+        } else {
+            this.second = i;
+            this.secondPhysicalTurn = physical;
+            this.secondOwner = i2;
+            this.secondTouchFinished = false;
+            this.repeats = TURN_NONE;
+        }
+        this.wait = false;
+        return true;
+    }
+
+    void clearTurns() {
+        this.second = TURN_NONE;
+        this.queue = TURN_NONE;
+        this.queuePhysicalTurn = false;
+        this.secondPhysicalTurn = false;
+        this.secondOwner = -1;
+        this.queueOwner = -1;
+        this.secondTouchFinished = false;
+        this.queueTouchFinished = false;
+        this.repeats = TURN_NONE;
+    }
+
+    void finishTouchPointer(int i) {
+        if (i < 0) {
+            return;
+        }
+        if (this.queueOwner == i) {
+            this.queueTouchFinished = true;
+        }
+        if (this.secondOwner == i) {
+            this.secondTouchFinished = true;
+        }
+        for (int i2 = TURN_NONE; i2 < this.repeats; i2 += TURN_HOLE) {
+            if (this.repeatOwner[i2] == i) {
+                this.repeatFinished[i2] = true;
+            }
+        }
+    }
+
+    void finishTouchTurns() {
+        if (this.queueOwner >= 0) {
+            this.queueTouchFinished = true;
+        }
+        if (this.secondOwner >= 0) {
+            this.secondTouchFinished = true;
+        }
+        for (int i = TURN_NONE; i < this.repeats; i += TURN_HOLE) {
+            this.repeatFinished[i] = true;
+        }
+    }
+
+    void cancelTouchTurns() {
+        int i = TURN_NONE;
+        for (int i2 = TURN_NONE; i2 < this.repeats; i2 += TURN_HOLE) {
+            if (this.repeatFinished[i2]) {
+                this.repeatOwner[i] = this.repeatOwner[i2];
+                boolean[] zArr = this.repeatFinished;
+                int i3 = i + TURN_HOLE;
+                zArr[i] = true;
+                i = i3;
+            }
+        }
+        this.repeats = i;
+        if (this.secondOwner >= 0 && !this.secondTouchFinished) {
+            takeRepeatOrClearSecond();
+        }
+        if (this.queueOwner < 0 || this.queueTouchFinished) {
+            return;
+        }
+        shiftTurns();
+    }
+
+    private void takeRepeatOrClearSecond() {
+        if (this.repeats == 0) {
+            this.second = TURN_NONE;
+            this.secondPhysicalTurn = false;
+            this.secondOwner = -1;
+            this.secondTouchFinished = false;
+            return;
+        }
+        this.secondOwner = this.repeatOwner[TURN_NONE];
+        this.secondTouchFinished = this.repeatFinished[TURN_NONE];
+        int i = this.repeats - TURN_HOLE;
+        this.repeats = i;
+        if (i != 0) {
+            this.repeatOwner[TURN_NONE] = this.repeatOwner[TURN_HOLE];
+            this.repeatFinished[TURN_NONE] = this.repeatFinished[TURN_HOLE];
+        }
+    }
+
+    private void shiftTurns() {
+        this.queue = this.second;
+        this.queuePhysicalTurn = this.secondPhysicalTurn;
+        this.queueOwner = this.secondOwner;
+        this.queueTouchFinished = this.secondTouchFinished;
+        takeRepeatOrClearSecond();
+    }
+
+    void say(int i) {
+        if (this.nativeBonusSettlementEnabled() && i==394) this.bonusNoticeQueued=true;
+        this.notice = i;
+        // Slot 4 holds for 20 world ticks and then fades over 16.
+        this.toast = i==389 ? 36f/HZ : 1.25f;
+    }
+
+    void effect(int i, int i2) {
+        effect(i, i2, -1);
+    }
+
+    private void effect(int i, int i2, int i3) {
+        int i4 = this.fxIdx;
+        this.fxIdx = i4 + TURN_HOLE;
+        int length = i4 % this.fx.length;
+        this.fx[length] = i;
+        this.fxType[length] = i2;
+        this.fxColor[length] = i3;
+        float[] fArr = this.fxTime;
+        this.fxDuration[length] = 0.55f;
+        fArr[length] = 0.55f;
+    }
+
+    void segment() {
+        if (this.fill || this.grow > 0) {
+            this.units = Math.min(63, this.units + TURN_HOLE);
+            if (this.units == 63) {
+                this.fill = false;
+            }
+            if (this.grow > 0) {
+                this.grow -= TURN_HOLE;
+            }
+        } else if (this.units < 15 && this.launchingGrowth) {
+            this.units += TURN_HOLE;
+        }
+        if (this.units >= 15) {
+            this.launchingGrowth = false;
+        }
+        this.energy = this.units;
+        this.goal = Math.max(TURN_HOLE, (this.units + 3) / 4);
+    }
+
+    void hit(int i) {
+        if (dying() || this.shield > 0.0f || this.invulnerable > 0.0f) {
+            return;
+        }
+        this.flash = 8;
+        this.hitTint = 0.13333334f;
+        this.invulnerable = 0.22f;
+        if (this.fill) {
+            this.fill = false;
+            return;
+        }
+        if (this.units > 4) {
+            i = Math.min(i, this.units - 4);
+        }
+        this.units -= i;
+        this.energy = this.units;
+        this.currentQ = 2048;
+        this.goal = Math.max(TURN_HOLE, (this.units + 3) / 4);
+        this.length = Math.min(this.length, this.goal);
+        if (this.units < 4) {
+            say(393);
+            die();
+        }
+    }
+
+    void die() {
+        if (this.done && !(this.nativeBonusSettlementEnabled() && this.completionActive()) || this.over || !this.death.begin()) {
+            return;
+        }
+        stopChannelPickupAudio();
+        clearTurns();
+        if (this.nativeOpeningTrial != null) {
+            this.nativeOpeningTrial.clearInput();
+        }
+        // Before state15 the original still consumes held controls during
+        // the visible burst; the handoff, not the collision, clears UI.
+        if (!this.nativeBonusSettlementEnabled() || this.done) {
+            this.brake = false;
+            this.boost = false;
+        }
+        this.peek = 0.0f;
+    }
+
+    private void advanceDeath() {
+        if (this.death.state == TURN_HOLE) {
+            this.units = OriginalDeathFlow.shrinkLength(this.units);
+            this.energy = this.units;
+            this.goal = Math.max(TURN_HOLE, (this.units + 3) / 4);
+            this.length = Math.min(this.length, this.goal);
+            if (this.units > TURN_HOLE) {
+                return;
+            }
+            this.death.startExplosion();
+            this.sound.play("die2_1");
+        }
+        if (this.death.advanceExplosion()) {
+            this.multi = TURN_HOLE;
+            int i = TURN_NONE;
+            this.power = TURN_NONE;
+            this.lives -= TURN_HOLE;
+            if (this.runtimeCamera != null) {
+                i = this.runtimeCamera.chain.camera.view.f1b4;
+            }
+            this.respawn = new OriginalRespawnTimeline(this.lives, i);
+        }
+    }
+
+    void continueRespawnAfterLevelLoad(Game game) {
+        OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
+        if (originalRespawnTimeline == null || originalRespawnTimeline.state != 5 || originalRespawnTimeline.phase != 0 || game.lives <= 0 || this.rng != game.rng) {
+            throw new IllegalStateException("not the native same-level reload boundary");
+        }
+        this.score = game.score;
+        this.lives = game.lives;
+        this.letters = game.letters;
+        this.nokia = game.nokia;
+        this.gotNokia = game.gotNokia;
+        this.wordHud.nokia.collected = game.wordHud.nokia.collected;
+        this.ordinaryCompletionEnabled = game.ordinaryCompletionEnabled;
+        this.completionCampaignEntryScore = game.completionCampaignEntryScore;
+        this.nativeOpeningRespawnPending = game.nativeOpeningTrial != null && !game.nativeL07PreviewEnabled()
+                && this.levelName.equals(game.levelName);
+        // Same authored level, same admitted movement/render representation.
+        // The loaded Game has a new body and a fresh ring, not the old dead one.
+        this.nativeOpeningRespawnAudited = this.nativeOpeningRespawnPending
+                && game.nativeOpeningTrial.auditedSquareRing() != null;
+        if (this.nativeOpeningRespawnPending && game.recordsLiveSettlementSpeed()) {
+            this.l26HeldTrial = new L26HeldTrial();
+            this.auditedTimedSquareSettlement = game.auditedTimedSquareSettlement;
+        }
+        this.respawn = originalRespawnTimeline;
+        this.death.state = 3;
+        this.death.fade = game.death.fade;
+    }
+
+    private void advanceRespawn() {
+        this.respawn.dispatch();
+        if (this.respawn.state == 7) {
+            this.over = true;
+            this.respawn = null;
+            this.death.reset();
+            return;
+        }
+        if (this.respawn.resetSnake) {
+            reset();
+            this.time = this.limit;
+            this.timedOut = false;
+            if (this.nativeOpeningRespawnPending) {
+                this.nativeOpeningTrial = new OriginalLiveOpeningBody(this, this.nativeOpeningRespawnAudited);
+                this.launching = false;
+                this.nativeOpeningRespawnPending = false;
+                this.nativeOpeningRespawnAudited = false;
+                return;
+            }
+            return;
+        }
+        if (this.respawn.startLevelClock) {
+            this.time = this.limit;
+            this.respawn = null;
+            this.death.reset();
+        }
+    }
+
+    void use() {
+        if (dying() || this.power == 0) {
+            return;
+        }
+        if (this.power == TURN_HOLE) {
+            effect(this.head, 4);
+            this.shield = 7.4998403f;
+            say(385);
+        } else {
+            if (this.power == TURN_OUTSIDE) {
+                effect(this.head, 5);
+                this.previousCommittedHead = -1;
+                this.presentationLegFrom = -1;
+                this.head = coordinate(gridX(this.head), gridZ(this.head), 1 - face(this.head));
+                effect(this.head, 5);
+                this.flip = 0.45f;
+                say(387);
+                this.sound.play("tunnel2_2");
+            } else {
+                effect(this.head, 6);
+                int i = TURN_NONE;
+                while (true) {
+                    if (i >= this.area) {
+                        break;
+                    }
+                    int iNextInt = this.rng.nextInt(this.area) + (face(this.head) * this.area);
+                    if (wall(iNextInt) || gap(iNextInt)) {
+                        i += TURN_HOLE;
+                    } else {
+                        this.head = iNextInt;
+                        break;
+                    }
+                }
+                effect(this.head, 6);
+                say(388);
+                this.sound.play("hyperspace2_2");
+            }
+            this.length = TURN_HOLE;
+            this.body[TURN_NONE] = this.head;
+            resetPresentationBody(this.head);
+            this.invulnerable = 1.0f;
+        }
+        this.power = TURN_NONE;
+    }
+
+    void reward(int i) {
+        this.score += this.multi * i;
+        this.progress += i;
+    }
+
+    /* JADX WARN: Removed duplicated region for block: B:48:0x009f  */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    void refreshDrops(boolean initial) {
     if (training || ending) return;
     for (int type = 0; type < 8; type++) {
       int i = type * 4;
@@ -687,7 +1394,7 @@ final class Game {
       int want = pools[i];
       if (!initial && count >= want && count < pools[i + 1] && rng.nextInt(100) <= pools[i + 2])
         want = count + 1;
-      while (count++ < min(want, pools[i + 1])) {
+      while (count++ < Math.min(want, pools[i + 1])) {
         int selected = -1, hits = 0;
         boolean predefined = false;
         for (int p = 0; p < map.length; p++)
@@ -716,476 +1423,875 @@ final class Game {
     }
   }
 
-  void pickup(int s, int value) {
-    SisEffects.award(this,value);
-    reward(value);
-    sound.play("pickup1_2");
-    switch (s) {
-      case 1:
-        fill = true;
-        say(390);
-        break;
-      case 2:
-        fuel = min(100, fuel + 10);
-        say(391);
-        break;
-      case 3:
-        fuel = 100;
-        say(392);
-        break;
-      case 4:
-        say(386);
-        break;
-      case 5:
-        power = 1;
-        say(385);
-        break;
-      case 6:
-        power = 2;
-        say(387);
-        break;
-      case 7:
-        power = 3;
-        say(388);
-        break;
-      default:
-        grow = 1;
-        say(389);
-    }
-  }
-
-  void collect(Rule r) {
-    int[] line = routes[r.point];
-    int loc = line[r.progress], t = tile(loc);
-    OriginalWhiteOccupancy.Item item=white==null?null:white.slots.get(loc);
-    if(white!=null&&!white.permitPickup(r,loc))return;
-    if(item!=null&&item.type==OriginalWhiteOccupancy.SWITCH&&item.owner==r){
-      pickupRetirements.addPlate(item,face(loc));
-    }else if(!training&&runtimeCamera!=null&&line.length==1&&t>=24&&t<=34){
-      pickupRetirements.addLetter(loc,t,OriginalEnergyPose.angle(pickupVisualAge(r)),face(loc));
-    }else if(line.length==1||white==null){
-      effect(loc,0);
-    }
-    // Multi-cell score is a ground event. A real white CPickup burst has
-    // already been enqueued by position commit, never by route bookkeeping.
-    if (line.length > 1) {
-      int stageValue=tier[min(3, units >> 4)];
-      SisEffects.award(this,stageValue);
-      reward(stageValue);
-      sound.play("ppath_collect3_1");
-      if (++r.progress < line.length) return;
-      SisEffects.award(this,pathAward);
-      reward(pathAward);
-      multi++;
-      SisEffects.finishPath(this);
-      sound.play("ppath_comp1_3");
-    } else if (t >= 24 && t <= 29) {
-      letters |= 1 << (t - 24);
-      wordHud.hit(t,letters);
-      if (override[r.point] >= 0) reward(override[r.point]);
-      sound.play(letters == 63 ? "word_complete1_1" : "take_lead1_1");
-    } else if (t >= 30 && t <= 34) {
-      wordHud.hit(t,letters);
-      nokia = t - 30 == nokia ? nokia + 1 : (t == 30 ? 1 : 0);
-      gotNokia = true;
-      if (override[r.point] >= 0) reward(override[r.point]);
-      if (nokia == 5) {
-        score += 5000;
-        nokia = 0;
-        sound.play("word_complete1_1");
-      } else sound.play("take_lead1_1");
-    } else if (t == 35) {
-      lives++;
-      if (override[r.point] >= 0) reward(override[r.point]);
-      sound.play("extra_life1_1");
-    } else {
-      int s = style[r.point];
-      pickup(s, override[r.point] >= 0 ? override[r.point] : VALUE[s]);
-    }
-    fire(r, 0);
-    for (Rule cancel : rules)
-      if (cancel.initial == 2 && cancel.point == r.point && cancel.to.startsWith("~"))
-        for (String id : cancel.to.substring(1).split(":"))
-          if (!id.isEmpty()) for (Rule q : rules) if (q.id == Integer.parseInt(id)) {
-            q.on = false;
-            if(white!=null)white.rule(q,false);
-          }
-  }
-
-  void checkCompletion() {
-    if (done || over || dying() || training || ending) return;
-    if (bonus ? time <= 0 : progress >= target) {
-      done = true;
-      score += (int) ceil(time) * 10;
-      sound.play("level_complete2_1");
-      if(ordinaryCompletionEnabled&&!bonus&&runtimeCamera!=null)
-        completionScene=new OrdinaryCompletionSequence(time,score,runtimeCamera.chain.camera.view.f1b4,limit);
-    }
-  }
-
-  void encounter(int i) {
-    if (invulnerable > 0) return;
-    if (shield > 0) {
-      effect(foes.get(i), 3);
-      foes.set(i, -1);
-      reward(200);
-      sound.play("break_wall3_2");
-    } else {
-      hit(1);
-      if (!wait && !over && units <= 4) die();
-    }
-  }
-
-  // SIS 42c58..42cc0 overwrites pending heading on the forced vertical step.
-  int forcedTurnReason(){
-    if(!training&&doubleSided&&gap(head))return TURN_HOLE;
-    return edgeMode()&&!onMap(head)?TURN_OUTSIDE:TURN_NONE;
-  }
-
-  void move() { move(true); }
-
-  private void move(boolean consumeTurn) {
-    presentationLegFrom = -1;
-    if(dying())return;
-    int sourceHeading = heading;
-    int forcedTurn=forcedTurnReason();
-    if (consumeTurn && queue != 0) {
-      lastTurnSuppression=forcedTurn;
-      if(forcedTurn==TURN_NONE){
-        heading = TouchControls.worldHeading(heading, queue, face(head), dirs);
-        turnEvents++;lastRelativeTurn=queue;lastTurnHeading=heading;
-      }else forcedTurnEvents++;
-      shiftTurns();
-    }
-    // SIS 42c58–42ca8: evaluate the current aperture, not the candidate.
-    boolean useOriginalAperture = !training && doubleSided;
-    boolean currentAperture = forcedTurn==TURN_HOLE;
-    // The forced-step heading was kept at sourceHeading above (body +16 = committed +8).
-    int p = edgeMode() ? edgeProjectedNext(head, heading, sourceHeading) : next(head,heading);
-    // Aperture intent has priority over geometric boundary intent, like opcode 8192 at 42d20.
-    if (currentAperture && previousCommittedHead >= 0 && face(previousCommittedHead)==face(head))
-      p = coordinate(gridX(head),gridZ(head),1-face(head));
-    boolean naturalVertical = face(p) != face(head);
-    boolean curvedSolidContact=false;
-    if (wall(p)) {
-      boolean solid = solid(p);
-      sound.play(solid ? "solid_wall4_2" : "break_wall3_2");
-      if(solid){
-        presentationHardWallTick=ticks;
-        if(rawMode==7){curvedWallFrom=curvedWallTo=-1;curvedSolidContact=true;}
-      }
-      hit(solid ? 16 : 2);
-      if (wait || over || dying()) return;
-      if (!solid) {
-        effect(p, 1);
-        map[p] = 0;
-      } else {
-        if (naturalVertical) return; // no in-plane substitute for this vertical attempt
-        for (int k = 1; k <= dirs / 2; k++) {
-          int d = heading + k;
-          if (wall(edgeMode()?edgeProjectedNext(head,d,sourceHeading):next(head,d))) d = heading - k;
-          int candidate=edgeMode()?edgeProjectedNext(head,d,sourceHeading):next(head,d);
-          if (!wall(candidate)) {
-            heading = (d + dirs) % dirs;
-            p = candidate;
-            naturalVertical = face(p) != face(head);
-            break;
-          }
+    void pickup(int i, int i2) {
+        SisEffects.award(this, i2);
+        reward(i2);
+        this.sound.play("pickup1_2");
+        switch (i) {
+            case TURN_HOLE /* 1 */:
+                this.fill = true;
+                say(390);
+                break;
+            case TURN_OUTSIDE /* 2 */:
+                this.fuel = Math.min(100.0f, this.fuel + 10.0f);
+                say(391);
+                break;
+            case 3:
+                this.fuel = 100.0f;
+                say(392);
+                break;
+            case 4:
+                say(386);
+                break;
+            case 5:
+                this.power = TURN_HOLE;
+                say(385);
+                break;
+            case 6:
+                this.power = TURN_OUTSIDE;
+                say(387);
+                break;
+            case 7:
+                this.power = 3;
+                say(388);
+                break;
+            default:
+                this.grow = TURN_HOLE;
+                say(389);
+                break;
         }
-        if (wall(p)) return;
-      }
     }
-    if (!useOriginalAperture && landing(head, p) != p) {
-      effect(p,5);
-      p = landing(head, p);
-      effect(p,5);
-      flip = .45f;
-      sound.play("tunnel2_2");
-      say(387);
+
+    boolean channelPickupSoundActive() {
+        return this.channelPickupSound;
     }
-    for (int i = 0; i < length - (length >= goal ? 1 : 0); i++)
-      if (body[i] == p) {
+
+    private void startChannelPickupAudio() {
+        if (this.channelPickupSound) {
+            return;
+        }
+        this.channelPickupSound = true;
+        this.sound.play("ppath_collect3_1");
+    }
+
+    private void stopChannelPickupAudio() {
+        if (this.channelPickupSound) {
+            this.channelPickupSound = false;
+            this.sound.stop("ppath_collect3_1");
+        }
+    }
+
+    void collect(Rule rule) throws NumberFormatException {
+        int i;
+        int[] iArr = this.routes[rule.point];
+        int i2 = iArr[rule.progress];
+        int iTile = tile(i2);
+        OriginalWhiteOccupancy.Item item = this.white == null ? null : this.white.slots.get(Integer.valueOf(i2));
+        if (this.white == null || this.white.permitPickup(rule, i2)) {
+            if (item != null && item.type == 106496 && item.owner == rule) {
+                this.pickupRetirements.addPlate(item, face(i2));
+            } else if (!this.training && this.runtimeCamera != null && iArr.length == TURN_HOLE && iTile >= 24 && iTile <= 34) {
+                this.pickupRetirements.addLetter(i2, iTile, OriginalEnergyPose.angle(pickupVisualAge(rule)), face(i2));
+            } else if (iArr.length == TURN_HOLE || this.white == null) {
+                effect(i2, TURN_NONE, (iArr.length != TURN_HOLE || iTile >= 24) ? -1 : OriginalPickupBurstPalette.rgb(this.style[rule.point]));
+            }
+            if (iArr.length > TURN_HOLE) {
+                int i3 = this.tier[Math.min(3, this.units >> 4)];
+                SisEffects.awardChannel(this, rule, i3);
+                reward(i3);
+                int i4 = rule.progress + TURN_HOLE;
+                rule.progress = i4;
+                if (i4 < iArr.length) {
+                    startChannelPickupAudio();
+                    return;
+                }
+                stopChannelPickupAudio();
+                SisEffects.awardChannel(this, rule, this.pathAward);
+                SisEffects.leaveChannel(this);
+                reward(this.pathAward);
+                this.multi += TURN_HOLE;
+                SisEffects.finishPath(this);
+                this.sound.play("ppath_comp1_3");
+            } else if (iTile >= 24 && iTile <= 29) {
+                this.letters |= TURN_HOLE << (iTile - 24);
+                this.wordHud.hit(iTile, this.letters);
+                if (this.override[rule.point] >= 0) {
+                    reward(this.override[rule.point]);
+                }
+                this.sound.play(this.letters != 63 ? "take_lead1_1" : "word_complete1_1");
+            } else if (iTile >= 30 && iTile <= 34) {
+                this.wordHud.hit(iTile, this.letters);
+                if (iTile - 30 == this.nokia) {
+                    i = this.nokia + TURN_HOLE;
+                } else {
+                    i = iTile == 30 ? TURN_HOLE : TURN_NONE;
+                }
+                this.nokia = i;
+                this.gotNokia = true;
+                if (this.override[rule.point] >= 0) {
+                    reward(this.override[rule.point]);
+                }
+                if (this.nokia == 5) {
+                    this.score += 5000;
+                    this.nokia = TURN_NONE;
+                    this.sound.play("word_complete1_1");
+                } else {
+                    this.sound.play("take_lead1_1");
+                }
+            } else if (iTile == 35) {
+                this.lives += TURN_HOLE;
+                if (this.override[rule.point] >= 0) {
+                    reward(this.override[rule.point]);
+                }
+                this.sound.play("extra_life1_1");
+            } else {
+                int i5 = this.style[rule.point];
+                pickup(i5, this.override[rule.point] >= 0 ? this.override[rule.point] : VALUE[i5]);
+            }
+            fire(rule, TURN_NONE);
+            Iterator<Rule> it = this.rules.iterator();
+            while (it.hasNext()) {
+                Rule next = it.next();
+                if (next.initial == TURN_OUTSIDE && next.point == rule.point && next.to.startsWith("~")) {
+                    String[] strArrSplit = next.to.substring(TURN_HOLE).split(":");
+                    int length = strArrSplit.length;
+                    for (int i6 = TURN_NONE; i6 < length; i6 += TURN_HOLE) {
+                        String str = strArrSplit[i6];
+                        if (!str.isEmpty()) {
+                            Iterator<Rule> it2 = this.rules.iterator();
+                            while (it2.hasNext()) {
+                                Rule next2 = it2.next();
+                                if (next2.id == Integer.parseInt(str)) {
+                                    next2.on = false;
+                                    if (this.white != null) {
+                                        this.white.rule(next2, false);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    void checkCompletion() {
+        if (this.done || this.over || dying() || this.training || this.ending) {
+            return;
+        }
+        if (this.bonus) {
+            if (this.nativeBonusSettlementEnabled()) {
+                checkAuditedBonusFinish(false);
+                return;
+            }
+            if (this.time > 0.0f) {
+                return;
+            }
+        } else if (this.progress < this.target) {
+            return;
+        }
+        this.done = true;
+        stopChannelPickupAudio();
+        this.sound.play("level_complete2_1");
+        if (this.ordinaryCompletionEnabled && !this.bonus && this.runtimeCamera != null) {
+            this.completionScene = OrdinaryCompletionSequence.start(this.time, this.score, this.completionCampaignEntryScore, this.runtimeCamera.chain.camera.view.f1b4, this.limit);
+        } else {
+            this.score += ((int) Math.ceil(this.time)) * 10;
+        }
+    }
+
+    private int bonusRemainingSecondsAt(int tick) {
+        return this.bonusClockStart64<0 ? this.limit :
+               Math.max(0,this.limit-((this.bonusAbsoluteClock64(tick)-this.bonusClockStart64)>>6));
+    }
+
+    private void checkAuditedBonusFinish(boolean finishedBurst) {
+        if (this.done || this.over || this.bonusClockStart64<0 ||
+            (!finishedBurst && bonusRemainingSecondsAt(this.bonusWorldTicks-1)>0)) return;
+        int initialRemaining=bonusRemainingSecondsAt(this.bonusWorldTicks);
+        this.time=initialRemaining;
+        this.done=true;
+        stopChannelPickupAudio();
+        this.completionScene=OrdinaryCompletionSequence.startBonus(this.time,this.score,
+                this.completionCampaignEntryScore,this.runtimeCamera.chain.camera.view.f1b4,this.limit);
+    }
+
+    void encounter(int i) {
+        if (this.invulnerable > 0.0f || dying() || this.over) {
+            return;
+        }
+        if (this.shield > 0.0f) {
+            effect(this.foes.get(i).intValue(), 3);
+            this.foes.set(i, -1);
+            reward(200);
+            this.sound.play("break_wall3_2");
+            return;
+        }
+        this.sound.play("solid_wall4_2");
+        hit(TURN_HOLE);
+        if (this.wait || this.over || this.units > 4) {
+            return;
+        }
         die();
-        return;
-      }
-    if (length < goal) length++;
-    System.arraycopy(body, 0, body, 1, length - 1);
-    previousCommittedHead = head;
-    if(!naturalVertical)presentationLegFrom=head;
-    if (naturalVertical) {
-      heading = OriginalHoleStep.onDestinationFace(heading, face(head), face(p), dirs);
-      flip = .45f; // existing visual transition; not an activated Tunnel item
     }
-    body[0] = head = p;
-    recordPresentationBody(previousCommittedHead,head);
-    if(curvedSolidContact&&!naturalVertical){curvedWallFrom=previousCommittedHead;curvedWallTo=head;}
-    else if(rawMode==7){curvedWallFrom=curvedWallTo=-1;}
-    if(white!=null){
-      OriginalWhiteOccupancy.Item released=white.touch(previousCommittedHead,head);
-      if(released!=null)pickupRetirements.addPlate(released,face(head));
+
+    int forcedTurnReason() {
+        return (!this.training && this.doubleSided && gap(this.head)) ? TURN_HOLE : (!edgeMode() || onMap(this.head)) ? TURN_NONE : TURN_OUTSIDE;
     }
-    if (tile(head) == 2) targetQ = min(24576, targetQ + 2048);
-    else if (tile(head) == 3) targetQ = 2048;
-    else if (targetQ < neutral) targetQ = min(neutral, targetQ + 512);
-    else if (targetQ > neutral) {
-      targetQ -= 512;
-      if (targetQ < 4096) targetQ = neutral;
+
+    void move() throws NumberFormatException {
+        move(true);
     }
-    Rule partial=partialEndpoint(previousCommittedHead,head);
-    Rule r = partial==null?pathAt(head):null;
-    for (Rule q : rules)
-      if (q.on && q.progress > 0 && q != r) {
-        q.progress = 0;
-        multi = 1;
-      }
-    if (r != null) collect(r);
-    else if (partial!=null) {
-      reward(tier[min(3, units >> 4)]);
-      sound.play("ppath_collect3_1");
-    }
-    else if (tile(head) == 4) {
-      for (Rule q : rules)
-        if (q.on && q.point >= 0 && routes[q.point].length > 1) {
-          boolean found = false;
-          for (int p0 : routes[q.point])
-            if (p0 == head) {
-              found = true;
-              break;
+
+    /* JADX WARN: Removed duplicated region for block: B:48:0x00ce  */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    private void move(boolean consumeTurn) { move(consumeTurn,false); }
+
+    private void move(boolean consumeTurn, boolean finishing) {
+        this.presentationLegFrom=-1;
+        if (dying()) return;
+        int sourceHeading=this.heading;
+        int forced=forcedTurnReason();
+        if (finishing && forced==TURN_NONE && finishTurn!=0)
+            heading=TouchControls.worldHeading(heading,finishTurn,face(head),dirs);
+        if (consumeTurn && this.queue!=0) {
+            this.lastTurnSuppression=forced;
+            if (forced==TURN_NONE) {
+                this.heading=TouchControls.worldHeading(this.heading,this.queue,face(this.head),this.dirs);
+                this.turnEvents++;
+                this.lastRelativeTurn=this.queue;
+                this.lastTurnHeading=this.heading;
+            } else this.forcedTurnEvents++;
+            shiftTurns();
+        }
+        boolean freeFlip=!this.training && this.doubleSided;
+        int candidate=edgeMode() ? edgeProjectedNext(this.head,this.heading,sourceHeading) : next(this.head,this.heading);
+        if (forced==TURN_HOLE && this.previousCommittedHead>=0
+                && face(this.previousCommittedHead)==face(this.head)) {
+            candidate=coordinate(gridX(this.head),gridZ(this.head),1-face(this.head));
+        }
+        boolean across=face(candidate)!=face(this.head), curveWall=false;
+        if (wall(candidate)) {
+            boolean hard=solid(candidate);
+            if (!finishing) this.sound.play(hard?"solid_wall4_2":"break_wall3_2");
+            if (hard) {
+                this.presentationHardWallTick=this.ticks;
+                if (this.rawMode==7) {
+                    this.curvedWallTo=-1;
+                    this.curvedWallFrom=-1;
+                    curveWall=true;
+                }
             }
-          if (found) {
-            reward(tier[min(3, units >> 4)]);
-            sound.play("ppath_collect3_1");
+            if (!finishing) hit(hard?16:TURN_OUTSIDE);
+            if (this.wait || this.over || dying()) return;
+            if (!hard && !finishing) {
+                effect(candidate,TURN_HOLE);
+                this.map[candidate]=0;
+            } else {
+                if (across && !finishing) return;
+                for (int turn=1; turn<=this.dirs/2; turn++) {
+                    int h=this.heading+turn;
+                    int first=edgeMode() ? edgeProjectedNext(this.head,h,sourceHeading) : next(this.head,h);
+                    if (wall(first)) h=this.heading-turn;
+                    int other=edgeMode() ? edgeProjectedNext(this.head,h,sourceHeading) : next(this.head,h);
+                    if (!wall(other)) {
+                        this.heading=(h+this.dirs)%this.dirs;
+                        across=face(other)!=face(this.head);
+                        candidate=other;
+                        break;
+                    }
+                }
+                if (wall(candidate)) return;
+            }
+        }
+        if (!finishing && !freeFlip && landing(this.head,candidate)!=candidate) {
+            effect(candidate,5);
+            candidate=landing(this.head,candidate);
+            effect(candidate,5);
+            this.flip=0.45f;
+            this.sound.play("tunnel2_2");
+            say(387);
+        }
+        for (int i=0; !finishing && i<this.length-(this.length>=this.goal?1:0); i++) {
+            if (this.body[i]==candidate) { die();return; }
+        }
+        if (this.length<this.goal) this.length++;
+        System.arraycopy(this.body,0,this.body,1,this.length-1);
+        this.previousCommittedHead=this.head;
+        if (!across) this.presentationLegFrom=this.head;
+        if (across) {
+            this.heading=OriginalHoleStep.onDestinationFace(this.heading,face(this.head),face(candidate),this.dirs);
+            this.flip=0.45f;
+        }
+        this.body[0]=this.head=candidate;
+        recordPresentationBody(this.previousCommittedHead,this.head);
+        if (curveWall && !across) {
+            this.curvedWallFrom=this.previousCommittedHead;
+            this.curvedWallTo=this.head;
+        } else if (this.rawMode==7) {
+            this.curvedWallTo=-1;
+            this.curvedWallFrom=-1;
+        }
+        if (finishing) { updateReservedSpeed(this.head); return; }
+        if (this.white!=null) {
+            OriginalWhiteOccupancy.Item item=this.white.touch(this.previousCommittedHead,this.head);
+            if (item!=null) this.pickupRetirements.addPlate(item,face(this.head));
+        }
+        updateReservedSpeed(this.head);
+        visitReservedAfterWhite();
+    }
+
+    private void updateReservedSpeed(int i) {
+        if (tile(i) != TURN_OUTSIDE) {
+            if (tile(i) != 3) {
+                if (this.targetQ >= this.neutral) {
+                    if (this.targetQ > this.neutral) {
+                        this.targetQ -= 512;
+                        if (this.targetQ < 4096) {
+                            this.targetQ = this.neutral;
+                            return;
+                        }
+                        return;
+                    }
+                    return;
+                }
+                this.targetQ = Math.min(this.neutral, this.targetQ + 512);
+                return;
+            }
+            this.targetQ = 2048;
+            return;
+        }
+        this.targetQ = Math.min(24576, this.targetQ + 2048);
+    }
+
+    private void visitReservedCell() { visitReservedCell(true); }
+
+    private void visitReservedCell(boolean allowCompletion) throws NumberFormatException {
+        OriginalWhiteOccupancy.Item item;
+        if (this.white != null && (item = this.white.touch(this.previousCommittedHead, this.head)) != null) {
+            this.pickupRetirements.addPlate(item, face(this.head));
+        }
+        visitReservedAfterWhite(allowCompletion);
+    }
+
+    /* JADX WARN: Removed duplicated region for block: B:50:0x00be  */
+    /* JADX WARN: Removed duplicated region for block: B:51:0x00c2  */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    private void visitReservedAfterWhite() { visitReservedAfterWhite(true); }
+
+    private void visitReservedAfterWhite(boolean allowCompletion) {
+        Rule partial=partialEndpoint(this.previousCommittedHead,this.head);
+        Rule path=partial==null?pathAt(this.head):null;
+        for (Rule q:this.rules) {
+            if (q.on && q.progress>0 && q!=path) {
+                q.progress=0;
+                this.multi=1;
+            }
+        }
+        if (path!=null && this.routes[path.point].length>1) {
+            collect(path);
+        } else if (partial!=null) {
+            int points = this.tier[Math.min(3,this.units>>4)];
+            SisEffects.awardChannel(this, partial, points);
+            SisEffects.leaveChannel(this);
+            reward(points);
+            stopChannelPickupAudio();
+        } else {
+            if (path!=null) collect(path);
+            boolean inChannel=false;
+            if (tile(this.head)==4) {
+                for (Rule q:this.rules) {
+                    if (!q.on || q.point<0 || this.routes[q.point].length<=1) continue;
+                    for (int cell:this.routes[q.point]) {
+                        if (cell==this.head) { inChannel=true;break; }
+                    }
+                    if (inChannel) {
+                        if (path==null) {
+                            int points = this.tier[Math.min(3,this.units>>4)];
+                            SisEffects.awardChannel(this, q, points);
+                            reward(points);
+                        }
+                        break;
+                    }
+                }
+            }
+            if (inChannel) startChannelPickupAudio();
+            else {
+                if (path==null) SisEffects.leaveChannel(this);
+                stopChannelPickupAudio();
+            }
+        }
+        for (int i=this.drops.size()-1; i>=0; i--) {
+            Drop drop=this.drops.get(i);
+            if (drop.pos!=this.head) continue;
+            this.drops.remove(i);
+            if (this.white!=null) this.white.removed(drop);
+            effect(this.head,0,OriginalPickupBurstPalette.rgb(drop.type));
+            pickup(drop.type,VALUE[drop.type]);
+            refreshDrops(false);
             break;
-          }
         }
-    }
-    for (int i = drops.size() - 1; i >= 0; i--) {
-      Drop d = drops.get(i);
-      if (d.pos == head) {
-        drops.remove(i);
-        if(white!=null)white.removed(d);
-        effect(head, 0);
-        pickup(d.type, VALUE[d.type]);
-        refreshDrops(false);
-        break;
-      }
-    }
-
-    for (int i = 0; i < foes.size(); i++)
-      if (foes.get(i) == head) {
-        encounter(i);
-        break;
-      }
-    if (!done && !training && !bonus && !ending) {
-      boolean left = false;
-      for (Rule q : rules)
-        if (q.on && (q.point < 0 || tile(routes[q.point][0]) != 8 && tile(routes[q.point][0]) != 9))
-          left = true;
-      if (!left && progress < target) {
-        for (Rule q : rules)
-          if (q.initial == 1 && q.point >= 0 && tile(routes[q.point][0]) < 24) activate(q, 0);
-      }
-    }
-    checkCompletion();
-  }
-
-  void seekers() {
-    for (int i = 0; i < foes.size(); i++) {
-      int f = foes.get(i), destination = head;
-      if (f < 0) continue;
-      boolean thief = isThief(i);
-      if (f / area != face(head) && !thief) continue;
-      if (thief) {
-        float best = Float.MAX_VALUE;
-        for (Rule r : rules)
-          if (r.on && r.point >= 0 && tile(routes[r.point][0]) == 15) {
-            int p = routes[r.point][0];
-            float d = abs(dx(f, p)) + abs(dz(f, p));
-            if (d < best) {
-              best = d;
-              destination = p;
+        for (int i=0; i<this.foes.size(); i++) {
+            if (this.foes.get(i)==this.head) { encounter(i);break; }
+        }
+        if (!this.done && !this.training && !this.bonus && !this.ending) {
+            boolean active=false;
+            for (Rule q:this.rules) {
+                if (q.on && (q.point<0 ||
+                        (tile(this.routes[q.point][0])!=8 && tile(this.routes[q.point][0])!=9))) active=true;
             }
-          }
-      }
-      float cost = Float.MAX_VALUE;
-      int move = f;
-      for (int d = 0; d < dirs; d++) {
-        int p = next(f, d);
-        if (wall(p) || gap(p) || foes.contains(p)) continue;
-        // Original snake seekers cannot advance onto a pickup or active path.
-        if (!thief && (active(p) != null || tile(p) == 2 || tile(p) == 3)) continue;
-        float c = abs(dx(p, destination)) + abs(dz(p, destination)) + rng.nextFloat() * .6f;
-        if (c < cost) {
-          cost = c;
-          move = p;
+            if (!active && this.progress<this.target) {
+                for (Rule q:this.rules) {
+                    if (q.initial==1 && q.point>=0 && tile(this.routes[q.point][0])<24) activate(q,0);
+                }
+            }
         }
-      }
-      foes.set(i, move);
-      if (move == head) encounter(i);
-      Rule r = active(move);
-      if (thief && r != null && tile(move) == 15) fire(r, 0);
+        if (allowCompletion) checkCompletion();
     }
-  }
 
-  boolean isThief(int index) {
-    for (int[] line : routes)
-      if ((tile(line[0]) == 8 || tile(line[0]) == 9) && index-- == 0) return tile(line[0]) == 8;
-    return false;
-  }
-
-  void tick() {
-    boolean expired = false;
-    for (int i = drops.size() - 1; i >= 0; i--) {
-      Drop d = drops.get(i);
-      if (d.ttl > 0 && --d.ttl == 0) {
-        drops.remove(i);
-        if(white!=null)white.removed(d);
-        expired = true;
-      }
-    }
-    if (expired) refreshDrops(false);
-    if (boost && (bonus || fuel > 0)) {
-      currentQ = min(12288, currentQ + 512);
-      if (!bonus) fuel--;
-    } else {
-      if (brake && (bonus || fuel > 0)) {
-        targetQ = 2048;
-        if (!bonus) fuel = max(0, fuel - 2);
-      }
-      currentQ += currentQ >= targetQ ? -max(250, (currentQ - 4096) >> 4) : 512;
-    }
-    if (fuel == 0 && (boost || brake)) {
-      sound.play("boost_expired2_2");
-      boost = brake = false;
-    }
-    if ((++ticks & 7) == 0) fuel = min(100, fuel + 1);
-  }
-
-  // Android opt-in: consume one fresh spawn only after its opening has finished.
-  // A paused or background Activity must not call this gate.
-  boolean startAfterOpening(boolean openingFinished) {
-    if(!automaticStartPending||!openingFinished||done||over)return false;
-    automaticStartPending=false;
-    if(!wait)return false;
-    wait=false;
-    return true;
-  }
-
-  void advanceVisual(float dt) {
-    visualClock += dt;
-    toast -= dt;
-    flip = max(0, flip-dt);
-    for (int i = 0; i < fx.length; i++) fxTime[i] -= dt;
-    hitTint=max(0,hitTint-dt);
-    flash=(int)ceil(hitTint*60);
-    angle = VisualMotion.angle(angle,stepAngle()*heading,dt,15);
-  }
-
-  /** One scheduled outer round including opening, death, and active body work. */
-  void stepRound(float dt,int selected,boolean allowStart) {
-    RuntimeCamera c=runtimeCamera;
-    if(completionActive()){
-      pickupRetirements.worldUpdate();
-      completionScene.advance();
-      if(c!=null)c.advanceWorldCamera(this,selected);
-      return;
-    }
-    boolean opening=c!=null&&c.opening();
-    if(respawn!=null) {
-      OriginalRespawnTimeline round=respawn;
-      boolean deathCamera=round.state==10;
-      worldTick(dt);
-      // SIS 2a2b0..2a2dc: dispatch +17 yaw, update world, then camera.
-      // Keep the dispatched round on the stack: the final-life callback clears
-      // respawn before its last camera matrix is rendered.
-      if(deathCamera&&c!=null)c.advanceDeathCamera(this,selected,round.yawOffset);
-      if(respawn!=null&&respawn.resetSnake) {
-        // State 5 initialization precedes its 100 and 33 callbacks.
-        openingPickupTick(); // original state-5 phase-0 CLevel update at 29448.
-        runtimeCamera=new RuntimeCamera(this,levelCamera,selected);
-      }else if(opening) {
-        openingPickupTick();
-        c.advanceWorldCamera(this,selected);
-      }
-      if(respawn==null&&!over&&c!=null&&!c.opening()&&allowStart)
-        startAfterOpening(true);
-    }else if(opening) {
-      openingPickupTick();
-      c.advanceWorldCamera(this,selected);
-      if(!c.opening()&&allowStart)startAfterOpening(true);
-    }else worldTick(dt);
-  }
-
-  private void openingPickupTick() {
-    pickupWorldUpdates++;
-    if(white!=null){white.beginWorld();white.endWorld();}
-  }
-
-  void worldTick(float dt) {
-    if(respawn!=null){pickupRetirements.worldUpdate();advanceRespawn();return;}
-    if(dying()){pickupRetirements.worldUpdate();advanceDeath();return;}
-    if (done || over || wait) return;
-    pickupRetirements.worldUpdate();
-    pickupWorldUpdates++;
-    if(white!=null)white.beginWorld();
-    activeWorldTick(dt);
-    wordHud.advance(); // SIS 28be0..28bfc, after the active-world dispatch.
-    if(white!=null)white.endWorld();
-  }
-
-  private void activeWorldTick(float dt) {
-    clock += dt;
-    if (launching) {
-      launching = false;
-      Rule first = active(head);
-      if (first != null && tile(head) == 15) collect(first);
-    }
-    for (Rule r : rules) if (r.on && r.mode == 't' && clock >= r.deadline) fire(r, 0);
-    float oldTime = time;
-    time = max(0, time - dt);
-    if (oldTime >= 5 && time < 5) sound.play("time_low1_2");
-    if (oldTime > 0 && time <= 0 && !bonus) {
-      timedOut = true;
-      say(394);
-      die();
-      return;
-    }
-    shield -= dt;
-    invulnerable -= dt;
-    enemyClock += dt;
-    if (enemyClock > 20f / HZ) {
-      enemyClock = 0;
-      seekers();
-    }
-    if (wait || over || dying()) return;
-    tick();
-    // SIS +284 accumulates Q/4 per microstep; 43a20 crosses a segment at
-    // 4096 and 42b94 subtracts 16384 per cell, not 65536.
-    speed = (4 * (currentQ >> 2)) * HZ / 16384f;
-    // SIS 267fc..26814 handles player input once; later cell commits in
-    // the same outer round preserve the heading selected by the prior cell.
-    boolean consumeTurn = true;
-    // Keep the port's launch/pose convention separate from input accounting.
-    if (frac >= 1) {
-      frac -= 1;
-      move(consumeTurn);
-      consumeTurn = false;
-    }
-    for (int i = 0; i < 4 && !wait && !over && !done && !dying(); ++i) {
-      int oldSegment = (int)(frac * 4);
-      // Original 426f8 rereads currentQ on each invocation; a hit can slow
-      // the next invocation in this same outer round.
-      frac += (currentQ >> 2) / 16384f;
-      int lastSegment = (int)(frac * 4);
-      for(int j=oldSegment; j<lastSegment && !wait && !over && !done && !dying(); ++j) {
-        segment(); // 43a48 returns to 427cc for each threshold crossed.
-        if (j==3) {
-          frac -= 1;
-          move(consumeTurn);
-          consumeTurn = false;
+    void seekers() throws NumberFormatException {
+        for (int i = TURN_NONE; i < this.foes.size(); i += TURN_HOLE) {
+            int iIntValue = this.foes.get(i).intValue();
+            int i2 = this.head;
+            if (iIntValue >= 0) {
+                boolean zIsThief = isThief(i);
+                if (iIntValue / this.area == face(this.head) || zIsThief) {
+                    float f = Float.MAX_VALUE;
+                    if (zIsThief) {
+                        Iterator<Rule> it = this.rules.iterator();
+                        float f2 = Float.MAX_VALUE;
+                        while (it.hasNext()) {
+                            Rule next = it.next();
+                            if (next.on && next.point >= 0 && tile(this.routes[next.point][TURN_NONE]) == 15) {
+                                int i3 = this.routes[next.point][TURN_NONE];
+                                float fAbs = Math.abs(dx(iIntValue, i3)) + Math.abs(dz(iIntValue, i3));
+                                if (fAbs < f2) {
+                                    i2 = i3;
+                                    f2 = fAbs;
+                                }
+                            }
+                        }
+                    }
+                    int i4 = iIntValue;
+                    for (int i5 = TURN_NONE; i5 < this.dirs; i5 += TURN_HOLE) {
+                        int next2 = next(iIntValue, i5);
+                        if (!wall(next2) && !gap(next2) && !this.foes.contains(Integer.valueOf(next2)) && (zIsThief || (active(next2) == null && tile(next2) != TURN_OUTSIDE && tile(next2) != 3))) {
+                            float fAbs2 = Math.abs(dx(next2, i2)) + Math.abs(dz(next2, i2)) + (this.rng.nextFloat() * 0.6f);
+                            if (fAbs2 < f) {
+                                i4 = next2;
+                                f = fAbs2;
+                            }
+                        }
+                    }
+                    this.foes.set(i, Integer.valueOf(i4));
+                    if (i4 == this.head) {
+                        encounter(i);
+                    }
+                    Rule ruleActive = active(i4);
+                    if (zIsThief && ruleActive != null && tile(i4) == 15) {
+                        fire(ruleActive, TURN_NONE);
+                    }
+                }
+            }
         }
-      }
     }
-    checkCompletion();
-  }
+
+    boolean isThief(int i) {
+        int[][] iArr = this.routes;
+        int length = iArr.length;
+        for (int i2 = TURN_NONE; i2 < length; i2 += TURN_HOLE) {
+            int[] iArr2 = iArr[i2];
+            if (tile(iArr2[TURN_NONE]) == 8 || tile(iArr2[TURN_NONE]) == 9) {
+                int i3 = i - 1;
+                if (i == 0) {
+                    return tile(iArr2[TURN_NONE]) == 8;
+                }
+                i = i3;
+            }
+        }
+        return false;
+    }
+
+    void tick(){tick(false);}
+
+    private void tick(boolean deferSpeedExpiry) {
+        boolean z = false;
+        for (int size = this.drops.size() - TURN_HOLE; size >= 0; size--) {
+            Drop drop = this.drops.get(size);
+            if (drop.ttl > 0) {
+                int i = drop.ttl - TURN_HOLE;
+                drop.ttl = i;
+                if (i == 0) {
+                    this.drops.remove(size);
+                    if (this.white != null) {
+                        this.white.removed(drop);
+                    }
+                    z = true;
+                }
+            }
+        }
+        if (z) {
+            refreshDrops(false);
+        }
+        if (this.boost && (this.bonus || this.fuel > 0.0f)) {
+            this.currentQ = Math.min(12288, this.currentQ + 512);
+            if (!this.bonus) {
+                this.fuel -= 1.0f;
+            }
+        } else {
+            if (this.brake && (this.bonus || this.fuel > 0.0f)) {
+                this.targetQ = 2048;
+                if (!this.bonus) {
+                    this.fuel = Math.max(0.0f, this.fuel - 2.0f);
+                }
+            }
+            this.currentQ += this.currentQ >= this.targetQ ? -Math.max(250, (this.currentQ - 4096) >> 4) : 512;
+        }
+        if (!deferSpeedExpiry && this.fuel == 0.0f && (this.boost || this.brake)) {
+            this.sound.play("boost_expired2_2");
+            this.brake = false;
+            this.boost = false;
+        }
+        int i2 = this.ticks + TURN_HOLE;
+        this.ticks = i2;
+        if (this.l26HeldTrial != null || this.l07CompletionTrial != null) this.nativeOpeningTrial.advanceFuelCadence();
+        else if ((i2 & 7) == 0) this.fuel = Math.min(100.0f, this.fuel + 1.0f);
+    }
+
+    boolean startAfterOpening(boolean z) {
+        if (!this.automaticStartPending || !z || this.done || this.over) {
+            return false;
+        }
+        this.automaticStartPending = false;
+        if (!this.wait) {
+            return false;
+        }
+        this.wait = false;
+        if (this.nativeBonusSettlementEnabled()) this.bonusClockStart64=this.bonusAbsoluteClock64(this.bonusWorldTicks);
+        return true;
+    }
+
+    // Effects have a lifetime even while movement/camera interpolation is suspended.
+    void advanceEffectClock(float dt) {
+        visualClock += dt;
+        for (int i=0; i<fxTime.length; i++)
+            if (fxTime[i]>0) fxTime[i]=Math.max(0f,fxTime[i]-dt);
+    }
+
+    void advanceVisual(float f) {
+        advanceEffectClock(f);
+        this.toast -= f;
+        this.flip = Math.max(0.0f, this.flip - f);
+        this.hitTint = Math.max(0.0f, this.hitTint - f);
+        this.flash = (int) Math.ceil(this.hitTint * 60.0f);
+        this.angle = VisualMotion.angle(this.angle, stepAngle() * this.heading, f, 15.0f);
+    }
+
+    SisEpilogue epilogue;
+
+    void beginSisEpilogue() {
+        if (!this.ending || !"level-37".equals(this.levelName) || this.n!=32 || this.rawMode!=2
+                || this.dirs!=4 || this.spawn!=1199 || this.levelCamera!=6 || this.epilogue!=null)
+            return;
+        this.epilogue=new SisEpilogue();
+        enableNativeOpeningBodyTrial();
+        this.runtimeCamera=new RuntimeCamera(this,this.levelCamera,0);
+    }
+
+    void stepRound(float delta, int selected, boolean allowStart) {
+        if (this.nativeBonusSettlementEnabled()) this.bonusWorldTicks++;
+        RuntimeCamera camera=this.runtimeCamera;
+        if (this.epilogue!=null) {
+            if (this.epilogue.finished()) return;
+            // The final map has no pickups or foes. Reuse the ordinary native body’s Q14
+            // integration, not a scripted translation or a second presentation-only snake.
+            this.visualClock+=delta;
+            if (camera.opening()) {
+                this.nativeOpeningTrial.openingWorld();
+                camera.advanceWorldCamera(this,0);
+                if (!camera.opening()) { this.wait=false; this.epilogue.endOpening(); }
+            } else {
+                tick();
+                this.nativeOpeningTrial.advanceSettlement(false,0);
+                this.epilogue.advancePlayedWorld();
+                camera.advanceEpilogueCamera(this,this.epilogue.yaw);
+            }
+            return;
+        }
+        if (completionActive()) {
+            this.pickupRetirements.worldUpdate();
+            if (this.l26HeldTrial != null) stepL26Settlement(delta);
+            else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
+            else advanceFinishMotion();
+            boolean bonusBusy=this.nativeBonusSettlementEnabled() && this.completionScene.phase==0
+                    && this.completionScene.phaseTicks!=0 && this.bonusNoticeBusy.getAsBoolean();
+            boolean firstPhase=this.completionScene.phase==0;
+            this.completionScene.advance(this.sound,bonusBusy);
+            if (this.nativeBonusSettlementEnabled() && firstPhase) {
+                advanceAuditedBonusNotice();
+                if (this.completionScene.phase!=0)
+                    this.completionScene.freezeBonusClock(bonusRemainingSecondsAt(this.bonusWorldTicks));
+            }
+            if (!this.completionScene.active()) this.score=this.completionScene.totalScore;
+            if (camera!=null) camera.advanceWorldCamera(this,selected);
+            return;
+        }
+        boolean opening=camera!=null && camera.opening();
+        if (this.respawn!=null) {
+            OriginalRespawnTimeline round=this.respawn;
+            if (opening && round.state==5 && round.phase!=0) {
+                this.pickupRetirements.worldUpdate();
+                openingPickupTick();
+                if (this.nativeOpeningTrial!=null) this.nativeOpeningTrial.openingWorld();
+                advanceOpeningCamera(camera,selected);
+                advanceRespawn();
+                if (this.respawn==null && !this.over && !camera.opening() && allowStart) startAfterOpening(true);
+                return;
+            }
+            boolean deathView=round.state==10;
+            worldTick(delta);
+            if (deathView && camera!=null) camera.advanceDeathCamera(this,selected,round.yawOffset);
+            if (this.respawn!=null && this.respawn.resetSnake) this.runtimeCamera=new RuntimeCamera(this,this.levelCamera,selected);
+            else if (opening) {
+                openingPickupTick();
+                advanceOpeningCamera(camera,selected);
+            }
+            if (this.respawn==null && !this.over && camera!=null && !camera.opening() && allowStart) startAfterOpening(true);
+        } else if (opening) {
+            openingPickupTick();
+            if (this.nativeOpeningTrial!=null) this.nativeOpeningTrial.openingWorld();
+            advanceOpeningCamera(camera,selected);
+            if (!camera.opening() && allowStart) startAfterOpening(true);
+        } else {
+            boolean wasDying=dying();
+            boolean firstPlayed=camera!=null && camera.awaitingFirstPlayableWorld()
+                    && !this.wait && !this.done && !this.over && !wasDying;
+            worldTick(delta);
+            if (this.nativeBonusSettlementEnabled()) advanceAuditedBonusNotice();
+            if (firstPlayed) camera.completeFirstPlayableWorld(this,selected);
+            if (camera!=null && !wasDying && dying()
+                    && this.nativeOpeningTrial!=null && this.nativeOpeningTrial.onFrozenHardWallPose()) {
+                // 26ad8 increments the death orientation on the same callback.
+                camera.advanceDeathCamera(this,selected,(camera.chain.camera.view.f1b4+17)&4095);
+            }
+        }
+    }
+
+    // Keep the last live actor, reservation and trail. Only the world clock
+    // moves this actor. The HUD clock and the camera cannot advance it twice.
+    private void advanceFinishMotion() {
+        int down=finishTurns.before(completionScene.phase);
+        int turn=(down & 2)!=0 ? -1 : down & 1;
+        tick();
+        wordHud.advance();
+        if (nativeOpeningTrial!=null) {
+            int pulse=nativeOpeningTrial.sourceFace()==0 ? -turn : turn;
+            nativeOpeningTrial.advanceSettlement(false,pulse);
+            return;
+        }
+        // Legacy bounded boards retain their own fractional leg and edge rules.
+        if (turn!=0) finishTurn=turn;
+        for (int i=0;i<4;i++) {
+            int old=(int)(frac*4);
+            frac+=(currentQ>>2)/16384f;
+            if ((int)(frac*4)>old) segment();
+            if (frac>=1f) {
+                frac-=1f;
+                move(false,true);
+                finishTurn=0;
+            }
+        }
+    }
+
+    private int finishTurn;
+
+    private void stepL26Settlement(float delta) {
+        int phase = this.completionScene.phase;
+        if (phase == 2 && this.completionScene.phaseTicks == 0) this.completionScene.refreshSettlementEarned(this.score);
+        if (phase == 0) this.time = Math.max(0.0f, this.time - delta);
+        int newly = this.l26HeldTrial.before(phase);
+        int pulse = (newly & 2) != 0 ? -1 : (newly & 1) != 0 ? 1 : 0;
+        if (this.nativeOpeningTrial.sourceFace() == 0) pulse = -pulse;
+        this.pickupWorldUpdates++;
+        if (this.white != null) this.white.beginWorld();
+        boolean controlBoost = this.boost, controlBrake = this.brake;
+        try {
+            this.boost = (this.l26HeldTrial.held & 4) != 0;
+            this.brake = (this.l26HeldTrial.held & 32) != 0;
+            tick();
+        } finally {
+            this.boost = controlBoost;
+            this.brake = controlBrake;
+        }
+        if (this.nativeBonusSettlementEnabled() && this.dying()) {
+            this.nativeOpeningTrial.advanceDefeatedBonusScalar(pulse);
+            if (this.death.state==OriginalDeathFlow.EXPLODING) this.death.advanceExplosion();
+        } else {
+            this.nativeOpeningTrial.advanceSettlement(phase < 2, pulse);
+        }
+        this.wordHud.advance();
+        if (this.white != null) this.white.endWorld();
+    }
+
+    private void l07SettlementWorld(float delta) {
+        int phase=this.completionScene.phase;
+        if(phase==2&&this.completionScene.phaseTicks==0)
+            this.completionScene.refreshSettlementEarned(this.score);
+        if(phase==0) this.time=Math.max(0f,this.time-delta);
+        int pulse=this.l07CompletionTrial.before(phase,this.nativeOpeningTrial.sourceFace());
+        this.pickupWorldUpdates++;
+        if(this.white!=null)this.white.beginWorld();
+        boolean savedBoost=this.boost,savedBrake=this.brake;
+        try {
+            this.l07CompletionTrial.expireEmpty(this.fuel,this.sound);
+            this.boost=this.l07CompletionTrial.boost();
+            this.brake=this.l07CompletionTrial.brake();
+            tick(true);
+        } finally {
+            this.boost=savedBoost;
+            this.brake=savedBrake;
+        }
+        this.nativeOpeningTrial.advanceSettlement(phase<2,pulse);
+        this.wordHud.advance();
+        if(this.white!=null)this.white.endWorld();
+    }
+
+    private void advanceOpeningCamera(RuntimeCamera runtimeCamera, int i) {
+        runtimeCamera.advanceWorldCamera(this, i);
+        if (runtimeCamera.opening() || !this.wait || this.bonus || this.training || this.ending) {
+            return;
+        }
+        runtimeCamera.holdOpeningForFirstPlayableWorld();
+    }
+
+    private void openingPickupTick() {
+        this.pickupWorldUpdates += TURN_HOLE;
+        if (this.white != null) {
+            this.white.beginWorld();
+            this.white.endWorld();
+        }
+    }
+
+    void worldTick(float f) throws NumberFormatException {
+        if (this.respawn != null) {
+            this.pickupRetirements.worldUpdate();
+            advanceRespawn();
+            return;
+        }
+        if (dying() && !this.nativeBonusSettlementEnabled()) {
+            this.pickupRetirements.worldUpdate();
+            advanceDeath();
+            return;
+        }
+        if (this.done || this.over || this.wait) {
+            return;
+        }
+        this.pickupRetirements.worldUpdate();
+        this.pickupWorldUpdates += TURN_HOLE;
+        if (this.white != null) {
+            this.white.beginWorld();
+        }
+        activeWorldTick(f);
+        this.wordHud.advance();
+        if (this.white != null) {
+            this.white.endWorld();
+        }
+    }
+
+    private void activeWorldTick(float f) throws NumberFormatException {
+        this.clock += f;
+        if (this.launching) {
+            this.launching = false;
+            Rule ruleActive = active(this.head);
+            if (ruleActive != null && tile(this.head) == 15) {
+                collect(ruleActive);
+            }
+        }
+        Iterator<Rule> it = this.rules.iterator();
+        while (it.hasNext()) {
+            Rule next = it.next();
+            if (next.on && next.mode == 't' && this.clock >= next.deadline) {
+                fire(next, TURN_NONE);
+            }
+        }
+        float f2 = this.time;
+        this.time = Math.max(0.0f, this.time - f);
+        boolean z = true;
+        if (f2 > 0.0f && this.time <= 0.0f && !this.bonus) {
+            this.timedOut = true;
+            say(394);
+            die();
+            return;
+        }
+        this.shield = Math.max(0f, this.shield - f);
+        this.invulnerable -= f;
+        this.enemyClock += f;
+        if (this.enemyClock > 0.93748003f) {
+            this.enemyClock = 0.0f;
+            seekers();
+        }
+        if (this.wait || this.over || dying()) {
+            if (this.nativeBonusSettlementEnabled() && dying()) {
+                this.l26HeldTrial.active(this.l26LiveSpeed);
+                tick();
+                this.nativeOpeningTrial.advanceDefeatedBonusScalar(0);
+                boolean completed=this.death.state==OriginalDeathFlow.EXPLODING && this.death.advanceExplosion();
+                checkAuditedBonusFinish(completed);
+            }
+            return;
+        }
+        int l07RawSpeed=this.l07CompletionTrial==null ? 0 : (this.boost?4:0)|(this.brake?32:0);
+        tick();
+        this.speed = (((this.currentQ >> TURN_OUTSIDE) * 4) * HZ) / 16384.0f;
+        if (this.nativeOpeningTrial != null) {
+            int playedPulse = 0;
+            if (this.queue != 0 && !this.nativeOpeningTrial.inputPending()) {
+                playedPulse = nativeQueuedTurn();
+                this.nativeOpeningTrial.latch(playedPulse);
+                shiftTurns();
+            }
+            if (this.l26HeldTrial != null) {
+                int handed = this.nativeOpeningTrial.sourceFace() == 1 ? playedPulse : -playedPulse;
+                this.l26HeldTrial.active(this.l26LiveSpeed | (handed > 0 ? 1 : handed < 0 ? 2 : 0));
+            } else if(this.l07CompletionTrial!=null) {
+                this.l07CompletionTrial.captureSpeed(l07RawSpeed);
+                this.l07CompletionTrial.record(playedPulse,this.nativeOpeningTrial.sourceFace());
+            } else if (ordinaryCompletionEnabled) {
+                int turn=nativeOpeningTrial.sourceFace()==0 ? -playedPulse : playedPulse;
+                finishTurns.active(turn<0 ? 2 : turn>0 ? 1 : 0);
+            }
+            this.nativeOpeningTrial.playWorld();
+            if (this.nativeBonusSettlementEnabled()) checkAuditedBonusFinish(false);
+            else checkCompletion();
+            return;
+        }
+        int beforeTurns=turnEvents;
+        if (this.frac >= 1.0f) {
+            this.frac -= 1.0f;
+            move(true);
+            z = false;
+        }
+        for (int i = TURN_NONE; i < 4 && !this.wait && !this.over && !this.done && !dying(); i += TURN_HOLE) {
+            int oldSegment = (int) (this.frac * 4.0f);
+            this.frac += (this.currentQ >> TURN_OUTSIDE) / 16384.0f;
+            int i2 = (int) (this.frac * 4.0f);
+            for (int i3 = oldSegment; i3 < i2 && !this.wait && !this.over && !this.done && !dying(); i3 += TURN_HOLE) {
+                segment();
+                if (i3 == 3) {
+                    this.frac -= 1.0f;
+                    move(z);
+                    z = false;
+                }
+            }
+        }
+        if (ordinaryCompletionEnabled)
+            finishTurns.active(beforeTurns==turnEvents ? 0 : lastRelativeTurn<0 ? 2 : 1);
+        checkCompletion();
+    }
 }

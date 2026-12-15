@@ -2,45 +2,45 @@ package io.monazite.snakes;
 
 import java.util.Arrays;
 
-/** Original state10 life-layer pixel operators, separately from Android Canvas/GL. */
+/* loaded from: classes.dex */
 final class OriginalDeathLifePixels {
-  private OriginalDeathLifePixels() {}
-
-  /** 22620..226e8 of 223b0: RGB444 premultiplied contributions from same LUT,
-   * transparent sprite pixel skips destination, not a blend with black. */
-  static int blendNativeWords(int sprite, int destination, int factor) {
-    if (factor < 0 || factor > 15) throw new IllegalArgumentException();
-    if ((sprite & 0xff000000) == 0) return destination;
-    int fg = OriginalFrameBuffer.multiply444(OriginalFrameBuffer.unpack444(sprite), factor);
-    int bg = OriginalFrameBuffer.multiply444(OriginalFrameBuffer.unpack444(destination), 15-factor);
-    return OriginalFrameBuffer.pack444(fg + bg);
-  }
-
-  /** 22008 plus state10/phase4 setup at 2a388:
-   * local tick 0 still has the phase2 copied image; tick1 arms animation only. */
-  static int spacing(int tick) {
-    if (tick < 0 || tick > 15) throw new IllegalArgumentException();
-    return Math.max(1, tick);
-  }
-
-  /** 22478..22538 and 227e4..22840. The Android ARGB adapter writes native
-   * nearest points to a transparent layer, NOT enlarged solid pixels.
-   * Input is the existing life PNG, same source sprite and pixel dimensions. */
-  static void scatterArgb(int[] sprite, int[] layer, int w, int h, int tick) {
-    if (sprite.length != OriginalDeathLifeLayout.SPRITE_W * OriginalDeathLifeLayout.SPRITE_H
-        || w <= 0 || h <= 0 || (long)w*h != layer.length) throw new IllegalArgumentException();
-    Arrays.fill(layer, 0);
-    int step = spacing(tick);
-    int left = w/2 - OriginalDeathLifeLayout.AX*step;
-    int top = h/2 - OriginalDeathLifeLayout.AY*step;
-    for (int y=0; y<OriginalDeathLifeLayout.SPRITE_H; y++) {
-      int dy=top+y*step;
-      if (dy<0 || dy>=h) continue;
-      int line=y*OriginalDeathLifeLayout.SPRITE_W;
-      for (int x=0; x<OriginalDeathLifeLayout.SPRITE_W; x++) {
-        int dx=left+x*step, pixel=sprite[line+x];
-        if (dx>=0 && dx<w && (pixel>>>24)!=0) layer[dy*w+dx]=pixel | 0xff000000;
-      }
+    private OriginalDeathLifePixels() {
     }
-  }
+
+    static int blendNativeWords(int i, int i2, int i3) {
+        if (i3 < 0 || i3 > 15) {
+            throw new IllegalArgumentException();
+        }
+        return ((-16777216) & i) == 0 ? i2 : OriginalFrameBuffer.pack444(OriginalFrameBuffer.multiply444(OriginalFrameBuffer.unpack444(i), i3) + OriginalFrameBuffer.multiply444(OriginalFrameBuffer.unpack444(i2), 15 - i3));
+    }
+
+    static int spacing(int i) {
+        if (i < 0 || i > 15) {
+            throw new IllegalArgumentException();
+        }
+        return Math.max(1, i);
+    }
+
+    static void scatterArgb(int[] iArr, int[] iArr2, int i, int i2, int i3) {
+        if (iArr.length != 952 || i <= 0 || i2 <= 0 || i * i2 != iArr2.length) {
+            throw new IllegalArgumentException();
+        }
+        Arrays.fill(iArr2, 0);
+        int iSpacing = spacing(i3);
+        int i4 = (i / 2) - (iSpacing * 28);
+        int i5 = (i2 / 2) - (iSpacing * 8);
+        for (int i6 = 0; i6 < 17; i6++) {
+            int i7 = (i6 * iSpacing) + i5;
+            if (i7 >= 0 && i7 < i2) {
+                int i8 = i6 * 56;
+                for (int i9 = 0; i9 < 56; i9++) {
+                    int i10 = (i9 * iSpacing) + i4;
+                    int i11 = iArr[i8 + i9];
+                    if (i10 >= 0 && i10 < i && (i11 >>> 24) != 0) {
+                        iArr2[(i7 * i) + i10] = (-16777216) | i11;
+                    }
+                }
+            }
+        }
+    }
 }

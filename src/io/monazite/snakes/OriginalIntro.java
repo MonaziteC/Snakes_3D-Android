@@ -1,56 +1,109 @@
 package io.monazite.snakes;
-/** Recovered normal intro state path, states 5/14, at ARM payload 0x29474.
- * Research component only. Not a replacement for the unresolved base camera.
- * One advance corresponds to one internal update, not one rendered frame.
- * Skip loop, end-of-campaign branch and framebuffer composition are not included.
- */
+
+/* loaded from: classes.dex */
 public final class OriginalIntro {
-    private int phase=1, counter=0, offset=1536, total=0;
-    private int framebufferWrite=-1;
-    private int lastCameraOffset=0;
-    /** At 294d4/298fc camera is called before the final offset reset at 29538. */
-    public int lastCameraOffset(){return lastCameraOffset;}
-    public int phase(){return phase;}
-    public int counter(){return counter;}
-    public int offset(){return offset;}
-    public int totalUpdates(){return total;}
-    public boolean active(){return phase!=0;}
-    public boolean levelFlag(){return active();}
-    /** -1 means no write this update, not a framebuffer mode. */
-    public int framebufferModeWrite(){return framebufferWrite;}
-    public boolean clearEngineC09c(){return total==80;}
-    public void advanceOneUpdate(){
-        framebufferWrite=-1;
-        if(!active())return;
-        total++;
-        offset=(offset+(phase==1?20:17))&4095;
-        lastCameraOffset=offset;
-        counter++;
-        if(phase==1 && counter>=100){phase=2;counter=0;framebufferWrite=2;}
-        else if(phase==2 && counter==33){phase=0;counter=0;offset=0;framebufferWrite=1;}
+    private int phase = 1;
+    private int counter = 0;
+    private int offset = 1536;
+    private int total = 0;
+    private int framebufferWrite = -1;
+    private int lastCameraOffset = 0;
+
+    public int lastCameraOffset() {
+        return this.lastCameraOffset;
     }
-    // 0x3a98: preserve binary search, truncating integer interpolation and 8-bit neighbor wrap.
-    static int quarter(int angle,int[] table){
-        int row=128,step=128;
-        while(step!=0){
-            int v=row*4;
-            if(v==angle)return table[row];
-            row+=v<angle?step:-step;
-            step>>=1;
+
+    public int phase() {
+        return this.phase;
+    }
+
+    public int counter() {
+        return this.counter;
+    }
+
+    public int offset() {
+        return this.offset;
+    }
+
+    public int totalUpdates() {
+        return this.total;
+    }
+
+    public boolean active() {
+        return this.phase != 0;
+    }
+
+    public boolean levelFlag() {
+        return active();
+    }
+
+    public int framebufferModeWrite() {
+        return this.framebufferWrite;
+    }
+
+    public boolean clearEngineC09c() {
+        return this.total == 80;
+    }
+
+    public void advanceOneUpdate() {
+        this.framebufferWrite = -1;
+        if (active()) {
+            this.total++;
+            this.offset = (this.offset + (this.phase == 1 ? 20 : 17)) & 4095;
+            this.lastCameraOffset = this.offset;
+            this.counter++;
+            if (this.phase != 1 || this.counter < 100) {
+                if (this.phase != 2 || this.counter != 33) {
+                    return;
+                }
+                this.phase = 0;
+                this.counter = 0;
+                this.offset = 0;
+                this.framebufferWrite = 1;
+                return;
+            }
+            this.phase = 2;
+            this.counter = 0;
+            this.framebufferWrite = 2;
         }
-        int sign=row*4<angle?1:-1;
-        int next=(row+sign)&255;
-        return table[row]+(table[next]-table[row])*(angle-row*4)*sign/(4*(next-row));
     }
-    static int trig(int angle,boolean cosine){
-        int a=angle&4095,q=a>>10;
-        int x=q==0?a:q==1?2048-a:q==2?a-2048:4096-a;
-        int sign=cosine?(q==1||q==2?-1:1):(q>=2?-1:1);
-        return sign*quarter(x,cosine?IntroTrigTable.COS:IntroTrigTable.SIN);
+
+    static int quarter(int i, int[] iArr) {
+        int i2 = 128;
+        for (int i3 = 128; i3 != 0; i3 >>= 1) {
+            int i4 = i2 * 4;
+            if (i4 == i) {
+                return iArr[i2];
+            }
+            i2 += i4 < i ? i3 : -i3;
+        }
+        int i5 = i2 * 4;
+        int i6 = i5 < i ? 1 : -1;
+        int i7 = (i2 + i6) & 255;
+        return iArr[i2] + ((((iArr[i7] - iArr[i2]) * (i - i5)) * i6) / ((i7 - i2) * 4));
     }
-    /** Row-major Q12 Y-axis matrix at 0x4824. Not the complete view matrix. */
-    public int[] rotationYQ12(int baseY){
-        int a=(baseY+offset)&4095,s=trig(a,false),c=trig(a,true);
-        return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};
+
+    static int trig(int i, boolean z) {
+        int i2 = i & 4095;
+        int i3 = i2 >> 10;
+        int i4 = 1;
+        if (i3 != 0) {
+            if (i3 == 1) {
+                i2 = 2048 - i2;
+            } else {
+                i2 = i3 == 2 ? i2 - 2048 : 4096 - i2;
+            }
+        }
+        if (!z ? i3 >= 2 : !(i3 != 1 && i3 != 2)) {
+            i4 = -1;
+        }
+        return i4 * quarter(i2, z ? IntroTrigTable.COS : IntroTrigTable.SIN);
+    }
+
+    public int[] rotationYQ12(int i) {
+        int i2 = (i + this.offset) & 4095;
+        int iTrig = trig(i2, false);
+        int iTrig2 = trig(i2, true);
+        return new int[]{iTrig2, 0, iTrig, 0, 0, 4096, 0, 0, -iTrig, 0, iTrig2, 0, 0, 0, 0, 4096};
     }
 }

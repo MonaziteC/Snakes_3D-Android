@@ -1,30 +1,44 @@
 package io.monazite.snakes;
 
-/** The selection card can show the authored board when the entry side is an
- * otherwise empty launch surface. Never used for simulation or PLAY. */
+/* loaded from: classes.dex */
 final class SelectionMapFace {
-  private SelectionMapFace(){}
-  static int choose(Game g,int entryFace) {
-    if(!g.doubleSided)return entryFace;
-    // Check the per-face raw tiles, not Game.gap(), which unions both faces.
-    // A lone raw-16/ti15 pickup is not an authored terrain feature.
-    int marks=0;
-    for(int p=entryFace*g.area;p<(entryFace+1)*g.area;p++) {
-      int t=g.tile(p);
-      if(t==-1)continue;
-      if(t!=15||++marks>1)return entryFace;
+    private SelectionMapFace() {
     }
-    boolean foundRoute=false;
-    for(int[] route:g.routes) if(route.length>1) for(int p:route) {
-      if(g.face(p)==entryFace)return entryFace;
-      if(g.tile(p)>=0&&!g.gap(p))foundRoute=true;
+
+    static int choose(Game game, int i) {
+        if (!game.doubleSided) {
+            return i;
+        }
+        int i2 = 0;
+        for (int i3 = game.area * i; i3 < (i + 1) * game.area; i3++) {
+            int iTile = game.tile(i3);
+            if (iTile != -1 && (iTile != 15 || (i2 = i2 + 1) > 1)) {
+                return i;
+            }
+        }
+        boolean z = false;
+        for (int[] iArr : game.routes) {
+            if (iArr.length > 1) {
+                for (int i4 : iArr) {
+                    if (game.face(i4) == i) {
+                        return i;
+                    }
+                    if (game.tile(i4) >= 0 && !game.gap(i4)) {
+                        z = true;
+                    }
+                }
+            }
+        }
+        if (!z) {
+            return i;
+        }
+        int i5 = 1 - i;
+        for (int i6 = game.area * i5; i6 < (i5 + 1) * game.area; i6++) {
+            int iTile2 = game.tile(i6);
+            if (iTile2 >= 0 && iTile2 != 15 && iTile2 != 7) {
+                return i5;
+            }
+        }
+        return i;
     }
-    if(!foundRoute)return entryFace;
-    final int other=1-entryFace;
-    for(int p=other*g.area;p<(other+1)*g.area;p++){
-      int t=g.tile(p);
-      if(t>=0&&t!=15&&t!=7)return other;
-    }
-    return entryFace;
-  }
 }

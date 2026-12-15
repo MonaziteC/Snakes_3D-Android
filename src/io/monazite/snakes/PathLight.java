@@ -1,15 +1,34 @@
 package io.monazite.snakes;
-/** Recovered RGB444 trail ramp (TLevelPath 0x32184..0x322d0).
- * Route cursor timing and trigger-object placement remain port approximations. */
+
+/* loaded from: classes.dex */
 final class PathLight {
-  static int rgb444(int c){return ((c>>8)&15)*0x110000+((c>>4)&15)*0x1100+(c&15)*0x11;}
-  static int cursor(int length,int tick){if(length<=1)return 0;int p=Math.floorMod(tick,2*(length-1));return p<length?p:2*(length-1)-p;}
-  static int trail444(int age){
-    int white=(15*(7-age))/8; // Q12 white 0xfff, weight (7-age)/8, floor to 4 bits
-    return (white<<8)|(white<<4)|Math.min(15,8+white);
-  }
-  static int color(int length,int index,int tick){
-    for(int age=0;age<8;age++)if(cursor(length,tick-age)==index)return rgb444(trail444(age));
-    return rgb444(8);
-  }
+    PathLight() {
+    }
+
+    static int rgb444(int i) {
+        return (((i >> 8) & 15) * 1114112) + (((i >> 4) & 15) * 4352) + ((i & 15) * 17);
+    }
+
+    static int cursor(int i, int i2) {
+        if (i <= 1) {
+            return 0;
+        }
+        int i3 = (i - 1) * 2;
+        int iFloorMod = Math.floorMod(i2, i3);
+        return iFloorMod < i ? iFloorMod : i3 - iFloorMod;
+    }
+
+    static int trail444(int i) {
+        int i2 = ((7 - i) * 15) / 8;
+        return Math.min(15, i2 + 8) | (i2 << 8) | (i2 << 4);
+    }
+
+    static int color(int i, int i2, int i3) {
+        for (int i4 = 0; i4 < 8; i4++) {
+            if (cursor(i, i3 - i4) == i2) {
+                return rgb444(trail444(i4));
+            }
+        }
+        return rgb444(8);
+    }
 }

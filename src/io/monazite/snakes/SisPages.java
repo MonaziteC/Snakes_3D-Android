@@ -121,7 +121,7 @@ final class SisPages {
         case 119: m.returnTo=PAUSE;m.page=0;show(HELP,NORMAL,-1);break;
         case 114:case 118:leave();m.menu();break;
         case 196:leave();m.begin(m.levels.get(m.selection),false,true);break;
-        case 68:leave();m.open(m.index+1);break;
+
         case 211:leave();m.next();break;
         case 115:leave();m.open(m.index);break;
         default:throw new IllegalArgumentException("unknown menu action "+cmd);
@@ -237,14 +237,15 @@ final class SisPages {
         float gap=24*u;
         if(sub==NORMAL){
             boolean paused=m.returnTo==PAUSE;
-            float start=H*.5f-(paused?1:2.5f)*gap;
+            float start=H*.5f-(paused?1.5f:3f)*gap;
             title(t(71),start-34*u);
             row(72,start);row(73,start+gap);
             if(!paused){row(74,start+2*gap);row(106,start+3*gap);row(219,start+4*gap);}
-            row(202,start+(paused?2:5)*gap);
+            row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+
+                (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
+            row(202,start+(paused?3:6)*gap);
         }else if(sub==CONTROL){
-            title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
-            row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+(m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),btm-48*u);
+            title(t(72),top);prose(instructions(),top+18*u,btm-44*u,8.2f,false);
             row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
             row(202,btm);
         }else if(sub==SOUND){
@@ -265,6 +266,35 @@ final class SisPages {
             row(GO_BACK,t(204),H*.5f+11*u);row(203,H*.5f+35*u);
         }
     }
+    private final RectF briefingHit=new RectF();
+    private final Runnable advanceBriefing=new Runnable(){
+        @Override public void run(){
+            if(m.screen!=INTRO || screen!=INTRO || !m.game.training) return;
+            h.menuTouches.clear();
+            h.layoutScreen=-1;
+            leave();
+            m.open(m.index+1);
+            h.invalidate();
+        }
+    };
+
+    private void briefing(){
+        // 0x2cbc0..0x2cc28 skips empty slots, but a literal space is a spacer.
+        float unit=BriefingLayout.scale(w,H);
+        float y=BriefingLayout.textTop(w,H)+BriefingLayout.PITCH*.5f*unit;
+        for(int id:m.game.hintIds){
+            if(id==0) continue;
+            String line=id<m.strings.length ? m.strings[id] : m.t(id);
+            if(line.isEmpty() || line.startsWith("qtn_")) continue;
+            if(!line.trim().isEmpty())
+                labels.add(make(line.trim(),x,y,BriefingLayout.FONT*unit,w*.94f,Color.WHITE,false));
+            y+=BriefingLayout.PITCH*unit;
+        }
+        // Hit-test in safe coordinates, including both system inset margins.
+        GameViewport v=h.viewport;
+        briefingHit.set(v.x(0),v.y(0),v.x(v.pixelWidth),v.y(v.pixelHeight));
+    }
+
     void build(){
         int old=screen,oldPage=page;
         screen=m.screen;page=m.page;lang=m.language;level=m.selection;
@@ -322,10 +352,10 @@ final class SisPages {
             arrows(H*.807f,true);add(202,t(202),H*.807f+24*u,50,false);initial=1;break;
         case PAUSE:
             title(t(111),H*.5f-69*u);row(112,H*.5f-32*u);
-            row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);break;
+            row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
+            break;
         case INTRO:
-            title(t(119),H*.068f);prose(span(m.game.hint,m.game.hint+6),H*.118f,H*.358f,8.4f,false);
-            row(68,btm);break;
+            briefing();break;
         case COMPLETE:case OVER:
             boolean win=screen==COMPLETE;
             title(t(win?(m.game.bonus?212:211):115),top);
@@ -333,7 +363,9 @@ final class SisPages {
             if(win)label(t(213)+"    +"+((int)Math.ceil(m.game.time)*10),x,H*.43f,9,150*u,DIM,false);
             label(t(214)+"    "+m.game.score,x,H*.525f,12,150*u,INK,true);
             row(win?211:115,win?t(m.practice?195:68):tr("重试","Retry"),btm-24*u);row(118,btm);break;
-        case END:prose(span(231,238),H*.37f,btm-22*u,9,true);row(118,btm);break;
+        case END:
+            if (!m.showingSisEpilogue()) prose(span(231,238),H*.37f,btm-22*u,9,true);
+            row(118,btm);break;
         default:throw new IllegalStateException("Unexpected panel "+screen);
         }
         if(preferred>=0)initial=preferred;
@@ -349,9 +381,15 @@ final class SisPages {
         if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection) build();
         if(m.running && !SisMenu.world(m))h.postInvalidateOnAnimation();
         p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-        if(screen==SELECT||screen==INTRO){
-            p.setColor(0xcc00000a);c.drawRect(0,0,w,screen==SELECT?H*.195f+25*u:H*.37f,p);
-            c.drawRect(0,screen==SELECT?H*.807f-15*u:btm-14*u,w,H,p);
+        if(screen==INTRO){
+            h.bounds.add(briefingHit);
+            h.actions.add(advanceBriefing);
+            for(Label a:labels)write(c,a,a.color);
+            return;
+        }
+        if(screen==SELECT){
+            p.setColor(0xcc00000a);c.drawRect(0,0,w,H*.195f+25*u,p);
+            c.drawRect(0,H*.807f-15*u,w,H,p);
         }
         if(screen==END)parent.victory(c,H*.205f,130*u);
         p.setColor(0xff6358ae);c.drawPath(ornaments,p);

@@ -1,24 +1,32 @@
 package io.monazite.snakes;
-/** Original normal intro call ordering. Caller supplies body/terrain AFTER the 267dc world update.
- * No Android frame-rate assumption or fabricated body producer. */
+
+import io.monazite.snakes.OriginalCamera;
+import io.monazite.snakes.OriginalCameraTarget;
+
+/* loaded from: classes.dex */
 public final class OriginalIntroCamera {
-    public final OriginalCamera.State camera=new OriginalCamera.State();
-    public final OriginalIntro intro=new OriginalIntro();
-    public final int[] matrixC8=OriginalCameraTarget.initialize(camera);
     public int[] final48;
-    public int framebufferMode=1;
-    /** The camera is reset and calculated before the initial +1b4=1536 write. */
-    public void begin(int level,int width,int height,OriginalCameraTarget.Body b,OriginalCameraTarget.Terrain t){
-        OriginalCameraTarget.reset(camera,true,level);
-        final48=OriginalCameraTarget.completeView(camera,true,level,true,width,height,b,t,matrixC8);
-        camera.view.f1b4=intro.offset();
+    public final OriginalCamera.State camera = new OriginalCamera.State();
+    public final OriginalIntro intro = new OriginalIntro();
+    public final int[] matrixC8 = OriginalCameraTarget.initialize(this.camera);
+    public int framebufferMode = 1;
+
+    public void begin(int i, int i2, int i3, OriginalCameraTarget.Body body, OriginalCameraTarget.Terrain terrain) {
+        OriginalCameraTarget.reset(this.camera, true, i);
+        this.final48 = OriginalCameraTarget.completeView(this.camera, true, i, true, i2, i3, body, terrain, this.matrixC8);
+        this.camera.view.f1b4 = this.intro.offset();
     }
-    /** One engine update, not one draw. Retain camera matrix from the final tick even though +1b4 resets. */
-    public void advance(int level,boolean fd,int width,int height,OriginalCameraTarget.Body b,OriginalCameraTarget.Terrain t){
-        if(!intro.active())throw new IllegalStateException("intro completed");
-        intro.advanceOneUpdate();camera.view.f1b4=intro.lastCameraOffset();
-        final48=OriginalCameraTarget.completeView(camera,true,level,fd,width,height,b,t,matrixC8);
-        camera.view.f1b4=intro.offset();
-        if(intro.framebufferModeWrite()!=-1)framebufferMode=intro.framebufferModeWrite();
+
+    public void advance(int i, boolean z, int i2, int i3, OriginalCameraTarget.Body body, OriginalCameraTarget.Terrain terrain) {
+        if (!this.intro.active()) {
+            throw new IllegalStateException("intro completed");
+        }
+        this.intro.advanceOneUpdate();
+        this.camera.view.f1b4 = this.intro.lastCameraOffset();
+        this.final48 = OriginalCameraTarget.completeView(this.camera, true, i, z, i2, i3, body, terrain, this.matrixC8);
+        this.camera.view.f1b4 = this.intro.offset();
+        if (this.intro.framebufferModeWrite() != -1) {
+            this.framebufferMode = this.intro.framebufferModeWrite();
+        }
     }
 }

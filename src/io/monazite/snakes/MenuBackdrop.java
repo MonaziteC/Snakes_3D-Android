@@ -1,13 +1,20 @@
 package io.monazite.snakes;
 
-/** Main-menu shade placement in physical pixels. Never used for input layout. */
+/* loaded from: classes.dex */
 final class MenuBackdrop {
-  static int panelTint(boolean menu,boolean mapPreview) {
-    return menu ? 0x92040711 : mapPreview ? 0x53000816 : 0xe3050c18;
-  }
-  static final float HEADER_FRACTION=.325f;
-  private MenuBackdrop(){}
-  static float headerFadeEnd(GameViewport viewport) {
-    return viewport.top+(viewport.height*HEADER_FRACTION+8)*viewport.unit;
-  }
+    static final float HEADER_FRACTION = 0.325f;
+
+    static int panelTint(boolean z, boolean z2) {
+        if (z) {
+            return -1845229807;
+        }
+        return z2 ? 1392510998 : -486208488;
+    }
+
+    private MenuBackdrop() {
+    }
+
+    static float headerFadeEnd(GameViewport gameViewport) {
+        return gameViewport.top + (((gameViewport.height * HEADER_FRACTION) + 8.0f) * gameViewport.unit);
+    }
 }

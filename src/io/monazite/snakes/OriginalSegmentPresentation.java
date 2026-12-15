@@ -1,19 +1,36 @@
 package io.monazite.snakes;
 
-/** Bounded Android presentation only, never determines a movement/trigger.
- * Stay on the committed leg, never forecast a new cell.
- */
+/* loaded from: classes.dex */
 final class OriginalSegmentPresentation {
-  private Game owner;
-  private RuntimeCamera camera;
-  private int head, previous;
-  private float shown;
-  private final boolean curved;
-  OriginalSegmentPresentation(){this(false);}
-  OriginalSegmentPresentation(boolean curved){this.curved=curved;}
-  static boolean eligible(Game g){return eligible(g,false);}
-  static boolean curveEligible(Game g){return eligible(g,true);}
-  private static boolean eligible(Game g,boolean curved){
+    private RuntimeCamera camera;
+    private final boolean curved;
+    private int head;
+    private Game owner;
+    private int previous;
+    private float shown;
+
+    OriginalSegmentPresentation() {
+        this(false);
+    }
+
+    OriginalSegmentPresentation(boolean z) {
+        this.curved = z;
+    }
+
+    static boolean eligible(Game game) {
+        return eligible(game, false);
+    }
+
+    static boolean curveEligible(Game game) {
+        return eligible(game, true);
+    }
+
+    /* JADX WARN: Removed duplicated region for block: B:14:0x001b  */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    private static boolean eligible(Game g,boolean curved){
     boolean shortLeg=g!=null&&g.length==1&&(curved?g.rawMode==7:g.rawMode==2)
         &&RuntimeCamera.shortLeg(g)>=0;
     if(g==null||g.runtimeCamera==null||g.runtimeCamera.opening()||(curved?g.rawMode!=7:g.rawMode!=2||(!shortLeg&&g.dirs!=4))
@@ -40,32 +57,38 @@ final class OriginalSegmentPresentation {
     }
     return true;
   }
-  static int nextQFloor(int currentQ) {
-    // Brake/normal may reduce Q, or boost may clip an already high Q to 12288.
-    return Math.max(0,Math.min(12288,currentQ-Math.max(250,(currentQ-4096)>>4)));
-  }
-  static float nextLegFloor(float frac,int currentQ) {
-    return Math.min(1f,frac+4*(nextQFloor(currentQ)>>2)/16384f);
-  }
-  /** elapsedNs < 0 freezes a previously drawn pose of the same leg (Pause/lifecycle).
-   * Main must provide the latest successful world update timestamp, never the HUD tick.
-   */
-  float sample(Game g,long elapsedNs){
-    if(!eligible(g,curved)) {
-      owner=null;camera=null;shown=0;
-      return g==null?0:g.frac;
+
+    static int nextQFloor(int i) {
+        return Math.max(0, Math.min(12288, i - Math.max(250, (i - 4096) >> 4)));
     }
-    int p=RuntimeCamera.geometryPrevious(g),h=g.head;
-    if(g!=owner||g.runtimeCamera!=camera||p!=previous||h!=head){
-      owner=g;camera=g.runtimeCamera;head=h;previous=p;shown=g.frac;
+
+    static float nextLegFloor(float f, int i) {
+        return Math.min(1.0f, f + (((nextQFloor(i) >> 2) * 4) / 16384.0f));
     }
-    if(elapsedNs>=0){
-      float phase=Math.min(1f,elapsedNs/(float)OriginalWorldClock.PERIOD_NS);
-      float lower=nextLegFloor(g.frac,g.currentQ);
-      shown=Math.max(shown,g.frac+(lower-g.frac)*phase);
+
+    float sample(Game game, long j) {
+        if (!eligible(game, this.curved)) {
+            this.owner = null;
+            this.camera = null;
+            this.shown = 0.0f;
+            if (game == null) {
+                return 0.0f;
+            }
+            return game.frac;
+        }
+        int iGeometryPrevious = RuntimeCamera.geometryPrevious(game);
+        int i = game.head;
+        if (game != this.owner || game.runtimeCamera != this.camera || iGeometryPrevious != this.previous || i != this.head) {
+            this.owner = game;
+            this.camera = game.runtimeCamera;
+            this.head = i;
+            this.previous = iGeometryPrevious;
+            this.shown = game.frac;
+        }
+        if (j >= 0) {
+            this.shown = Math.max(this.shown, game.frac + ((nextLegFloor(game.frac, game.currentQ) - game.frac) * Math.min(1.0f, j / 4.6874E7f)));
+        }
+        this.shown = Math.min(Math.nextDown(1.0f), Math.max(this.shown, game.frac));
+        return this.shown;
     }
-    // Stay just inside the current cell. Only Game may commit the endpoint.
-    shown=Math.min(Math.nextDown(1f),Math.max(shown,g.frac));
-    return shown;
-  }
 }

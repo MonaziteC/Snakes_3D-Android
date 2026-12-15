@@ -1,14 +1,23 @@
 package io.monazite.snakes;
 
-/** Coordinates in the existing inset-safe Android HUD and only used by active PLAY. */
 final class PlayScorePlacement {
-  static final float DIGIT_W=17, MULTI_W=38;
-  static final float GROUP_W=7*DIGIT_W+8+MULTI_W;
-  final float digitsX,top,multiX,multiY;
-  PlayScorePlacement(float width,float barBottom){
-    digitsX=(width-GROUP_W)*.5f;
-    top=barBottom+8;
-    multiX=digitsX+7*DIGIT_W+8+MULTI_W*.5f;
-    multiY=top+8;
-  }
+    final float digitsX, digitWidth, multiX, multiTop, multiScale, top;
+    final int count;
+
+    // 0x2b8a8..0x2b940. The multiplier has an independent anchor at 144+32.
+    static int multiplier(int value) {
+        return Math.max(1, value);
+    }
+
+    PlayScorePlacement(OpeningHudPlacement hud,int score) {
+        int digits=6;
+        for(int extra=score/1000000;extra>0;extra/=10) digits++;
+        count=digits;
+        digitsX=hud.barX;
+        digitWidth=hud.barWidth()/digits;
+        top=hud.playScoreTop;
+        multiX=hud.originalLeft+176f*hud.scale;
+        multiScale=.75f*hud.scale;
+        multiTop=top+(digitWidth*.94f-14f*multiScale)*.5f;
+    }
 }

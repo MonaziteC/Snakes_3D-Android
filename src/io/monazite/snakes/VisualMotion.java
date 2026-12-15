@@ -1,17 +1,56 @@
 package io.monazite.snakes;
-/** Visual interpolation only. Parameters not recovered from SIS are port calibration. */
+
+/* loaded from: classes.dex */
 final class VisualMotion {
-  static float clamp(float x){return Math.max(0,Math.min(1,x));}
-  static float ease(float x){x=clamp(x);return x*x*(3-2*x);}
-  static float mix(float a,float b,float t){return a+(b-a)*t;}
-  static float approach(float a,float b,float dt,float rate){return mix(a,b,1-(float)Math.exp(-Math.max(0,dt)*rate));}
-  static float angle(float a,float b,float dt,float rate){return a+(float)Math.atan2(Math.sin(b-a),Math.cos(b-a))*(1-(float)Math.exp(-Math.max(0,dt)*rate));}
-  // BIX animation coordinate: looping clips wrap, one-shot clips retain final pose.
-  static float frame(float phase,int frames,boolean loop){
-    if(frames<=1)return 0;
-    return loop?(phase-(float)Math.floor(phase))*frames:clamp(phase)*(frames-1);
-  }
-  static int nextFrame(int i,int frames,boolean loop){return loop?(i+1)%frames:Math.min(i+1,frames-1);}
-  static float flipAngle(float remaining){return (float)Math.PI*ease(remaining/.45f);}
-  static float noticeAlpha(float remaining){return ease((1.25f-remaining)/.12f)*ease(remaining/.25f);}
+    VisualMotion() {
+    }
+
+    static float clamp(float f) {
+        return Math.max(0.0f, Math.min(1.0f, f));
+    }
+
+    static float ease(float f) {
+        float fClamp = clamp(f);
+        return fClamp * fClamp * (3.0f - (fClamp * 2.0f));
+    }
+
+    static float mix(float f, float f2, float f3) {
+        return f + ((f2 - f) * f3);
+    }
+
+    static float approach(float f, float f2, float f3, float f4) {
+        return mix(f, f2, 1.0f - ((float) Math.exp((-Math.max(0.0f, f3)) * f4)));
+    }
+
+    static float angle(float f, float f2, float f3, float f4) {
+        double d = f2 - f;
+        return f + (((float) Math.atan2(Math.sin(d), Math.cos(d))) * (1.0f - ((float) Math.exp((-Math.max(0.0f, f3)) * f4))));
+    }
+
+    static float frame(float f, int i, boolean z) {
+        float fClamp;
+        if (i <= 1) {
+            return 0.0f;
+        }
+        if (z) {
+            fClamp = f - ((float) Math.floor(f));
+        } else {
+            fClamp = clamp(f);
+            i--;
+        }
+        return fClamp * i;
+    }
+
+    static int nextFrame(int i, int i2, boolean z) {
+        int i3 = i + 1;
+        return z ? i3 % i2 : Math.min(i3, i2 - 1);
+    }
+
+    static float flipAngle(float f) {
+        return ease(f / 0.45f) * 3.1415927f;
+    }
+
+    static float noticeAlpha(float f) {
+        return ease((1.25f - f) / 0.12f) * ease(f / 0.25f);
+    }
 }

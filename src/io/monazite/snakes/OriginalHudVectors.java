@@ -14,7 +14,9 @@ import android.graphics.Path;
 final class OriginalHudVectors {
   private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
   private final Frame[] digits=new Frame[10];
-  private final Path colon=new Path(),multiplyCross=new Path();
+  private final Path colon=new Path(),multiplyCross=new Path(),nativeScoreCross=new Path();
+  private final Paint nativeScoreCrossInk=new Paint(Paint.ANTI_ALIAS_FLAG);
+  private final Paint shieldWindowInk=new Paint(Paint.ANTI_ALIAS_FLAG);
   private final HdHudAtlas hd;
   private final Paint texturePaint=new Paint(Paint.FILTER_BITMAP_FLAG);
   private final RectF textureDst=new RectF();
@@ -31,6 +33,18 @@ final class OriginalHudVectors {
     // The SIS number atlas has no multiplication glyph. Match its diagonal stroke
     // weight with two filled, squared slashes, keeping color and scale with digits.
     cross(1,3,8,10);cross(8,3,1,10);
+    // SIS 462e4 selects the original CVFont x (the same outline used by the multiplier burst).
+    for(String contour:OriginalMultiplierBurst.contours('x').split("/")){
+      for(int i=0;i<contour.length();i+=2){
+        float x=contour.charAt(i)-'E'+5f, y=contour.charAt(i+1)-'E'+7f;
+        if(i==0)nativeScoreCross.moveTo(x,y);else nativeScoreCross.lineTo(x,y);
+      }
+      nativeScoreCross.close();
+    }
+    nativeScoreCrossInk.setStyle(Paint.Style.STROKE);
+    nativeScoreCrossInk.setStrokeWidth(1f);
+    shieldWindowInk.setStyle(Paint.Style.STROKE);
+    shieldWindowInk.setStrokeWidth(1f);
   }
   private void cross(float x0,float y0,float x1,float y1){
     float dx=x1-x0,dy=y1-y0,r=.88f/(float)Math.hypot(dx,dy);
@@ -106,13 +120,38 @@ final class OriginalHudVectors {
     if(digits[digit]==null)digits[digit]=new Frame(OriginalHudVectorSource.DIGITS[digit]);
     frame(c,digits[digit],x,y,s,tint,shade);
   }
+  // The preserved BigFatNumbers SVG bottoms are y=13.5 with 0.97-wide ink in a 15x14 viewBox.
+  static float digitInkBaseline(float width,float height){
+    float s=Math.min(width/15f,height/14f);
+    return (height-14f*s)*.5f+13.985f*s;
+  }
+  // Stable frame 05 of the preserved window SVG; the shield itself is the unchanged 12-frame vector.
+  void shieldWindow(Canvas c,float x,float y,float scale){
+    int save=c.save();
+    c.translate(x,y);c.scale(scale,scale);
+    try {
+      shieldWindowInk.setColor(0xff557755);
+      c.drawRect(1.5f,1.5f,20.5f,20.5f,shieldWindowInk);
+      shieldWindowInk.setColor(0xffbbffbb);
+      c.drawRect(.5f,.5f,21.5f,21.5f,shieldWindowInk);
+    } finally { c.restoreToCount(save); }
+  }
   void multiplier(Canvas c,int n,float left,float top,float width,int tint){
+    multiplier(c,n,left,top,width,tint,false);
+  }
+  void scoreMultiplier(Canvas c,int n,float left,float top,float width,int tint){
+    multiplier(c,n,left,top,width,tint,true);
+  }
+  private void multiplier(Canvas c,int n,float left,float top,float width,int tint,boolean originalPrefix){
     String value=MultiplierReadout.value(n);
     float s=MultiplierReadout.scale(value.length(),width);
     float full=MultiplierReadout.sourceWidth(value.length())*s;
     float x=left+(width-full)*.5f,y=top+(14-14*s)*.5f;
     final int save=c.save();c.translate(x,y);c.scale(s,s);
-    try{ink.setColor(tint);c.drawPath(multiplyCross,ink);}finally{c.restoreToCount(save);}
+    try{
+      if(originalPrefix){nativeScoreCrossInk.setColor(tint);c.drawPath(nativeScoreCross,nativeScoreCrossInk);}
+      else {ink.setColor(tint);c.drawPath(multiplyCross,ink);}
+    }finally{c.restoreToCount(save);}
     x+=MultiplierReadout.PREFIX*s;
     for(int i=0;i<value.length();i++){
       digit(c,value.charAt(i)-'0',x,y,15*s,14*s,tint,15);x+=15*s;

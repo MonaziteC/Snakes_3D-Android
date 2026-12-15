@@ -1,1432 +1,2234 @@
 package io.monazite.snakes;
 
-import static java.lang.Math.*;
-
 import android.app.Activity;
-import android.content.*;
+import android.content.SharedPreferences;
 import android.content.res.AssetFileDescriptor;
-import android.graphics.*;
-import android.media.*;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Insets;
+import android.graphics.LightingColorFilter;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Picture;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
+import android.graphics.Typeface;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.media.SoundPool;
 import android.opengl.GLSurfaceView;
-import android.os.*;
-import android.view.*;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.DisplayCutout;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
-import java.io.*;
-import java.util.*;
+import io.monazite.snakes.CompletionScoreAudio;
+import io.monazite.snakes.Game;
+import io.monazite.snakes.Main;
+import io.monazite.snakes.OriginalWordHud;
+import io.monazite.snakes.RuntimeCamera;
+import io.monazite.snakes.TouchControls;
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Random;
+import java.util.function.LongSupplier;
+import android.graphics.Color;
+import static java.lang.Math.*;
+import javax.microedition.khronos.egl.EGL10;
+import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLDisplay;
 
+/* loaded from: classes.dex */
 public class Main extends Activity {
-  static final int MENU = 0,
-      PLAY = 1,
-      INTRO = 2,
-      PAUSE = 3,
-      SELECT = 4,
-      OPTIONS = 5,
-      HELP = 6,
-      HIGH = 7,
-      COMPLETE = 8,
-      OVER = 9,
-      END = 10,
-      CREDITS = 11,
-      LANG = 12;
-  volatile int screen, camera;
-  private boolean playTouchStream;
-  private final int[] hudScreenOrigin=new int[2];
-  boolean renderProbe;
-  private final OriginalWorldClock worldClock = new OriginalWorldClock(System::nanoTime);
-  private final android.os.Handler worldHandler = new android.os.Handler(android.os.Looper.getMainLooper());
-  private Runnable pendingWorldTick;
-  private long previousWorldNs;
-  private long presentationWorldStamp;
-  private Game presentationGame;
-  private RuntimeCamera presentationCamera;
-
-  long presentationElapsed(Game g){
-    if(screen!=PLAY||!running||renderProbe||g!=presentationGame||g.runtimeCamera!=presentationCamera
-        ||presentationWorldStamp==0)return -1;
-    return Math.max(0,System.nanoTime()-presentationWorldStamp);
-  }
-
-  private boolean worldActive() {
-    return running && screen == PLAY && game != null && !renderProbe
-        && !game.over
-        && (game.completionActive() || !game.done
-            && (!game.wait || game.dying() || (game.runtimeCamera!=null&&game.runtimeCamera.opening())));
-  }
-
-  private void stopWorldClock() {
-    if (pendingWorldTick != null) worldHandler.removeCallbacks(pendingWorldTick);
-    pendingWorldTick = null;
-    worldClock.pause();
-    presentationWorldStamp=0;
-  }
-
-  private void syncWorldClock() {
-    if (!worldActive()) { if (pendingWorldTick != null) stopWorldClock(); return; }
-    if (pendingWorldTick == null) {
-      previousWorldNs = System.nanoTime();
-      worldClock.resume();
-      postWorldTick();
-    }
-  }
-
-  private void postWorldTick() {
-    long ticket = worldClock.generation();
-    long left = worldClock.deadline() - System.nanoTime();
-    pendingWorldTick = () -> {
-      synchronized (this) {
-        if (worldClock.generation() != ticket) return;
-        pendingWorldTick = null;
-        if (!worldActive()) { stopWorldClock(); return; }
-        if (!worldClock.dispatch(ticket, () -> {
-          long dispatchNs = worldClock.deadline() - OriginalWorldClock.PERIOD_NS;
-          // Retain the port's 90ms elapsed cap for unresolved timer/AI effects.
-          float dt = Math.min(.09f, (dispatchNs - previousWorldNs) * 1e-9f);
-          previousWorldNs = dispatchNs;
-          postWorldTick(); // the native callback re-arms before world update
-          tickWorldAndOpening(dt);
-          presentationWorldStamp=dispatchNs;
-          presentationGame=game;presentationCamera=game.runtimeCamera;
-          if (advanceOrdinaryCampaign()) syncWorldClock();
-          else if (!worldActive()) stopWorldClock();
-          hud.invalidate();
-        })) postWorldTick();
-      }
-    };
-    worldHandler.postDelayed(pendingWorldTick, Math.max(1L, (left + 999_999L) / 1_000_000L));
-  }
-
-  private void tickWorldAndOpening(float dt) {
-    Game attempt=game;
-    boolean alreadyDying=attempt.dying(),alreadyDone=attempt.done;
-    boolean state3=attempt.respawn!=null&&attempt.respawn.state==3;
-    attempt.stepRound(dt,camera,multiTouchProbe==0);
-    if(state3&&attempt.respawn!=null&&attempt.respawn.state==5&&attempt.respawn.phase==0){
-      reloadDeathAttempt(attempt);
-      return;
-    }
-    if((!alreadyDying&&attempt.dying())||(!alreadyDone&&attempt.done))clearInput();
-  }
-
-  private void reloadDeathAttempt(Game previous) {
-    // SIS 290dc..290f4 calls CLevel::load for the same board before entering
-    // state 5. Reuse the original entry parser and retain only campaign data.
-    String name=order[index];
-    Game fresh=load(name,previous.rng);
-    fresh.continueRespawnAfterLevelLoad(previous);
-    fresh.enableOriginalWhitePreview(name);
-    fresh.runtimeCamera=new RuntimeCamera(fresh,fresh.levelCamera,camera);
-    clearInput();
-    if(frameProbeGame==previous)frameProbeGame=fresh;
-    game=fresh;
-  }
-
-  private boolean advanceOrdinaryCampaign() {
-    Game g=game;
-    // State 6 ends at 29f20..29f4c and enters state 12 without reading input.
-    // Keep the authored state-13 tutorial / optional bonus policy in next().
-    // Pause, practice and the unported bonus/final flows never consume this gate.
-    if(screen!=PLAY||!running||practice||renderProbe||g==null||g.over||g.dying()
-       ||!g.done||g.bonus||g.training||g.ending||g.completionScene==null
-       ||g.completionScene.state!=OrdinaryCompletionSequence.NEXT||index+1>=order.length)return false;
-    next();
-    return true;
-  }
-
-  // Set only on a debuggable, explicitly selected emulator game.
-  int frameProbeCase, multiTouchProbe;
-  volatile Game frameProbeGame;
-  int index,
-      selection,
-      chapter,
-      page,
-      returnTo,
-      volume,
-      stageScore,
-      stageLives,
-      stageLetters,
-      stageNokia, stageNokiaMask;
-  boolean music, sfx, running, practice;
-  String language, track = "";
-  String[] strings, english, order, languages;
-  ArrayList<Integer> levels = new ArrayList<>();
-  SharedPreferences prefs;
-  MediaPlayer player;
-  SoundPool sound;
-  Map<String, Integer> samples = new HashMap<>();
-  Map<String, Bitmap> images = new HashMap<>();
-  Game game;
-  GLSurfaceView gl;
-  Hud hud;
-  final TouchControls controls = new TouchControls();
-  final String[] tracks = {
-    "ambient_1",
-    "ambient_extras_2",
-    "ambient_melody_3",
-    "ambient_melody_beat_4",
-    "light_beat_5",
-    "med_beat_6",
-    "full_beat_seq_7"
-  };
-
-  String[] read(String path) {
-    ArrayList<String> lines = new ArrayList<>();
-    try (BufferedReader in =
-        new BufferedReader(new InputStreamReader(getAssets().open(path), "UTF-8"))) {
-      for (String l; (l = in.readLine()) != null; ) lines.add(l);
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
-    }
-    return lines.toArray(new String[0]);
-  }
-
-  String t(int n) {
-    String v = n < strings.length ? strings[n] : "";
-    return v.isEmpty() && n < english.length && !chinese() ? english[n] : v;
-  }
-
-  boolean chinese() {
-    return language.equals("31") || language.equals("29") || language.equals("30");
-  }
-
-  String tr(String cn, String en) {
-    return chinese() ? cn : en;
-  }
-
-  String pad(int v) {
-    return v < 10 ? "0" + v : "" + v;
-  }
-
-  Bitmap image(String key) {
-    if (!images.containsKey(key))
-      try (InputStream in = getAssets().open("sprites/" + key + ".png")) {
-        Bitmap decoded = BitmapFactory.decodeStream(in);
-        if (key.endsWith("logo")) {
-          Bitmap copy = decoded.copy(Bitmap.Config.ARGB_8888, true);
-          for (int x = 0; x < copy.getWidth(); x++)
-            for (int y = 0; y < copy.getHeight(); y++)
-              if (copy.getPixel(x, y) == Color.BLACK) copy.setPixel(x, y, Color.TRANSPARENT);
-          decoded = copy;
+    static final int COMPLETE = 8;
+    static final int CREDITS = 11;
+    static final int END = 10;
+    static final int HELP = 6;
+    static final int HIGH = 7;
+    static final int INTRO = 2;
+    static final int LANG = 12;
+    static final int MENU = 0;
+    private static final boolean NATIVE_OPENING_PREVIEW_BUILD = true;
+    static final int OPTIONS = 5;
+    static final int OVER = 9;
+    static final int PAUSE = 3;
+    static final int PLAY = 1;
+    static final int SELECT = 4;
+    volatile int camera;
+    int chapter;
+    String[] english;
+    // Scene retains legacy private diagnostic readers, but shipping has no writer or entry.
+    Game game;
+    GLSurfaceView gl;
+    Hud hud;
+    int index;
+    String language;
+    String[] languages;
+    boolean music;
+    String[] order;
+    int page;
+    private Runnable pendingWorldTick;
+    private boolean playTouchStream;
+    MediaPlayer player;
+    boolean practice;
+    SharedPreferences prefs;
+    private RuntimeCamera presentationCamera;
+    private Game presentationGame;
+    private long presentationWorldStamp;
+    private long previousWorldNs;
+    int returnTo;
+    boolean running;
+    Scene scene;
+    volatile int screen;
+    int selection;
+    boolean sfx;
+    SoundPool sound;
+    int stageLetters;
+    int stageLives;
+    int stageNokia;
+    int stageNokiaMask;
+    int stageScore;
+    String[] strings;
+    int volume;
+    private final int[] hudScreenOrigin = new int[INTRO];
+    private final OriginalWorldClock worldClock = new OriginalWorldClock(new LongSupplier() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda3
+        @Override // java.util.function.LongSupplier
+        public final long getAsLong() {
+            return System.nanoTime();
         }
-        images.put(key, decoded);
-      } catch (IOException ignored) {
-      }
-    return images.get(key);
-  }
+    });
+    private final Handler worldHandler = new Handler(Looper.getMainLooper());
+    String track = "";
+    ArrayList<Integer> levels = new ArrayList<>();
+    Map<String, Integer> samples = new HashMap();
+    Map<String, Bitmap> images = new HashMap();
+    final TouchControls controls = new TouchControls();
+    final String[] tracks = {"ambient_1", "ambient_extras_2", "ambient_melody_3", "ambient_melody_beat_4", "light_beat_5", "med_beat_6", "full_beat_seq_7"};
+    private final PlayLoops playLoops = new PlayLoops(new PlayLoops.Output() {
+        public int start(String key) {
+            Integer sample = samples.get(key);
+            if (sample == null) return 0;
+            float gain = volume * .09f;
+            return sound.play(sample, gain, gain, 1, -1, 1f);
+        }
+        public void stop(int stream) { sound.stop(stream); }
+    });
+    private final ChannelPickupAudio channelPickupAudio = new ChannelPickupAudio();
+    private final CompletionScoreAudio completionScoreAudio = new CompletionScoreAudio();
+    private final CompletionScoreAudio.Streams completionScoreStreams = new CompletionScoreAudio.Streams() { // from class: io.monazite.snakes.Main.1
+        @Override // io.monazite.snakes.CompletionScoreAudio.Streams
+        public void pause(int i) {
+            Main.this.sound.pause(i);
+        }
 
-  void sound(String key) {
-    Integer id = samples.get(key);
-    float vol = volume * .09f;
-    if (sfx && id != null && running) sound.play(id, vol, vol, 1, 0, 1);
-  }
+        @Override // io.monazite.snakes.CompletionScoreAudio.Streams
+        public void resume(int i) {
+            Main.this.sound.resume(i);
+        }
 
-  void tune(String name) {
-    if (!name.equals(track)) {
-      if (player != null) player.release();
-      player = null;
-      track = name;
+        @Override // io.monazite.snakes.CompletionScoreAudio.Streams
+        public void stop(int i) {
+            Main.this.sound.stop(i);
+        }
+    };
+    private final Game.Audio gameSound = new Game.Audio() { // from class: io.monazite.snakes.Main.2
+        @Override // io.monazite.snakes.Game.Audio
+        public void play(String str) {
+            Main.this.sound(str);
+        }
+
+        @Override // io.monazite.snakes.Game.Audio
+        public void stop(String str) {
+            if ("ppath_collect3_1".equals(str)) {
+                Main.this.stopChannelPickupSound();
+            } else if ("score1_2".equals(str)) {
+                Main.this.completionScoreAudio.clear(Main.this.completionScoreStreams);
+            }
+        }
+    };
+
+    boolean ordinaryGameplayPresentation() {
+        return true; // No demo or preview launch path in this APK.
     }
-    if (!music || !running) {
-      if (player != null && player.isPlaying()) player.pause();
-      return;
+
+    long presentationElapsed(Game game) {
+        if (this.screen != PLAY || !this.running || game != this.presentationGame || game.runtimeCamera != this.presentationCamera || this.presentationWorldStamp == 0) {
+            return -1L;
+        }
+        return Math.max(0L, System.nanoTime() - this.presentationWorldStamp);
     }
-    if (player == null)
-      try (AssetFileDescriptor fd = getAssets().openFd("sound/" + name + ".wav")) {
-        player = new MediaPlayer();
-        player.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
-        player.setLooping(true);
-        player.prepare();
+
+    boolean showingSisEpilogue() {
+        return this.screen==END && this.game!=null && this.game.epilogue!=null;
+    }
+
+    // Keep END for all input, saving and HUD; only Scene sees a world rendering request.
+    int sceneScreen() { return showingSisEpilogue() ? PLAY : this.screen; }
+
+    private boolean worldActive() {
+        if (showingSisEpilogue()) return this.running && !this.game.epilogue.finished();
+        if (this.running && this.screen == PLAY && this.game != null && !this.game.over) {
+            if (this.game.completionActive()) {
+                return NATIVE_OPENING_PREVIEW_BUILD;
+            }
+            if (!this.game.done) {
+                if (!this.game.wait || this.game.dying()) {
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                }
+                if (this.game.runtimeCamera != null && this.game.runtimeCamera.opening()) {
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void stopWorldClock() {
+        if (this.pendingWorldTick != null) {
+            this.worldHandler.removeCallbacks(this.pendingWorldTick);
+        }
+        this.pendingWorldTick = null;
+        this.worldClock.pause();
+        playLoops.stop();
+        this.presentationWorldStamp = 0L;
+        stopChannelPickupSound();
+        this.completionScoreAudio.sync(this.game, false, this.completionScoreStreams);
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void syncWorldClock() {
+        playLoops.sync(game, running && screen == PLAY && sfx);
+        if (!worldActive()) {
+            if (this.pendingWorldTick != null) {
+                stopWorldClock();
+            }
+        } else if (this.pendingWorldTick == null) {
+            if (this.game.channelPickupSoundActive()) {
+                sound("ppath_collect3_1");
+            }
+            this.completionScoreAudio.sync(this.game, (this.sfx && this.game.completionActive() && this.game.completionScene.scoreCueActive()) ? NATIVE_OPENING_PREVIEW_BUILD : false, this.completionScoreStreams);
+            this.previousWorldNs = System.nanoTime();
+            this.worldClock.resume();
+            postWorldTick();
+        }
+    }
+
+    private void postWorldTick() {
+        final long jGeneration = this.worldClock.generation();
+        long jDeadline = this.worldClock.deadline() - System.nanoTime();
+        this.pendingWorldTick = new Runnable() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda0
+            @Override // java.lang.Runnable
+            public final void run() {
+                Main.this.m2lambda$postWorldTick$1$iomonazitesnakesMain(jGeneration);
+            }
+        };
+        this.worldHandler.postDelayed(this.pendingWorldTick, Math.max(1L, (jDeadline + 999999) / 1000000));
+    }
+
+    /* renamed from: lambda$postWorldTick$1$io-monazite-snakes-Main, reason: not valid java name */
+    /* synthetic */ void m2lambda$postWorldTick$1$iomonazitesnakesMain(long j) {
+        synchronized (this) {
+            if (this.worldClock.generation() != j) {
+                return;
+            }
+            this.pendingWorldTick = null;
+            if (!worldActive()) {
+                stopWorldClock();
+            } else {
+                if (!this.worldClock.dispatch(j, new Runnable() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda4
+                    @Override // java.lang.Runnable
+                    public final void run() {
+                        Main.this.m1lambda$postWorldTick$0$iomonazitesnakesMain();
+                    }
+                })) {
+                    postWorldTick();
+                }
+            }
+        }
+    }
+
+    /* renamed from: lambda$postWorldTick$0$io-monazite-snakes-Main, reason: not valid java name */
+    /* synthetic */ void m1lambda$postWorldTick$0$iomonazitesnakesMain() {
+        long jDeadline = this.worldClock.deadline() - 46874000;
+        float fMin = Math.min(0.09f, (jDeadline - this.previousWorldNs) * 1.0E-9f);
+        this.previousWorldNs = jDeadline;
+        postWorldTick();
+        tickWorldAndOpening(fMin);
+        playLoops.sync(game, running && screen == PLAY && sfx);
+        this.presentationWorldStamp = jDeadline;
+        this.presentationGame = this.game;
+        this.presentationCamera = this.game.runtimeCamera;
+        if (advanceOrdinaryCampaign()) {
+            syncWorldClock();
+        } else if (!worldActive()) {
+            stopWorldClock();
+        }
+        this.hud.invalidate();
+    }
+
+    private void tickWorldAndOpening(float f) {
+        Game game = this.game;
+        boolean zDying = game.dying();
+        boolean z = game.done;
+        OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
+        boolean z3 = originalRespawnTimeline != null && game.respawn.state == PAUSE;
+        int i = this.camera;
+        if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
+        game.stepRound(f, i, true);
+        if (z3 && game.respawn != null && game.respawn.state == OPTIONS && game.respawn.phase == 0) {
+            reloadDeathAttempt(game);
+        } else {
+            if ((zDying || !game.dying()) && (z || !game.done)) {
+                return;
+            }
+            if (game.nativeBonusSettlementEnabled() && game.dying() && !game.done) return;
+            clearInput();
+        }
+    }
+
+    private void reloadDeathAttempt(Game game) {
+        String str = this.order[this.index];
+        Game gameLoad = load(str, game.rng);
+        gameLoad.continueRespawnAfterLevelLoad(game);
+        gameLoad.enableOriginalWhitePreview(str);
+        gameLoad.runtimeCamera = new RuntimeCamera(gameLoad, gameLoad.levelCamera, this.camera);
+        clearInput();
+        this.game = gameLoad;
+    }
+
+    private boolean advanceOrdinaryCampaign() {
+        Game game = this.game;
+        if (this.screen != PLAY || !this.running || this.practice || game == null || game.over || game.dying() && !game.nativeBonusSettlementEnabled() || !game.done || game.training || game.ending || game.completionScene == null
+                || game.bonus && !game.completionScene.bonusSettlement() || game.completionScene.state != LANG || this.index + PLAY >= this.order.length) {
+            return false;
+        }
+        next();
+        return NATIVE_OPENING_PREVIEW_BUILD;
+    }
+
+    String[] read(String path) {
+      ArrayList<String> lines = new ArrayList<>();
+      try (BufferedReader in =
+          new BufferedReader(new InputStreamReader(getAssets().open(path), "UTF-8"))) {
+        for (String l; (l = in.readLine()) != null; ) lines.add(l);
       } catch (IOException e) {
+        throw new IllegalStateException(e);
+      }
+      return lines.toArray(new String[0]);
+    }
+
+    String t(int i) {
+        String str = i < this.strings.length ? this.strings[i] : "";
+        return (!str.isEmpty() || i >= this.english.length || chinese()) ? str : this.english[i];
+    }
+
+    boolean chinese() {
+        if (this.language.equals("31") || this.language.equals("29") || this.language.equals("30")) {
+            return NATIVE_OPENING_PREVIEW_BUILD;
+        }
+        return false;
+    }
+
+    String tr(String str, String str2) {
+        return chinese() ? str : str2;
+    }
+
+    String pad(int i) {
+        StringBuilder sb;
+        String str;
+        if (i < END) {
+            sb = new StringBuilder();
+            str = "0";
+        } else {
+            sb = new StringBuilder();
+            str = "";
+        }
+        return sb.append(str).append(i).toString();
+    }
+
+    Bitmap image(String key) {
+      if (!images.containsKey(key))
+        try (InputStream in = getAssets().open("sprites/" + key + ".png")) {
+          Bitmap decoded = BitmapFactory.decodeStream(in);
+          if (key.endsWith("logo")) {
+            Bitmap copy = decoded.copy(Bitmap.Config.ARGB_8888, true);
+            for (int x = 0; x < copy.getWidth(); x++)
+              for (int y = 0; y < copy.getHeight(); y++)
+                if (copy.getPixel(x, y) == Color.BLACK) copy.setPixel(x, y, Color.TRANSPARENT);
+            decoded = copy;
+          }
+          images.put(key, decoded);
+        } catch (IOException ignored) {
+        }
+      return images.get(key);
+    }
+
+    void sound(String str) {
+        Integer num = this.samples.get(str);
+        if (!this.sfx || num == null || !this.running) {
+            return;
+        }
+        float f = this.volume * 0.09f;
+        if ("ppath_collect3_1".equals(str)) {
+            if (this.channelPickupAudio.ready()) {
+                this.channelPickupAudio.accepted(this.sound.play(num.intValue(), f, f, PLAY, -1, 1.0f));
+            }
+        } else {
+            if ("score1_2".equals(str)) {
+                if (this.completionScoreAudio.ready(this.game)) {
+                    this.completionScoreAudio.accepted(this.game, this.sound.play(num.intValue(), f, f, PLAY, -1, 1.0f));
+                    return;
+                }
+                return;
+            }
+            this.sound.play(num.intValue(), f, f, PLAY, MENU, 1.0f);
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void stopChannelPickupSound() {
+        int iClear = this.channelPickupAudio.clear();
+        if (iClear != 0) {
+            this.sound.stop(iClear);
+        }
+    }
+
+    void tune(String name) {
+      if (!name.equals(track)) {
         if (player != null) player.release();
         player = null;
+        track = name;
+      }
+      if (!music || !running) {
+        if (player != null && player.isPlaying()) player.pause();
         return;
       }
-    player.setVolume(volume * .055f, volume * .055f);
-    player.start();
-  }
-
-  void immersive() {
-    getWindow().getDecorView().setSystemUiVisibility(5894);
-  }
-
-  public synchronized void onWindowFocusChanged(boolean focus) {
-    if(!focus) clearInput();
-    super.onWindowFocusChanged(focus);
-    if (focus) immersive();
-  }
-
-  public void onCreate(Bundle state) {
-    super.onCreate(state);
-    if(android.os.Build.VERSION.SDK_INT>=30)getWindow().setDecorFitsSystemWindows(false);
-    if(android.os.Build.VERSION.SDK_INT>=28){
-      WindowManager.LayoutParams attributes=getWindow().getAttributes();
-      attributes.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
-      getWindow().setAttributes(attributes);
-    }
-    immersive();
-    getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-    prefs = getSharedPreferences("snakes", 0);
-    language = prefs.getString("language", "31");
-    english = read("lang/01");
-    strings = read("lang/" + language);
-    music = prefs.getBoolean("music", true);
-    sfx = prefs.getBoolean("fx", true);
-    volume = prefs.getInt("vol", 7);
-    camera = prefs.getInt("cam", 0);
-    order = read("order");
-    for (int i = 0; i < order.length; i++)
-      if (!order[i].startsWith("intro") && !order[i].equals("level-37")) levels.add(i);
-    sound =
-        new SoundPool.Builder()
-            .setAudioAttributes(
-                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build())
-            .setMaxStreams(8)
-            .build();
-    try {
-      languages = getAssets().list("lang");
-      for (String s : getAssets().list("sound"))
-        if (!s.startsWith("ambient")
-            && !s.startsWith("menu")
-            && !s.contains("beat")
-            && !s.startsWith("final")
-            && !s.startsWith("game_end")) {
-          try (AssetFileDescriptor fd = getAssets().openFd("sound/" + s)) {
-            samples.put(s.substring(0, s.length() - 4), sound.load(fd, 1));
-          }
+      if (player == null)
+        try (AssetFileDescriptor fd = getAssets().openFd("sound/" + name + ".wav")) {
+          player = new MediaPlayer();
+          player.setDataSource(fd.getFileDescriptor(), fd.getStartOffset(), fd.getLength());
+          player.setLooping(true);
+          player.prepare();
+        } catch (IOException e) {
+          if (player != null) player.release();
+          player = null;
+          return;
         }
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
+      player.setVolume(volume * .055f, volume * .055f);
+      player.start();
     }
-    game = load("level-01");
-    track = "menu_1";
-    gl = new GLSurfaceView(this);
-    gl.setEGLContextClientVersion(2);
-    gl.setEGLConfigChooser(OriginalSnakeRibConfig::choose);
-    gl.setPreserveEGLContextOnPause(true);
-    gl.setRenderer(new Scene(this));
-    gl.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-    hud = new Hud();
-    FrameLayout root = new FrameLayout(this);
-    gl.setClickable(false);
-    gl.setFocusable(false);
-    root.addView(gl,new FrameLayout.LayoutParams(-1,-1));
-    root.addView(hud,new FrameLayout.LayoutParams(-1,-1));
-    root.setOnApplyWindowInsetsListener((v,insets)->{
-      int l=insets.getSystemWindowInsetLeft(),t=insets.getSystemWindowInsetTop();
-      int r=insets.getSystemWindowInsetRight(),b=insets.getSystemWindowInsetBottom();
-      if(android.os.Build.VERSION.SDK_INT>=30){
-        android.graphics.Insets p=insets.getInsets(android.view.WindowInsets.Type.systemBars()
-            | android.view.WindowInsets.Type.displayCutout()
-            | android.view.WindowInsets.Type.mandatorySystemGestures());
-        l=p.left;t=p.top;r=p.right;b=p.bottom;
-      } else if(android.os.Build.VERSION.SDK_INT>=28&&insets.getDisplayCutout()!=null){
-        android.view.DisplayCutout p=insets.getDisplayCutout();
-        l=max(l,p.getSafeInsetLeft());t=max(t,p.getSafeInsetTop());
-        r=max(r,p.getSafeInsetRight());b=max(b,p.getSafeInsetBottom());
+
+    void immersive() {
+        getWindow().getDecorView().setSystemUiVisibility(5894);
+    }
+
+    /* JADX WARN: Removed duplicated region for block: B:7:0x000b A[Catch: all -> 0x0010, TRY_LEAVE, TryCatch #0 {, blocks: (B:4:0x0003, B:5:0x0006, B:7:0x000b), top: B:13:0x0003 }] */
+    @Override // android.app.Activity, android.view.Window.Callback
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    public synchronized void onWindowFocusChanged(boolean focus) {
+      if(!focus) clearInput();
+      super.onWindowFocusChanged(focus);
+      if (focus) immersive();
+    }
+
+    @Override // android.app.Activity
+    public void onCreate(Bundle bundle) {
+        super.onCreate(bundle);
+        int i = Build.VERSION.SDK_INT;
+        if (i >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+        }
+        int i2 = Build.VERSION.SDK_INT;
+        if (i2 >= 28) {
+            WindowManager.LayoutParams attributes = getWindow().getAttributes();
+            attributes.layoutInDisplayCutoutMode = PLAY;
+            getWindow().setAttributes(attributes);
+        }
+        immersive();
+        getWindow().addFlags(128);
+        this.prefs = getSharedPreferences("snakes", MODE_PRIVATE);
+        this.language = this.prefs.getString("language", "31");
+        this.english = read("lang/01");
+        this.strings = read("lang/" + this.language);
+        this.music = this.prefs.getBoolean("music", NATIVE_OPENING_PREVIEW_BUILD);
+        this.sfx = this.prefs.getBoolean("fx", NATIVE_OPENING_PREVIEW_BUILD);
+        this.volume = this.prefs.getInt("vol", HIGH);
+        this.camera = this.prefs.getInt("cam", MENU);
+        this.order = read("order");
+        for (int i3 = MENU; i3 < this.order.length; i3 += PLAY) {
+            if (!this.order[i3].startsWith("intro") && !this.order[i3].equals("level-37")) {
+                this.levels.add(Integer.valueOf(i3));
+            }
+        }
+        this.sound = new SoundPool.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(14).build()).setMaxStreams(COMPLETE).build();
+        try {
+            this.languages = getAssets().list("lang");
+            String[] list = getAssets().list("sound");
+            int length = list.length;
+            for (int i4 = MENU; i4 < length; i4 += PLAY) {
+                String str = list[i4];
+                if (!str.startsWith("ambient") && !str.startsWith("menu") && !str.contains("beat") && !str.startsWith("final") && !str.startsWith("game_end")) {
+                    AssetFileDescriptor assetFileDescriptorOpenFd = getAssets().openFd("sound/" + str);
+                    try {
+                        this.samples.put(str.substring(MENU, str.length() - SELECT), Integer.valueOf(this.sound.load(assetFileDescriptorOpenFd, PLAY)));
+                        if (assetFileDescriptorOpenFd != null) {
+                            assetFileDescriptorOpenFd.close();
+                        }
+                    } catch (Throwable th) {
+                        if (assetFileDescriptorOpenFd != null) {
+                            try {
+                                assetFileDescriptorOpenFd.close();
+                            } catch (Throwable th2) {
+                                th.addSuppressed(th2);
+                            }
+                        }
+                        throw th;
+                    }
+                }
+            }
+            this.game = load("level-01");
+            this.track = "menu_1";
+            this.gl = new GLSurfaceView(this);
+            this.gl.setEGLContextClientVersion(INTRO);
+            this.gl.setEGLConfigChooser(new GLSurfaceView.EGLConfigChooser() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda1
+                @Override // android.opengl.GLSurfaceView.EGLConfigChooser
+                public final EGLConfig chooseConfig(EGL10 egl10, EGLDisplay eGLDisplay) {
+                    return OriginalSnakeRibConfig.choose(egl10, eGLDisplay);
+                }
+            });
+            this.gl.setPreserveEGLContextOnPause(NATIVE_OPENING_PREVIEW_BUILD);
+            this.scene = new Scene(this);
+            this.gl.setRenderer(this.scene);
+            this.gl.setRenderMode(MENU);
+            this.hud = new Hud();
+            FrameLayout frameLayout = new FrameLayout(this);
+            this.gl.setClickable(false);
+            this.gl.setFocusable(false);
+            frameLayout.addView(this.gl, new FrameLayout.LayoutParams(-1, -1));
+            frameLayout.addView(this.hud, new FrameLayout.LayoutParams(-1, -1));
+            frameLayout.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda2
+                @Override // android.view.View.OnApplyWindowInsetsListener
+                public final WindowInsets onApplyWindowInsets(View view, WindowInsets windowInsets) {
+                    return Main.this.m0lambda$onCreate$2$iomonazitesnakesMain(view, windowInsets);
+                }
+            });
+            setContentView(frameLayout);
+            frameLayout.requestApplyInsets();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /* renamed from: lambda$onCreate$2$io-monazite-snakes-Main, reason: not valid java name */
+    /* synthetic */ WindowInsets m0lambda$onCreate$2$iomonazitesnakesMain(View view, WindowInsets windowInsets) {
+        int systemWindowInsetLeft = windowInsets.getSystemWindowInsetLeft();
+        int systemWindowInsetTop = windowInsets.getSystemWindowInsetTop();
+        int systemWindowInsetRight = windowInsets.getSystemWindowInsetRight();
+        int systemWindowInsetBottom = windowInsets.getSystemWindowInsetBottom();
+        if (Build.VERSION.SDK_INT >= 30) {
+            Insets insets = windowInsets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.mandatorySystemGestures());
+            int i = insets.left;
+            int i2 = insets.top;
+            int i3 = insets.right;
+            systemWindowInsetBottom = insets.bottom;
+            systemWindowInsetLeft = i;
+            systemWindowInsetTop = i2;
+            systemWindowInsetRight = i3;
+        } else if (Build.VERSION.SDK_INT >= 28 && windowInsets.getDisplayCutout() != null) {
+            DisplayCutout displayCutout = windowInsets.getDisplayCutout();
+            systemWindowInsetLeft = Math.max(systemWindowInsetLeft, displayCutout.getSafeInsetLeft());
+            systemWindowInsetTop = Math.max(systemWindowInsetTop, displayCutout.getSafeInsetTop());
+            systemWindowInsetRight = Math.max(systemWindowInsetRight, displayCutout.getSafeInsetRight());
+            systemWindowInsetBottom = Math.max(systemWindowInsetBottom, displayCutout.getSafeInsetBottom());
+        }
+        synchronized (this) {
+            this.hud.updateSafeInsets(systemWindowInsetLeft, systemWindowInsetTop, systemWindowInsetRight, systemWindowInsetBottom);
+        }
+        return windowInsets;
+    }
+
+    Game load(String str) {
+        return load(str, new Random());
+    }
+
+    Game load(String str, Random random) {
+        return load(str, random, this.gameSound);
+    }
+
+    private Game load(String str, Random random, Game.Audio audio) {
+        try {
+            Game game = new Game(getAssets().open("maps/" + str), getAssets().open("original/" + str + ".lsc"), str, audio, random);
+            try {
+                InputStream inputStreamOpen = getAssets().open("original/" + str + ".dat");
+                try {
+                    ByteArrayOutputStream byteArrayOutputStream = new ByteArrayOutputStream();
+                    byte[] bArr = new byte[4096];
+                    while (true) {
+                        int i = inputStreamOpen.read(bArr);
+                        if (i == -1) {
+                            break;
+                        }
+                        byteArrayOutputStream.write(bArr, MENU, i);
+                    }
+                    game.levelCamera = OriginalCamera.levelCameraByte(byteArrayOutputStream.toByteArray());
+                    if (inputStreamOpen != null) {
+                        inputStreamOpen.close();
+                    }
+                } catch (Throwable th) {
+                    if (inputStreamOpen != null) {
+                        try {
+                            inputStreamOpen.close();
+                        } catch (Throwable th2) {
+                            th.addSuppressed(th2);
+                        }
+                    }
+                    throw th;
+                }
+            } catch (IOException | IllegalArgumentException e) {
+                Log.w("Snakes", "DAT camera unavailable for " + str, e);
+            }
+            return game;
+        } catch (IOException e2) {
+            throw new IllegalStateException(e2);
+        }
+    }
+
+    @Override // android.app.Activity
+    protected void onResume() {
+      super.onResume();
+      running = true;
+      gl.onResume();
+      hud.last = 0;
+      hud.invalidate();
+      tune(track);
+    }
+
+    @Override // android.app.Activity
+    protected void onPause() {
+      synchronized (this) {
+        running = false;
+        stopWorldClock();
+        if (screen == PLAY) pauseGame();
       }
-      synchronized(Main.this){hud.updateSafeInsets(l,t,r,b);}
-      return insets;
-    });
-    setContentView(root);
-    root.requestApplyInsets();
-    // Debug-signed test builds expose a deterministic frame selector for the
-    // emulator only. Normal launches and release builds ignore these extras.
-    if((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE)!=0){
-      String probe=getIntent().getStringExtra("probe_level");
-      if(probe!=null){
-        for(int i=0;i<order.length;i++)if(order[i].equals(probe)&&!probe.startsWith("intro")&&!probe.equals("level-37")){
-          camera=Math.max(0,Math.min(4,getIntent().getIntExtra("probe_camera",0)));
-          boolean preview=getIntent().getBooleanExtra("probe_select",false);
-          if(preview)choose(levels.indexOf(i));else open(i);
-          frameProbeCase=Math.max(0,getIntent().getIntExtra("probe_case",0));
-          multiTouchProbe=Math.max(0,Math.min(6,getIntent().getIntExtra("probe_multitouch",0)));
-          int ticks=getIntent().getIntExtra("probe_ticks",-1);
-          renderProbe=ticks>=0||preview;
-          if(renderProbe&&game.runtimeCamera!=null)for(int k=0;k<Math.min(133,ticks);k++)game.runtimeCamera.update(game,1.001f/Game.HZ,camera);
-          if(frameProbeCase!=0)frameProbeGame=game;
+      tune(track);
+      gl.onPause();
+      super.onPause();
+    }
+
+    @Override // android.app.Activity
+    protected void onDestroy() {
+        stopWorldClock();
+        this.completionScoreAudio.clear(this.completionScoreStreams);
+        this.sound.release();
+        if (this.player != null) {
+            this.player.release();
+        }
+        super.onDestroy();
+    }
+
+    void save() {
+        if (!this.practice) {
+            this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask).apply();
+        }
+    }
+
+    void begin(int i, boolean z, boolean z2) {
+        this.practice = z2;
+        int i2 = MENU;
+        this.stageScore = z ? this.prefs.getInt("score", MENU) : MENU;
+        int i3 = PAUSE;
+        if (z) {
+            i3 = this.prefs.getInt("lives", PAUSE);
+        }
+        this.stageLives = i3;
+        this.stageLetters = z ? this.prefs.getInt("letters", MENU) : MENU;
+        this.stageNokia = z ? this.prefs.getInt("nokia", MENU) : MENU;
+        if (z) {
+            i2 = this.prefs.getInt("nokiaVisualMask", (PLAY << Math.min(OPTIONS, Math.max(MENU, this.stageNokia))) - PLAY) & 31;
+        }
+        this.stageNokiaMask = i2;
+        open(i);
+    }
+
+    private void configureCampaignOpening(Game attempt, String level) {
+        if (attempt.bonus) {
+            if (attempt.supportsNativeBonusSettlement()) attempt.enableAuditedBonusSettlement();
+            return;
+        }
+        if (attempt.training || attempt.ending) return;
+        if (!this.practice && attempt.ordinaryCompletionEnabled
+                && "level-07".equals(level) && orderAt(1, "intro18") && orderAt(2, "level-08")) {
+            attempt.enableL07CompletionTrial();
+        } else if (!this.practice && attempt.ordinaryCompletionEnabled
+                && "level-26".equals(level) && orderAt(1, "level-27")) {
+            attempt.enableL26HeldTrial();
+        } else if (attempt.supportsAuditedMode3Settlement()) {
+            // The same witnessed actor and input ledger also apply when selected
+            // for practice. Save, advancement and return still use Main.practice.
+            attempt.enableAuditedTimedMode3Settlement();
+        } else if (this.practice && attempt.rawMode == 3
+                && OriginalLiveOpeningBody.supportsAuditedSquareOpening(attempt)) {
+            // Retain the already audited square opening after removing its Demo route.
+            // This is an opening capability, not a new campaign settlement grant.
+            attempt.enableAuditedSquareOpeningTrial();
+        } else if (!this.practice && attempt.ordinaryCompletionEnabled
+                && "level-01".equals(level) && supportsFlatNativeRound(attempt)) {
+            attempt.enableAuditedTimedSquareSettlement();
+        } else if (supportsFlatNativeRound(attempt) || (attempt.levelCamera == 6
+                && attempt.rawMode == 7 && attempt.doubleSided && attempt.dirs == 6
+                && "level-20".equals(level))) {
+            // Retain the independently witnessed curved-hex opening, without a debug Intent.
+            attempt.enableNativeOpeningBodyTrial();
+        }
+    }
+
+    private boolean orderAt(int offset, String name) {
+        int following = this.index + offset;
+        return following >= 0 && following < this.order.length && name.equals(this.order[following]);
+    }
+
+    static boolean supportsFlatNativeRound(Game stage) {
+        return OriginalLiveOpeningBody.supportsAuthoredFlatOpening(stage);
+    }
+
+    void open(int i) {
+        String str;
+        clearInput();
+        this.index = i;
+        String str2 = this.order[i];
+        stopWorldClock();
+        this.completionScoreAudio.clear(this.completionScoreStreams);
+        this.game = load(str2);
+        this.hud.last = 0L;
+        this.game.score = this.stageScore;
+        this.game.completionCampaignEntryScore = this.stageScore;
+        this.game.lives = this.stageLives;
+        this.game.letters = this.stageLetters;
+        this.game.nokia = this.stageNokia;
+        this.game.wordHud.nokia.collected = this.stageNokiaMask;
+        boolean z = this.game.ending;
+        int i2 = PLAY;
+        if (z) {
+            this.game.beginSisEpilogue();
+            this.screen = END;
+            record();
+            this.prefs.edit().remove("at").putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+            tune("game_end_1");
+            return;
+        }
+        if (this.game.training) {
+            this.screen = INTRO;
+            this.game.wait = false;
+            tune("menu_1");
+            return;
+        }
+        this.chapter = Integer.parseInt(str2.substring(HELP, COMPLETE));
+        this.screen = PLAY;
+        this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingStage(this.order, this.index);
+        this.game.enableOriginalWhitePreview(str2);
+        configureCampaignOpening(this.game, str2);
+        this.game.runtimeCamera = new RuntimeCamera(this.game, this.game.levelCamera, this.camera);
+        save();
+        if (this.game.bonus) {
+            str = "final_seq_8";
+        } else {
+            String[] strArr = this.tracks;
+            int i3 = (this.chapter - PLAY) % HELP;
+            if (this.chapter <= HELP) {
+                i2 = MENU;
+            }
+            str = strArr[i3 + i2];
+        }
+        tune(str);
+        sound("spawn2_1");
+    }
+
+    void next() {
+        if (this.practice) {
+            choose(this.selection);
+            return;
+        }
+        this.stageScore = this.game.score;
+        this.stageLives = this.game.lives;
+        this.stageLetters = this.game.letters;
+        this.stageNokia = this.game.gotNokia ? this.game.nokia : MENU;
+        this.stageNokiaMask = this.game.wordHud.nokia.collected;
+        int i = this.index + PLAY;
+        if (this.order[i].startsWith("bonus")) {
+            if (this.stageLetters != 63) {
+                i += PLAY;
+            }
+            this.stageLetters = MENU;
+        }
+        open(i);
+    }
+
+    void choose(int i) {
+        this.completionScoreAudio.clear(this.completionScoreStreams);
+        this.selection = (i + this.levels.size()) % this.levels.size();
+        this.screen = SELECT;
+        int iIntValue = this.levels.get(this.selection).intValue();
+        this.game = load(this.order[iIntValue]);
+        this.chapter = Integer.parseInt(this.order[iIntValue].substring(HELP, COMPLETE));
+    }
+
+    void menu() {
+        this.completionScoreAudio.clear(this.completionScoreStreams);
+        this.screen = MENU;
+        this.game = load("level-01");
+        tune("menu_1");
+    }
+
+    void record() {
+        if (this.practice) {
+            return;
+        }
+        int i = this.game.score;
+        int i2 = this.chapter;
+        SharedPreferences.Editor editorEdit = this.prefs.edit();
+        for (int i3 = MENU; i3 < OPTIONS; i3 += PLAY) {
+            int i4 = this.prefs.getInt("top" + i3, MENU);
+            int i5 = this.prefs.getInt("lv" + i3, MENU);
+            if (i > i4) {
+                editorEdit.putInt("top" + i3, i).putInt("lv" + i3, i2);
+                i = i4;
+                i2 = i5;
+            }
+        }
+        editorEdit.apply();
+    }
+
+    void pauseGame() {
+        stopWorldClock();
+        clearInput();
+        Game game = this.game;
+        this.game.boost = false;
+        game.brake = false;
+        this.game.peek = 0.0f;
+        this.screen = PAUSE;
+    }
+
+    void camera() {
+        this.camera = (this.camera + PLAY) % OPTIONS;
+        this.prefs.edit().putInt("cam", this.camera).apply();
+    }
+
+    private void cyclePlayCamera() {
+        this.camera = TouchControls.nextCameraSelection(this.game.runtimeCamera == null ? RuntimeCamera.MODES[Math.max(MENU, this.camera - 1)] : this.game.runtimeCamera.mode(this.camera));
+        this.prefs.edit().putInt("cam", this.camera).apply();
+    }
+
+    @Override // android.app.Activity
+    public synchronized void onBackPressed() {
+        if (this.hud == null) {
+            super.onBackPressed();
+            return;
+        }
+        this.hud.invalidate();
+        if (SisMenu.back(this)) {
+            return;
+        }
+        if (this.screen == PLAY) {
+            pauseGame();
+        } else if (this.screen == 0) {
+            finish();
+        } else if (this.screen == PAUSE) {
+            this.screen = PLAY;
+            syncWorldClock();
+        } else if (this.screen == LANG) {
+            this.screen = OPTIONS;
+        } else if (this.screen == OPTIONS || this.screen == HELP) {
+            this.screen = this.returnTo;
+        } else {
+            menu();
+        }
+    }
+
+    @Override // android.app.Activity, android.view.Window.Callback
+    public boolean dispatchTouchEvent(MotionEvent motionEvent) {
+        int actionMasked = motionEvent.getActionMasked();
+        if (actionMasked == 0) {
+            this.playTouchStream = this.screen == PLAY && this.hud != null && this.hud.isShown() && this.hud.getWidth() > 0;
+        }
+        if (!this.playTouchStream) {
+            return super.dispatchTouchEvent(motionEvent);
+        }
+        MotionEvent motionEventObtain = MotionEvent.obtain(motionEvent);
+        try {
+            this.hud.getLocationOnScreen(this.hudScreenOrigin);
+            motionEventObtain.offsetLocation((motionEvent.getRawX() - motionEvent.getX()) - this.hudScreenOrigin[MENU], (motionEvent.getRawY() - motionEvent.getY()) - this.hudScreenOrigin[PLAY]);
+            return this.hud.dispatchTouchEvent(motionEventObtain);
+        } finally {
+            motionEventObtain.recycle();
+            if (actionMasked == PLAY || actionMasked == PAUSE) {
+                this.playTouchStream = false;
+            }
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void clearInput() {
+        this.controls.clear();
+        if (this.hud != null) {
+            this.hud.menuTouches.clear();
+            this.hud.playTouches.clear();
+        }
+        if (this.game != null) {
+            this.game.boost = false;
+            this.game.brake = false;
+            this.game.peek = 0.0f;
+            this.game.clearTurns();
+        }
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    private void applyHolds(TouchControls.Action oldSpeed,TouchControls.Action oldLook) {
+      TouchControls.Action speed = controls.speed();
+      TouchControls.Action look = controls.look();
+      if(speed!=oldSpeed){
+        game.boost=speed==TouchControls.Action.BOOST;
+        game.brake=speed==TouchControls.Action.SLOW;
+        if(game.boost) sound("boost2_2");
+      }
+      if(look!=oldLook) game.peek=look==TouchControls.Action.LOOK_LEFT?-1.15f
+          :look==TouchControls.Action.LOOK_RIGHT?1.15f:0;
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    /* JADX WARN: Can't fix incorrect switch cases order, some code will duplicate */
+    /* JADX WARN: Removed duplicated region for block: B:79:0x0105  */
+    /*
+        Code decompiled incorrectly, please refer to instructions dump.
+        To view partially-correct add '--show-bad-code' argument
+    */
+    private void playPress(int owner, TouchControls.Action action) {
+      if (screen != PLAY || game == null
+          || (game.done && action!=TouchControls.Action.PAUSE)
+          || (game.dying() && action!=TouchControls.Action.PAUSE)
+          || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+      TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
+      boolean accepted=false;
+      switch (action) {
+        case BOOST: case SLOW:
+          game.wait = false;
+          // Hold arbitration is event-driven; do not re-arm after Game exhausts fuel.
+          if (controls.press(owner, action)) {
+            applyHolds(oldSpeed,oldLook);
+            accepted=(game.bonus||game.fuel>0)&&oldSpeed!=controls.speed();
+          }
+          break;
+        case HARD: case LOOK_LEFT: case LOOK_RIGHT: {
+          boolean oldHard=controls.hard();
+          if (controls.press(owner, action)) {
+            applyHolds(oldSpeed,oldLook);
+            accepted=action==TouchControls.Action.HARD ? !oldHard : oldLook!=controls.look();
+          }
           break;
         }
-      }
-    }
-  }
-
-  Game load(String name) {
-    return load(name,new java.util.Random());
-  }
-
-  Game load(String name,java.util.Random rng) {
-    try {
-      Game g = new Game(
-          getAssets().open("maps/" + name),
-          getAssets().open("original/" + name + ".lsc"),
-          name,
-          this::sound,rng);
-      try (InputStream in=getAssets().open("original/"+name+".dat")) {
-        ByteArrayOutputStream out=new ByteArrayOutputStream();
-        byte[] bytes=new byte[4096];int n;
-        while((n=in.read(bytes))!=-1)out.write(bytes,0,n);
-        g.levelCamera=OriginalCamera.levelCameraByte(out.toByteArray());
-      } catch (IOException | IllegalArgumentException missing) {
-        android.util.Log.w("Snakes","DAT camera unavailable for "+name,missing);
-      }
-      return g;
-    } catch (IOException e) {
-      throw new IllegalStateException(e);
-    }
-  }
-
-  protected void onResume() {
-    super.onResume();
-    running = true;
-    gl.onResume();
-    hud.last = 0;
-    hud.invalidate();
-    tune(track);
-  }
-
-  protected void onPause() {
-    synchronized (this) {
-      running = false;
-      stopWorldClock();
-      if (screen == PLAY) pauseGame();
-    }
-    tune(track);
-    gl.onPause();
-    super.onPause();
-  }
-
-  protected void onDestroy() {
-    stopWorldClock();
-    sound.release();
-    if (player != null) player.release();
-    super.onDestroy();
-  }
-
-  void save() {
-    if (!practice)
-      prefs
-          .edit()
-          .putInt("at", index)
-          .putInt("chapter", chapter)
-          .putInt("score", stageScore)
-          .putInt("lives", stageLives)
-          .putInt("letters", stageLetters)
-          .putInt("nokia", stageNokia)
-          .putInt("nokiaVisualMask", stageNokiaMask)
-          .apply();
-  }
-
-  void begin(int i, boolean resume, boolean single) {
-    practice = single;
-    stageScore = resume ? prefs.getInt("score", 0) : 0;
-    stageLives = resume ? prefs.getInt("lives", 3) : 3;
-    stageLetters = resume ? prefs.getInt("letters", 0) : 0;
-    stageNokia = resume ? prefs.getInt("nokia", 0) : 0;
-    stageNokiaMask = resume ? prefs.getInt("nokiaVisualMask", (1<<min(5,max(0,stageNokia)))-1)&31 : 0;
-    open(i);
-  }
-
-  void open(int i) {
-    clearInput();
-    index = i;
-    String name = order[i];
-    stopWorldClock();
-    game = load(name);
-    hud.last = 0;
-    game.score = stageScore;
-    game.lives = stageLives;
-    game.letters = stageLetters;
-    game.nokia = stageNokia;
-    game.wordHud.nokia.collected = stageNokiaMask;
-    if (game.ending) {
-      screen = END;
-      record();
-      prefs.edit().remove("at").putBoolean("master", true).apply();
-      tune("game_end_1");
-      return;
-    }
-    if (game.training) {
-      screen = INTRO;
-      game.wait = false;
-      tune("menu_1");
-      return;
-    }
-    chapter = Integer.parseInt(name.substring(6, 8));
-    screen = PLAY;
-    game.ordinaryCompletionEnabled=OrdinaryCompletionSequence.hasFollowingOrdinary(order,index);
-    game.enableOriginalWhitePreview(name);
-    game.runtimeCamera=new RuntimeCamera(game,game.levelCamera,camera);
-    save();
-    tune(game.bonus ? "final_seq_8" : tracks[(chapter - 1) % 6 + (chapter > 6 ? 1 : 0)]);
-    sound("spawn2_1");
-  }
-
-  void next() {
-    if (practice) {
-      choose(selection);
-      return;
-    }
-    stageScore = game.score;
-    stageLives = game.lives;
-    stageLetters = game.letters;
-    stageNokia = game.gotNokia ? game.nokia : 0;
-    stageNokiaMask = game.wordHud.nokia.collected;
-    int i = index + 1;
-    if (order[i].startsWith("bonus")) {
-      if (stageLetters != 63) i++;
-      stageLetters = 0;
-    }
-    open(i);
-  }
-
-  void choose(int s) {
-    selection = (s + levels.size()) % levels.size();
-    screen = SELECT;
-    int i = levels.get(selection);
-    game = load(order[i]);
-    chapter = Integer.parseInt(order[i].substring(6, 8));
-  }
-
-  void menu() {
-    screen = MENU;
-    game = load("level-01");
-    tune("menu_1");
-  }
-
-  void record() {
-    if (practice) return;
-    int score = game.score, l = chapter;
-    SharedPreferences.Editor edit = prefs.edit();
-    for (int i = 0; i < 5; i++) {
-      int old = prefs.getInt("top" + i, 0), lv = prefs.getInt("lv" + i, 0);
-      if (score > old) {
-        edit.putInt("top" + i, score).putInt("lv" + i, l);
-        score = old;
-        l = lv;
-      }
-    }
-    edit.apply();
-  }
-
-  void pauseGame() {
-    stopWorldClock();
-    clearInput();
-    game.brake = game.boost = false;
-    game.peek = 0;
-    screen = PAUSE;
-  }
-
-  void camera() {
-    camera = (camera + 1) % 5;  // Android preference also exposes level/AUTO.
-    prefs.edit().putInt("cam", camera).apply();
-  }
-  
-  private void cyclePlayCamera() {
-    int current=game.runtimeCamera==null?RuntimeCamera.MODES[Math.max(0,camera-1)]
-        :game.runtimeCamera.mode(camera);
-    camera=TouchControls.nextCameraSelection(current);
-    prefs.edit().putInt("cam",camera).apply();
-  }
-
-
-  public synchronized void onBackPressed() {
-    if (hud == null) { super.onBackPressed(); return; }
-    hud.invalidate();
-    if (SisMenu.back(this)) return;
-    if (screen == PLAY) pauseGame();
-    else if (screen == MENU) finish();
-    else if (screen == PAUSE) { screen = PLAY; syncWorldClock(); }
-    else if (screen == LANG) screen = OPTIONS;
-    else if (screen == OPTIONS || screen == HELP) screen = returnTo;
-    else menu();
-  }
-
-  // Route PLAY at the Activity window entry. Preserve the owner until last UP or CANCEL.
-  @Override public boolean dispatchTouchEvent(MotionEvent event) {
-    int kind=event.getActionMasked();
-    if(kind==MotionEvent.ACTION_DOWN)
-      playTouchStream=screen==PLAY&&hud!=null&&hud.isShown()&&hud.getWidth()>0;
-    if(!playTouchStream) return super.dispatchTouchEvent(event);
-    MotionEvent local=MotionEvent.obtain(event);
-    try {
-      hud.getLocationOnScreen(hudScreenOrigin);
-      local.offsetLocation(event.getRawX()-event.getX()-hudScreenOrigin[0],
-                           event.getRawY()-event.getY()-hudScreenOrigin[1]);
-      if(kind==MotionEvent.ACTION_DOWN)
-        hud.probeRoute("window",event.getPointerId(0),null,local.getX(),local.getY());
-      return hud.dispatchTouchEvent(local);
-    } finally {
-      local.recycle();
-      if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_CANCEL)playTouchStream=false;
-    }
-  }
-
-  private void clearInput() {
-    controls.clear();
-    if (hud != null) { hud.menuTouches.clear(); hud.playTouches.clear(); }
-    if (game != null) { game.boost=false; game.brake=false; game.peek=0; game.clearTurns(); }
-  }
-
-  private void applyHolds(TouchControls.Action oldSpeed,TouchControls.Action oldLook) {
-    TouchControls.Action speed = controls.speed();
-    TouchControls.Action look = controls.look();
-    if(speed!=oldSpeed){
-      game.boost=speed==TouchControls.Action.BOOST;
-      game.brake=speed==TouchControls.Action.SLOW;
-      if(game.boost) sound("boost2_2");
-    }
-    if(look!=oldLook) game.peek=look==TouchControls.Action.LOOK_LEFT?-1.15f
-        :look==TouchControls.Action.LOOK_RIGHT?1.15f:0;
-  }
-
-  private void playPress(int owner, TouchControls.Action action) {
-    if (screen != PLAY || game == null || renderProbe
-        || (game.done && action!=TouchControls.Action.PAUSE)
-        || (game.dying() && action!=TouchControls.Action.PAUSE)
-        || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
-    TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
-    boolean accepted=false;
-    switch (action) {
-      case BOOST: case SLOW:
-        game.wait = false;
-        // Hold arbitration is event-driven; do not re-arm after Game exhausts fuel.
-        if (controls.press(owner, action)) {
-          applyHolds(oldSpeed,oldLook);
-          accepted=(game.bonus||game.fuel>0)&&oldSpeed!=controls.speed();
+        case LEFT: case RIGHT: case HARD_LEFT: case HARD_RIGHT: {
+          int magnitude=game.dirs==6&&(action==TouchControls.Action.HARD_LEFT
+              ||action==TouchControls.Action.HARD_RIGHT)?2:1;
+          int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
+              ?magnitude:-magnitude;
+          // Both input ownership and consumption stay unchanged; don't buzz for
+          // a first-slot turn the next native vertical step is forced to ignore.
+          boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
+          accepted=game.turnFromControls(relative,owner)&&!nextForced;
+          break;
         }
-        break;
-      case HARD: case LOOK_LEFT: case LOOK_RIGHT: {
-        boolean oldHard=controls.hard();
-        if (controls.press(owner, action)) {
-          applyHolds(oldSpeed,oldLook);
-          accepted=action==TouchControls.Action.HARD ? !oldHard : oldLook!=controls.look();
+        case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
+        case CAMERA: cyclePlayCamera(); accepted=true; break;
+        case START: accepted=game.wait; game.wait = false; hud.last=0; break;
+        case PAUSE: pauseGame(); accepted=true; break;
+      }
+      if(accepted && owner>=0 && !game.over && !game.done)
+        hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+      syncWorldClock();
+      hud.invalidate();
+    }
+
+    /* renamed from: io.monazite.snakes.Main$3, reason: invalid class name */
+
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public void releaseInput(int i) {
+        TouchControls.Action actionSpeed = this.controls.speed();
+        TouchControls.Action actionLook = this.controls.look();
+        if (!this.controls.release(i) || this.game == null) {
+            return;
         }
-        break;
-      }
-      case LEFT: case RIGHT: case HARD_LEFT: case HARD_RIGHT: {
-        int magnitude=game.dirs==6&&(action==TouchControls.Action.HARD_LEFT
-            ||action==TouchControls.Action.HARD_RIGHT)?2:1;
-        int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
-            ?magnitude:-magnitude;
-        // Both input ownership and consumption stay unchanged; don't buzz for
-        // a first-slot turn the next native vertical step is forced to ignore.
-        boolean nextForced=game.queue==0&&game.forcedTurnReason()!=Game.TURN_NONE;
-        accepted=game.turn(relative,owner)&&!nextForced;
-        break;
-      }
-      case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
-      case CAMERA: cyclePlayCamera(); accepted=true; break;
-      case START: accepted=game.wait; game.wait = false; hud.last=0; break;
-      case PAUSE: pauseGame(); accepted=true; break;
-    }
-    if(accepted && owner>=0 && !game.over && !game.done)
-      hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
-    syncWorldClock();
-    hud.invalidate();
-  }
-
-  private void releaseInput(int owner) {
-    TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
-    if (controls.release(owner) && game != null) applyHolds(oldSpeed,oldLook);
-  }
-
-  public synchronized boolean onKeyDown(int k, KeyEvent e) {
-    hud.invalidate();
-    if (screen == PLAY) {
-      TouchControls.Action action = null;
-      switch (k) {
-        case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_A:
-          action=controls.snapshotTurn(TouchControls.Action.LEFT,game.dirs,e.isShiftPressed()); break;
-        case KeyEvent.KEYCODE_DPAD_RIGHT: case KeyEvent.KEYCODE_D:
-          action=controls.snapshotTurn(TouchControls.Action.RIGHT,game.dirs,e.isShiftPressed()); break;
-        case KeyEvent.KEYCODE_DPAD_UP: action=TouchControls.Action.BOOST; break;
-        case KeyEvent.KEYCODE_DPAD_DOWN: action=TouchControls.Action.SLOW; break;
-        case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_SPACE:
-          action=TouchControls.Action.ACTIVATE; break;
-        case KeyEvent.KEYCODE_C: action=TouchControls.Action.CAMERA; break;
-        case KeyEvent.KEYCODE_Q: action=TouchControls.Action.LOOK_LEFT; break;
-        case KeyEvent.KEYCODE_E: action=TouchControls.Action.LOOK_RIGHT; break;
-        case KeyEvent.KEYCODE_ENTER: action=TouchControls.Action.START; break;
-      }
-      if (action!=null) {
-        if (e.getRepeatCount()==0) playPress(TouchControls.keyOwner(k),action);
-        return true;
-      }
-    } else {
-      switch(k) {
-        case KeyEvent.KEYCODE_DPAD_UP: hud.moveFocus(0,-1); return true;
-        case KeyEvent.KEYCODE_DPAD_DOWN: hud.moveFocus(0,1); return true;
-        case KeyEvent.KEYCODE_DPAD_LEFT: hud.moveFocus(-1,0); return true;
-        case KeyEvent.KEYCODE_DPAD_RIGHT: hud.moveFocus(1,0); return true;
-        case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_DPAD_CENTER:
-          if(e.getRepeatCount()==0) hud.confirmFocus();
-          return true;
-      }
-    }
-    return super.onKeyDown(k, e);
-  }
-
-  public synchronized boolean onKeyUp(int k, KeyEvent e) {
-    releaseInput(TouchControls.keyOwner(k));
-    return super.onKeyUp(k, e);
-  }
-
-  final class Hud extends View {
-    SisMenu sisMenu;
-    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final Rect src = new Rect();
-    final RectF dst = new RectF();
-    final ArrayList<RectF> bounds = new ArrayList<>();
-    final ArrayList<Runnable> actions = new ArrayList<>();
-    final int cyan = 0xff53edff, white = 0xfff6fbff, muted = 0xffb4cedb, dark = 0xe5081321;
-    float W, H, C, unit;
-    final ArrayList<TouchControls.Action> playBindings = new ArrayList<>();
-    final HashMap<Integer, MenuTouch> menuTouches = new HashMap<>();
-    final HashMap<Integer, PlayTouch> playTouches = new HashMap<>();
-    final class PlayTouch {
-      final Game target;
-      final TouchControls.Action action;
-      final float x,y;
-      final long downMs;
-      final TouchControls.Action tapTurn;
-      boolean dragged,heldStarted;
-      PlayTouch(TouchControls.Action action,float x,float y,long eventMs,TouchControls.Action tapTurn){
-        this.target=game;this.action=action;this.x=x;this.y=y;this.downMs=eventMs;this.tapTurn=tapTurn;
-      }
-      void track(float nx,float ny){dragged|=(nx-x)*(nx-x)+(ny-y)*(ny-y)>36*36;}
-    }
-    void activateSideHold(int id,PlayTouch touch){
-      synchronized(Main.this){
-        if(touch==null||playTouches.get(id)!=touch||touch.heldStarted||!TouchControls.delayedSideHold(touch.action)
-            ||screen!=PLAY||game!=touch.target||game.dying()||renderProbe
-            ||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
-        touch.heldStarted=true;
-        playPress(id,touch.action);
-      }
-    }
-    void startPlayTouch(int id,TouchControls.Action action,float x,float y,long eventMs){
-      TouchControls.Action tap=TouchControls.sideTap(action);
-      if(TouchControls.delayedSideHold(action)){
-        if(game.dying()||renderProbe||(game.runtimeCamera!=null&&game.runtimeCamera.opening()))return;
-        PlayTouch touch=new PlayTouch(action,x,y,eventMs,tap==null?null:controls.snapshotTurn(tap,game.dirs,false));
-        playTouches.put(id,touch);
-        postDelayed(()->activateSideHold(id,touch),TouchControls.SIDE_HOLD_MS);
-      }else if(TouchControls.heldAction(action)||action==TouchControls.Action.LEFT||action==TouchControls.Action.RIGHT)
-        playPress(id,controls.snapshotTurn(action,game.dirs,false));
-      else playTouches.put(id,new PlayTouch(action,x,y,eventMs,null));
-    }
-    int layoutScreen=-1, focus=-1, focusScreen=-1;
-    boolean keyFocus;
-    String lastProbePoints;
-    int safeLeft,safeTop,safeRight,safeBottom;
-    GameViewport viewport;
-    private void updateSafeInsets(int left,int top,int right,int bottom){
-      if(safeLeft==left&&safeTop==top&&safeRight==right&&safeBottom==bottom)return;
-      safeLeft=left;safeTop=top;safeRight=right;safeBottom=bottom;
-      clearInput();
-      viewport=null;
-      invalidate();
-    }
-    private void probePoints(){
-      if(frameProbeGame!=game||screen!=PLAY||!hasWindowFocus())return;
-      TouchControls.Field area=TouchControls.field(W,H,H-108);
-      if(area==null)return;
-      int[] origin=new int[2];
-      getLocationOnScreen(origin);
-      String points="POINTS case="+frameProbeCase
-          +" left="+coord(area,.17f,.46f,origin)
-          +" right="+coord(area,.83f,.46f,origin)
-          +" camera="+coord(area,.50f,.09f,origin)
-          +" origin="+origin[0]+","+origin[1]+" size="+getWidth()+","+getHeight();
-      if(!points.equals(lastProbePoints)){
-        lastProbePoints=points;
-        android.util.Log.i("SnakesProbeInput",points);
-      }
+        applyHolds(actionSpeed, actionLook);
     }
 
-    private String coord(TouchControls.Field area,float x,float y,int[] origin){
-      return (origin[0]+viewport.left+Math.round((area.x+area.w*x)*unit))
-          +","+(origin[1]+viewport.top+Math.round((area.y+area.h*y)*unit));
-    }
-
-    private void probeRoute(String phase,int pointer,TouchControls.Action action,float x,float y){
-      if(frameProbeGame!=game)return;
-      android.util.Log.i("SnakesProbeInput","ROUTE case="+frameProbeCase+" "+phase
-          +" id="+pointer+" action="+action+" x="+x+" y="+y
-          +" screen="+screen+" layout="+layoutScreen+" frozen="+renderProbe);
-    }
-    final class MenuTouch {
-      final RectF bounds;
-      final int screen;
-      final Runnable action;
-      MenuTouch(RectF bounds, int screen, Runnable action) {
-        this.bounds=new RectF(bounds);this.screen=screen;this.action=action;
-      }
-    }
-    long last;
-    final Typeface titleFace=weight(650,Typeface.create("sans-serif-medium",Typeface.BOLD));
-    final Typeface actionFace=weight(600,Typeface.create("sans-serif-medium",Typeface.NORMAL));
-    final Typeface bodyFace=weight(400,Typeface.create("sans-serif",Typeface.NORMAL));
-
-    private Typeface weight(int value,Typeface legacy){
-      return android.os.Build.VERSION.SDK_INT>=28
-          ?Typeface.create(Typeface.SANS_SERIF,value,false):legacy;
-    }
-
-    Hud() {
-      super(Main.this);
-      setFocusable(true);
-      setClickable(true);
-    }
-
-    void rect(Canvas c, float x, float y, float w, float h, float radius, int color) {
-      paint.setStyle(Paint.Style.FILL);
-      paint.setColor(color);
-      dst.set(x, y, x + w, y + h);
-      c.drawRoundRect(dst, radius, radius, paint);
-    }
-
-    void text(Canvas c, String s, float x, float y, float size, int color, float maxWidth) {
-      weightedText(c,s,x,y,size,color,maxWidth,bodyFace);
-    }
-
-    private void weightedText(Canvas c,String s,float x,float y,float size,int color,float maxWidth,Typeface face){
-      paint.setColor(color);
-      paint.setTextAlign(Paint.Align.CENTER);
-      paint.setTextSize(size);
-      paint.setTypeface(face);
-      float len = paint.measureText(s);
-      if (len > maxWidth) paint.setTextSize(size * maxWidth / len);
-      paint.setShadowLayer(2, 0, 1, 0xb0000000);
-      c.drawText(s, x, y - (paint.ascent() + paint.descent()) / 2, paint);
-      paint.clearShadowLayer();
-    }
-
-    void label(Canvas c, String s, float y, float size, int color) {
-      text(c, s, C, y, size, color, 316);
-    }
-
-    private void title(Canvas c,String s,float y,float size,int color) {
-      weightedText(c,s,C,y,size,color,316,titleFace);
-    }
-
-    private void hudText(Canvas c,String s,float x,float y,float size,int color,float maxWidth) {
-      weightedText(c,s,x,y,size,color,maxWidth,actionFace);
-    }
-
-    private final HdHudAtlas hdSprites=new HdHudAtlas(getAssets());
-
-    private final Paint vectorTint=new Paint();
-
-    void sprite(Canvas c, String key, int i, int total, float x, float y, float w, float h) {
-      android.graphics.Picture vector=SisVectorHud.frame(key,i,total);
-      if(vector!=null){
-        dst.set(x,y,x+w,y+h);
-        vectorTint.setColorFilter(paint.getColorFilter());
-        try{SisVectorHud.drawPicture(c,vector,dst,vectorTint);}
-        finally{vectorTint.setColorFilter(null);}
-        return;
-      }
-      Bitmap hd=hdSprites.frame(key,i,total);
-      if(hd!=null){
-        dst.set(x,y,x+w,y+h);
-        paint.setColor(white);
-        paint.setFilterBitmap(true);
-        try{c.drawBitmap(hd,null,dst,paint);}
-        finally{paint.setFilterBitmap(false);paint.setXfermode(null);}
-        return;
-      }
-      originalSprite(c,key,i,total,x,y,w,h);
-    }
-
-    private void originalSprite(Canvas c,String key,int i,int total,float x,float y,float w,float h){
-      Bitmap b = image(key);
-      if (b == null) return;
-      int dy = b.getHeight() / total;
-      src.set(0, i * dy, b.getWidth(), (i + 1) * dy);
-      dst.set(x, y, x + w, y + h);
-      paint.setColor(white);
-      paint.setFilterBitmap(false);
-
-      c.drawBitmap(b, src, dst, paint);
-      paint.setXfermode(null);
-    }
-
-    void bind(float x, float y, float w, float h, Runnable action) {
-      bounds.add(new RectF(x, y, x + w, y + h));
-      actions.add(action);
-      playBindings.add(null);
-    }
-
-    void control(Canvas c,String label,float x,float y,float w,float h,boolean active,
-                 TouchControls.Action action) {
-      button(c,label,x,y,w,h,active,()->{});
-      playBindings.set(playBindings.size()-1,action);
-    }
-
-    void moveFocus(int dx,int dy) {
-      if(layoutScreen!=screen || bounds.isEmpty())return;
-      float[] x=new float[bounds.size()],y=new float[bounds.size()];
-      for(int i=0;i<bounds.size();i++){
-        x[i]=bounds.get(i).centerX();y[i]=bounds.get(i).centerY();
-      }
-      int from=focusScreen==screen?focus:-1;
-      focus=TouchControls.moveFocus(x,y,from,dx,dy);
-      focusScreen=screen;keyFocus=true;invalidate();
-    }
-
-    void confirmFocus() {
-      if(layoutScreen!=screen || bounds.isEmpty()) return;
-      int selected=focusScreen==screen&&focus>=0&&focus<actions.size()?focus:0;
-      sound("select2_1");
-      Runnable action=actions.get(selected);
-      action.run();
-      invalidate();
-    }
-
-    void button(
-        Canvas c,
-        String label,
-        float x,
-        float y,
-        float w,
-        float h,
-        boolean primary,
-        Runnable action) {
-      boolean focused=screen!=PLAY && keyFocus&&focusScreen==screen&&focus==actions.size();
-      rect(c, x, y, w, h, 8, primary||focused ? cyan : 0xaf658799);
-      rect(c, x + 1, y + 1, w - 2, h - 2, 7, primary ? 0xff006f85 : 0xf00b2031);
-      weightedText(c,label,x+w/2,y+h/2,primary?17:15,primary?white:0xffd8f6ff,w-12,actionFace);
-      bind(x, y, w, h, action);
-    }
-
-    void row(Canvas c, String s, float y, boolean main, Runnable action) {
-      button(c, s, C - 122, y, 244, 41, main, action);
-    }
-
-    void header(Canvas c, String title) {
-      title(c,title,H*.16f,24,white);
-      rect(c, C - 24, H * .16f + 22, 48, 2, 1, cyan);
-    }
-
-    void back(Canvas c) {
-      row(c, t(202), H - 78, false, Main.this::onBackPressed);
-    }
-
-    void list(Canvas c, int start, int end, float y, float size, float line) {
-      for (int i = start; i <= end; i++) label(c, t(i), y + (i - start) * line, size, white);
-    }
-
-    private final OriginalHudVectors hudVectors=new OriginalHudVectors(hdSprites);
-
-    void numbers(Canvas c, int n, float left, float top, int digits, float w) {
-      for (int i = digits - 1; i >= 0; i--) {
-        hudVectors.digit(c,n%10,left+i*w,top,w,w*.94f,0,15);
-        n /= 10;
-      }
-    }
-
-    final int[] deathLifeCenters=new int[6];
-    private Bitmap deathLifeScatter;
-    private int[] deathLifeSource, deathLifeLayer;
-    private int deathLifeScatterTick=-1;
-
-    private void drawNativeDeathLives(Canvas c) {
-      OriginalRespawnTimeline r=game.respawn;
-      if(r==null||r.state!=10||(r.phase!=3&&r.phase!=4))return;
-      RuntimeCamera.CanvasFit fit=RuntimeCamera.canvasFit(W/H);
-      float l=(1-fit.sx)*W*.5f,top=(1-fit.sy-fit.shiftY)*H*.5f;
-      float sizeX=fit.sx*W,sizeY=fit.sy*H;
-      if(r.phase==4){
-        drawNativeDeathScatter(c,r.tickInPhase,l,top,sizeX,sizeY);
-        return;
-      }
-      int count=OriginalDeathLifeLayout.centers(r.phase,r.tickInPhase,r.livesAfterDebit,240,320,deathLifeCenters);
-      if(count<=0)return;
-      float scaleX=sizeX/240,scaleY=sizeY/320;
-      for(int k=0;k<count;k++){
-        float x=l+(deathLifeCenters[2*k]-OriginalDeathLifeLayout.AX)*scaleX;
-        float y=top+(deathLifeCenters[2*k+1]-OriginalDeathLifeLayout.AY)*scaleY;
-        sprite(c,"life",0,1,x,y,OriginalDeathLifeLayout.SPRITE_W*scaleX,OriginalDeathLifeLayout.SPRITE_H*scaleY);
-      }
-    }
-
-    private void drawNativeDeathScatter(Canvas c,int tick,float x,float y,float w,float h){
-      if(deathLifeScatter==null){
-        Bitmap source=image("life");
-        if(source==null||source.getWidth()!=OriginalDeathLifeLayout.SPRITE_W
-            ||source.getHeight()!=OriginalDeathLifeLayout.SPRITE_H)return;
-        deathLifeSource=new int[OriginalDeathLifeLayout.SPRITE_W*OriginalDeathLifeLayout.SPRITE_H];
-        source.getPixels(deathLifeSource,0,source.getWidth(),0,0,source.getWidth(),source.getHeight());
-        deathLifeLayer=new int[240*320];
-        deathLifeScatter=Bitmap.createBitmap(240,320,Bitmap.Config.ARGB_8888);
-      }
-      if(tick!=deathLifeScatterTick){
-        OriginalDeathLifePixels.scatterArgb(deathLifeSource,deathLifeLayer,240,320,tick);
-        deathLifeScatter.setPixels(deathLifeLayer,0,240,0,0,240,320);
-        deathLifeScatterTick=tick;
-      }
-      paint.setColor(Color.WHITE);
-      paint.setFilterBitmap(false);
-      paint.setXfermode(null);
-      dst.set(x,y,x+w,y+h);
-      c.drawBitmap(deathLifeScatter,null,dst,paint);
-    }
-
-    final android.graphics.LightingColorFilter[] openingShades = new android.graphics.LightingColorFilter[16];
-
-    private void openingSprite(Canvas c,String id,int frame,int frames,float x,float y,
-        float w,float h,int shade){
-      if(shade<0)return;
-      if(shade<15){
-        if(openingShades[shade]==null)
-          openingShades[shade]=new android.graphics.LightingColorFilter(shade*0x111111,0);
-        paint.setColorFilter(openingShades[shade]);
-      }
-      try{sprite(c,id,frame,frames,x,y,w,h);}
-      finally{paint.setColorFilter(null);}
-    }
-
-    private void originalClock(Canvas c,int frame,float x,float y,float size,int shade){
-      if(viewport==null||shade<0)return;
-      // Keep source texels aligned to physical pixels. Tint is still the native
-      // opening shade; frame index and the logical 22×22 cell never change.
-      float extent=OriginalClockPlacement.extentPx(size*viewport.unit);
-      float used=extent/viewport.unit;
-      float sx=(OriginalClockPlacement.snapPx(viewport.left+x*viewport.unit,size*viewport.unit,extent)-viewport.left)/viewport.unit;
-      float sy=(OriginalClockPlacement.snapPx(viewport.top+y*viewport.unit,size*viewport.unit,extent)-viewport.top)/viewport.unit;
-      boolean aa=paint.isAntiAlias();paint.setAntiAlias(false);
-      try{openingSprite(c,"clock",Math.max(0,Math.min(8,frame)),9,sx,sy,used,used,shade);}
-      finally{paint.setAntiAlias(aa);}
-    }
-
-    private OpeningHudPlacement cachedOpeningPlacement;
-    private OpeningHudPlacement openingPlacement(){
-      if(cachedOpeningPlacement==null||cachedOpeningPlacement.width!=W||cachedOpeningPlacement.height!=H)
-        cachedOpeningPlacement=new OpeningHudPlacement(W,H);
-      return cachedOpeningPlacement;
-    }
-
-    private void drawOpeningOverlay(Canvas c) {
-      if(game.bonus || game.training || game.ending)return;
-      OriginalIntro intro=game.runtimeCamera.chain.intro;
-      int phase=intro.phase(), tick=intro.counter();
-      int title=OriginalOpeningOverlay.titleShade(phase,tick);
-      int guide=OriginalOpeningOverlay.hintShade(phase,tick);
-      int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
-      OpeningHudPlacement p=openingPlacement();
-      if(OriginalOpeningOverlay.evolverVisible(phase,tick)){
-        float x=p.barX,y=p.barY(phase,tick);
-        openingSprite(c,"evolver_bar-empty",0,1,x,y,p.barWidth(),p.barHeight(),15);
-        if(OriginalOpeningOverlay.evolverFull(phase,tick))
-          openingSprite(c,"evolver_bar-full",0,1,x,y,p.barWidth(),p.barHeight(),15);
-      }
-      if(OriginalOpeningOverlay.clockVisible(phase,tick)){
-        int shade=phase==1?seconds:15;
-        originalClock(c,OriginalOpeningOverlay.displayClockFrame(phase,tick),
-            p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(),shade);
-      }
-      c.save();
-      c.translate(p.originalLeft,p.originalTop);
-      c.scale(p.scale,p.scale);
-      c.clipRect(0,0,240,320);
-      try {
-        if(title>=0){
-          String name=t(game.nameId);
-          openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
-              OpeningTextSlots.TITLE,title);
-          if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
-        }
-        if(guide>=0){
-          openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
-          openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
-        }
-        if(seconds>=0){
-          int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);
-          for(int n=2;n>=0;n--){
-            hudVectors.digit(c,value%10,102+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
-            value/=10;
-          }
-          openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
-        }
-      }finally{c.restore();}
-    }
-
-    private final android.graphics.Rect openingInk=new android.graphics.Rect();
-    private void openingLabel(Canvas c,String value,int slot,int shade) {
-      if(value.isEmpty())return;
-      paint.setStyle(Paint.Style.FILL);
-      paint.setColor(0xff000000|shade*0x111111);
-      paint.setTextAlign(Paint.Align.LEFT);
-      paint.setTypeface(slot<=OpeningTextSlots.NAME? titleFace : bodyFace);
-      paint.setTextSize(OpeningTextSlots.nominal(slot));
-      // Fit actual ink, not baseline/advance alone: fallback CJK glyphs may
-      // protrude above the baseline and differ from the primary font metrics.
-      for(int attempt=0;attempt<3;attempt++){
-        paint.getTextBounds(value,0,value.length(),openingInk);
-        float fit=OpeningTextSlots.fit(slot,openingInk.width(),openingInk.height(),
-            paint.measureText(value));
-        if(fit>=1)break;
-        paint.setTextSize(paint.getTextSize()*fit*.97f);
-      }
-      paint.getTextBounds(value,0,value.length(),openingInk);
-      float width=paint.measureText(value);
-      if(OpeningTextSlots.fit(slot,openingInk.width(),openingInk.height(),width)<1)return;
-      float x=OpeningTextSlots.x(openingInk.left,openingInk.right);
-      float y=OpeningTextSlots.baseline(slot,openingInk.top,openingInk.bottom);
-      c.drawText(value,x,y,paint);
-    }
-
-    float shadeHeight=-1;
-    LinearGradient cachedStatusShade;
-    private LinearGradient bottomStatusShade(float height){
-      if(height!=shadeHeight||cachedStatusShade==null){
-        cachedStatusShade=new LinearGradient(0,height-108,0,height,0x00000816,0xbe000816,Shader.TileMode.CLAMP);
-        shadeHeight=height;
-      }
-      return cachedStatusShade;
-    }
-
-    private final Paint insetScrimPaint=new Paint();
-    private LinearGradient insetScrimGradient;
-    private float insetScrimTop=-1,insetScrimBottom=-1;
-    private GameViewport insetScrimViewport;
-    private StatusScrimCoverage insetScrimCoverage;
-    private void drawStatusScrimBeyondSafe(Canvas c){
-      if(insetScrimViewport!=viewport){
-        insetScrimViewport=viewport;
-        insetScrimCoverage=new StatusScrimCoverage(viewport);
-      }
-      StatusScrimCoverage r=insetScrimCoverage;
-      if(!r.hasExtension())return;
-      if(r.top!=insetScrimTop||r.bottom!=insetScrimBottom){
-        insetScrimTop=r.top;insetScrimBottom=r.bottom;
-        insetScrimGradient=new LinearGradient(0,r.top,0,r.bottom,0x00000816,0xbe000816,Shader.TileMode.CLAMP);
-      }
-      insetScrimPaint.setShader(insetScrimGradient);
-      // Only areas the safe HUD clip excludes. Draw the bottom strip once, so
-      // corner overlap cannot darken twice and the live HUD is unchanged.
-      if(r.left>0)c.drawRect(0,r.top,r.left,r.bottom,insetScrimPaint);
-      if(r.right<r.width)c.drawRect(r.right,r.top,r.width,r.bottom,insetScrimPaint);
-      if(r.bottom<r.height)c.drawRect(0,r.bottom,r.width,r.height,insetScrimPaint);
-    }
-
-    private final Paint wordInk=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final android.graphics.Path[] wordShapes=new android.graphics.Path[128];
-    private android.graphics.Path wordShape(char ch) {
-      android.graphics.Path path=wordShapes[ch];
-      if(path!=null)return path;
-      path=new android.graphics.Path();
-      path.setFillType(android.graphics.Path.FillType.EVEN_ODD);
-      for(String polygon:OriginalWordHud.contours(ch).split("/")){
-        for(int j=0;j<polygon.length();j+=2){
-          int x=polygon.charAt(j)-'E',y=polygon.charAt(j+1)-'E';
-          if(j==0)path.moveTo(x,y);else path.lineTo(x,y);
-        }
-        path.close();
-      }
-      wordShapes[ch]=path;
-      return path;
-    }
-
-    // Android safe-canvas adaptation: two separately clipped lanes hold the original
-    // CVFont contours above gameplay HUD, never under bars or gesture insets.
-    private void drawLetterWords(Canvas c) {
-      float u=min(W/240f,(H-210)/210f);
-      if(u<=0)return;
-      OriginalWordHud animation=game.wordHud;
-      float centre=H*.47f;
-      drawLetterRow(c,animation.snakes,OriginalWordHud.SNAKES,centre-40*u,u);
-      drawLetterRow(c,animation.nokia,OriginalWordHud.NOKIA,centre+40*u,u);
-    }
-
-    private void drawLetterRow(Canvas c,OriginalWordHud.Row row,String word,float y,float u) {
-      if(!row.active())return;
-      c.save();
-      c.clipRect(4,y-39*u,W-4,y+39*u);
-      float step=row.nokia?30:28;
-      float left=C-(word.length()-1)*step*u*.5f;
-      for(int i=0;i<word.length();i++){
-        float zoom=row.scale(i)*u/4096f;
-        if(zoom==0)continue;
-        c.save();
-        c.translate(left+(i*step-row.shift())*u,y);
-        // Original 495c rotates Z; raw glyph Y is upward, Canvas Y downward.
-        c.rotate((row.nokia?1:-1)*row.angle*360f/4096);
-        c.scale(zoom*(float)row.widthFactor(),zoom);
-        wordInk.setColor(row.tint(i));
-        c.drawPath(wordShape(word.charAt(i)),wordInk);
-        c.restore();
-      }
-      c.restore();
-    }
-
-    void play(Canvas c) {
-      if (game.hitTint > 0) rect(c,0,0,W,H,0,((int)(69*VisualMotion.clamp(game.hitTint*60/8))<<24)|0xff1414);
-      float top=H-108;
-      // Keep the world visible beneath the bottom status, without a hard panel edge.
-      paint.setColor(Color.WHITE);
-      paint.setShader(bottomStatusShade(H));
-      c.drawRect(0,top,W,H,paint);
-      paint.setShader(null);
-      hudText(c, (game.bonus ? t(206) : t(216)) + " " + pad(chapter), 37, top+31, 14, white, 65);
-      drawPlayPause(c);
-      OpeningHudPlacement p=openingPlacement();
-      float barY=p.playBarY,barW=p.barWidth(),barH=p.barHeight();
-      PlayScorePlacement score=new PlayScorePlacement(W,barY+barH);
-      numbers(c, game.score, score.digitsX, score.top, 7, PlayScorePlacement.DIGIT_W);
-      hudVectors.multiplier(c, game.multi, score.multiX-PlayScorePlacement.MULTI_W*.5f,
-          score.top, PlayScorePlacement.MULTI_W, cyan);
-      if(!game.dying()&&game.respawn==null)SisEffectsRender.overlay(game,c,hudVectors,W,H,barY+barH);
-      sprite(c, "evolver_bar-empty", 0, 1, p.barX, barY, barW, barH);
-      float f =
-          game.bonus ? game.time / game.limit : max(0, 1 - game.progress / (float) game.target);
-      if(f>0){c.save();c.clipRect(p.barX,barY,p.barX+barW*VisualMotion.clamp(f),barY+barH);
-        sprite(c,"evolver_bar-full",0,1,p.barX,barY,barW,barH);c.restore();}
-      sprite(c, "life", 0, 1, 104, top+64, 37,12);
-      hudText(c, "×" + game.lives, 154, top+71, 13, white, 25);
-      if (!game.wordHud.nokia.active()) hudText(c, "NOKIA".substring(0, game.nokia), W - 124, top+71, 12, cyan, 47);
-      if (game.letters != 0 && !game.wordHud.snakes.active())
-        for (int j = 0; j < 6; j++)
-          hudText(
-              c,
-              "SNAKES".substring(j, j + 1),
-              W - 88 + j * 10,
-              top+71,
-              11,
-              (game.letters & (1 << j)) != 0 ? cyan : 0xff58617c,
-              10);
-      hudVectors.remainingLabel(c,(int)ceil(game.time),p.playClockX+p.clockSize()+2,
-          p.playClockY+p.clockSize()*.5f,46,game.time<10?0xffff7451:white);
-      originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
-          p.playClockX,p.playClockY,p.clockSize(),15);
-      if(game.wait){
-        float y=H*.48f;
-        rect(c,C-146,y-28,292,58,12,0xb0091625);
-        title(c,pad(chapter)+"    "+t(game.nameId),y-5,19,white);
-        label(c,tr("点此出发 · 中段左右转向","Tap here to start · Touch a side to steer"),y+17,12,cyan);
-        bind(C-100,y-28,200,58,()->{});
-        playBindings.set(playBindings.size()-1,TouchControls.Action.START);
-      }
-      sprite(c,"health_normal",max(0,min(64,game.units)),65,106,top+86,77,16);
-      sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,W-91,top+85,77,20);
-      hudText(c,tr("视角","CAM")+" "+(camera==0?"AUTO":camera),W-119,top+96,11,muted,57);
-      if(game.power!=0) sprite(c,game.power==1?"shield":game.power==2?"tunnel":"tele",
-          ((int)(game.visualClock*10))%12,12,W-166,top+85,18,18);
-      if (game.shield > 0) label(c, t(385) + "  " + (int) ceil(game.shield), top-13, 16, cyan);
-      if (game.toast > 0 && game.shield == 0) {
-        float alpha=VisualMotion.noticeAlpha(game.toast);
-        label(c,t(game.notice),top-17-5*(1-alpha),18,((int)(255*alpha)<<24)|(white&0xffffff));
-      }
-      if(!game.wait&&!game.dying())drawLetterWords(c);
-      drawNativeDeathLives(c);
-    }
-
-    void drawMenuHeaderShade(Canvas c) {
-      SisMenu.background(Main.this, c);
-    }
-
-    void menuUI(Canvas c) {
-      SisMenu.draw(Main.this, c);
-    }
-
-    void pager(Canvas c, int pages) {
-      float y = H - 137;
-      button(c, "‹", C - 122, y, 65, 42, false, () -> page = (page + pages - 1) % pages);
-      button(c, "›", C + 57, y, 65, 42, false, () -> page = (page + 1) % pages);
-      label(c, (page + 1) + " / " + pages, y + 21, 15, cyan);
-      back(c);
-    }
-
-    private void drawPlayPause(Canvas c) {
-      control(c, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H),
-          GameViewport.PAUSE_WIDTH, GameViewport.PAUSE_HEIGHT, false, TouchControls.Action.PAUSE);
-    }
-
-    void drawCompletionOverlay(Canvas c) {
-      drawPlayPause(c);
-      OrdinaryCompletionSequence s=game.completionScene;
-      // The original score overlays start in state6 phase3 (2e730).
-      // Fixed Android text placement is a display adapter, not native projection.
-      if(s.phase==3) {
-        title(c,t(211),H*.40f,26,white);
-        label(c,Integer.toString(s.scoreBeforeTimeBonus),H*.46f,22,white);
-      } else if(s.phase==4) {
-        title(c,t(211),H*.40f,26,white);
-        // 2ead8..2ed44: draw the real nine-frame clock asset and
-        // transfer time to display-only score. Android fixed text layout is retained.
-        OpeningHudPlacement p=openingPlacement();
-        float clockX=p.originalLeft+s.clockX()*p.scale,clockY=p.originalTop+s.clockY()*p.scale;
-        originalClock(c,s.clockFrame(),clockX,clockY,p.clockSize(),15);
-        int seconds=s.displaySeconds(),converted=s.displayScore()-s.scoreBeforeTimeBonus;
-        if(s.transferQ()>=16)
-          hudVectors.remainingLabel(c,seconds,clockX+p.clockSize()+2,clockY+p.clockSize()*.5f,46,white);
-        label(c,t(213)+"  +"+converted,H*.46f,20,muted);
-        label(c,Integer.toString(s.displayScore()),H*.51f,20,white);
-      } else if(s.phase==5) {
-        title(c,t(214)+"  "+s.totalScore,H*.44f,24,white);
-      }
-    }
-
-    void panels(Canvas c) {
-      SisMenu.draw(Main.this, c);
-    }
-
-    String langName(String key) {
-      int num = Integer.parseInt(key);
-      if (num == 31) return "简体中文";
-      if (num == 29 || num == 30) return "繁體中文 " + key;
-      if (num == 1) return "English";
-      return num + 410 < english.length ? english[num + 410] : "S60 · " + key;
-    }
-
-    protected void onDraw(Canvas c) {
-      synchronized (Main.this) {
-        long now = System.nanoTime();
-        float dt = last == 0 ? 0 : min(.09f, (now - last) * 1e-9f);
-        last = now;
-        if(viewport==null||viewport.pixelWidth!=getWidth()||viewport.pixelHeight!=getHeight()){
-          if(viewport!=null)clearInput();
-          viewport=GameViewport.create(getWidth(),getHeight(),safeLeft,safeTop,safeRight,safeBottom);
-        }
-        if(viewport==null)return;
-        unit=viewport.unit;
-        W=viewport.width;
-        H=viewport.height;
-        C=W/2;
-        if (screen == PLAY) {
-          if(renderProbe) {
-            // Freeze at the requested deterministic frame for screenshot audit.
-          } else if(game.completionActive() || game.runtimeCamera!=null && game.runtimeCamera.opening()) {
-            // These camera phases use fixed world callbacks, never render-frame time.
-            game.visualClock+=dt;
-          } else {
-            game.advanceVisual(dt);
-            if(game.runtimeCamera!=null)game.runtimeCamera.update(game,dt,camera,presentationElapsed(game)>=0);
-          }
-          if (game.over) {
-            clearInput();
-            screen = OVER;
-            record();
-            tune("game_end_1");
-          }
-          if (game.done&&!game.completionActive()) {
-            clearInput();
-            screen = COMPLETE;
-          }
-        } else if (!renderProbe && (screen == MENU || screen == INTRO || screen == SELECT)) {
-          game.clock += dt;
-          game.visualClock += dt;
-          if (screen == INTRO) {
-            for (Game.Rule r : game.rules)
-              if (r.on && r.mode == 't' && game.clock >= r.deadline) game.fire(r, 0);
-          }
-        }
-        // The state above chooses the page, and the physical surface shade
-        // isn't part of the safe-area text, buttons or input geometry.
-        if(screen==PLAY) {
-          if(game!=null&&!game.done&&!game.over
-             &&(game.runtimeCamera==null||!game.runtimeCamera.opening()))
-            drawStatusScrimBeyondSafe(c);
-        }else{
-          drawMenuHeaderShade(c);
-        }
-        c.translate(viewport.left,viewport.top);
-        c.scale(unit,unit);
-        c.clipRect(0,0,W,H);
-        bounds.clear();
-        actions.clear();
-        playBindings.clear();
-        layoutScreen=screen;
-        if (screen == PLAY) {
-          if(game.completionActive())drawCompletionOverlay(c);
-          else if(game.runtimeCamera!=null && game.runtimeCamera.opening())drawOpeningOverlay(c);
-          else{
-            play(c);
-            probePoints();
-            if(multiTouchProbe!=0&&game.wait&&!renderProbe){
-              int scenario=multiTouchProbe;
-              multiTouchProbe=0;
-              Game target=game;
-              post(()->TouchProbe.exercise(Main.this,target,scenario));
+    @Override // android.app.Activity, android.view.KeyEvent.Callback
+    public synchronized boolean onKeyDown(int i, KeyEvent keyEvent) {
+        TouchControls.Action actionSnapshotTurn;
+        this.hud.invalidate();
+        if (this.screen == PLAY) {
+            switch (i) {
+                case 19:
+                    actionSnapshotTurn = TouchControls.Action.BOOST;
+                    break;
+                case 20:
+                    actionSnapshotTurn = TouchControls.Action.SLOW;
+                    break;
+                case 21:
+                case 29:
+                    actionSnapshotTurn = this.controls.snapshotTurn(TouchControls.Action.LEFT, this.game.dirs, keyEvent.isShiftPressed());
+                    break;
+                case 22:
+                case 32:
+                    actionSnapshotTurn = this.controls.snapshotTurn(TouchControls.Action.RIGHT, this.game.dirs, keyEvent.isShiftPressed());
+                    break;
+                case 23:
+                case 62:
+                    actionSnapshotTurn = TouchControls.Action.ACTIVATE;
+                    break;
+                case 31:
+                    actionSnapshotTurn = TouchControls.Action.CAMERA;
+                    break;
+                case 33:
+                    actionSnapshotTurn = TouchControls.Action.LOOK_RIGHT;
+                    break;
+                case 45:
+                    actionSnapshotTurn = TouchControls.Action.LOOK_LEFT;
+                    break;
+                case 66:
+                    actionSnapshotTurn = TouchControls.Action.START;
+                    break;
+                default:
+                    actionSnapshotTurn = null;
+                    break;
             }
-          }
-        }
-        else panels(c);
-        syncWorldClock();
-        if (SisMenu.world(Main.this)) gl.requestRender();
-        if (running) {
-          if (screen == PLAY || screen == MENU || screen == INTRO || screen == SELECT) postInvalidateOnAnimation();
-        }
-      }
-    }
-
-    public boolean onTouchEvent(MotionEvent e) {
-      synchronized (Main.this) {
-        int kind=e.getActionMasked();
-        if(kind==MotionEvent.ACTION_CANCEL){
-          // Cancel only the touchscreen stream. Physical keys are separate owners.
-          TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
-          controls.releaseTouch();
-          menuTouches.clear();playTouches.clear();
-          if(game!=null){game.cancelTouchTurns();applyHolds(oldSpeed,oldLook);}
-          invalidate();return true;
-        }
-        int i=e.getActionIndex(),id=e.getPointerId(i);
-        if(viewport==null) return true;
-        float x=viewport.x(e.getX(i)),y=viewport.y(e.getY(i));
-        if(kind==MotionEvent.ACTION_DOWN||kind==MotionEvent.ACTION_POINTER_DOWN){
-          if (layoutScreen!=screen&&screen!=PLAY){
-            probeRoute("stale-layout",id,null,x,y);
-            return true;
-          }
-          for(int j=layoutScreen==screen?bounds.size()-1:-1;j>=0;j--){
-            RectF rect=bounds.get(j);
-            if(!rect.contains(x,y))continue;
-            if(screen==PLAY){
-              TouchControls.Action action=playBindings.get(j);
-              probeRoute("down-control",id,action,x,y);
-              if(action!=null)startPlayTouch(id,action,x,y,e.getEventTime());
-            }else if(kind==MotionEvent.ACTION_DOWN){
-              keyFocus=false;
-              menuTouches.put(id,new MenuTouch(rect,screen,actions.get(j)));
+            if (actionSnapshotTurn != null) {
+                if (keyEvent.getRepeatCount() == 0) {
+                    playPress(TouchControls.keyOwner(i), actionSnapshotTurn);
+                }
+                return NATIVE_OPENING_PREVIEW_BUILD;
             }
-            invalidate();return true;
-          }
-          if(screen==PLAY){
-            TouchControls.Action action=TouchControls.gesture(x,y,W,H,H-108,game.dirs,game.wait);
-            probeRoute("down-playfield",id,action,x,y);
-            if(action!=null)startPlayTouch(id,action,x,y,e.getEventTime());
-          }
-        }else if(kind==MotionEvent.ACTION_MOVE){
-          for(int j=0;j<e.getPointerCount();j++){
-            PlayTouch touch=playTouches.get(e.getPointerId(j));
-            if(touch!=null)touch.track(viewport.x(e.getX(j)),viewport.y(e.getY(j)));
-          }
-        }else if(kind==MotionEvent.ACTION_UP||kind==MotionEvent.ACTION_POINTER_UP){
-          releaseInput(id);
-          PlayTouch touch=playTouches.remove(id);
-          probeRoute("up",id,touch==null?null:touch.action,x,y);
-          if(touch!=null&&screen==PLAY&&touch.target==game){
-            touch.track(x,y);
-            if(touch.tapTurn!=null){
-              boolean inside=x>=0&&x<W&&y>=0&&y<Math.min(H,H-108);
-              if(TouchControls.shortSideRelease(e.getEventTime()-touch.downMs,touch.dragged,touch.heldStarted,inside))
-                playPress(id,touch.tapTurn);
-            }else if(!TouchControls.delayedSideHold(touch.action)&&!touch.dragged)playPress(id,touch.action);
-          }
-          if(playTouchStream&&screen==PLAY&&game!=null){
-            if(kind==MotionEvent.ACTION_UP)game.finishTouchTurns();
-            else game.finishTouchPointer(id);
-          }
-          MenuTouch click=menuTouches.remove(id);
-          if(click!=null&&screen==click.screen&&click.bounds.contains(x,y)){
-            sound("select2_1");click.action.run();performClick();
-          }
+        } else {
+            switch (i) {
+                case 19:
+                    this.hud.moveFocus(MENU, -1);
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                case 20:
+                    this.hud.moveFocus(MENU, PLAY);
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                case 21:
+                    this.hud.moveFocus(-1, MENU);
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                case 22:
+                    this.hud.moveFocus(PLAY, MENU);
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+                case 23:
+                case 66:
+                    if (keyEvent.getRepeatCount() == 0) {
+                        this.hud.confirmFocus();
+                    }
+                    return NATIVE_OPENING_PREVIEW_BUILD;
+            }
         }
-        invalidate();return true;
-      }
+        return super.onKeyDown(i, keyEvent);
     }
 
-    @Override public boolean performClick(){return super.performClick();}
-  }
+    @Override // android.app.Activity, android.view.KeyEvent.Callback
+    public synchronized boolean onKeyUp(int i, KeyEvent keyEvent) {
+        releaseInput(TouchControls.keyOwner(i));
+        return super.onKeyUp(i, keyEvent);
+    }
+
+    final class Hud extends View {
+        float C;
+        float H;
+        float W;
+        final Typeface actionFace;
+        final ArrayList<Runnable> actions;
+        final Typeface bodyFace;
+        final ArrayList<RectF> bounds;
+        private OpeningHudPlacement cachedOpeningPlacement;
+        private PlayStatusPlacement cachedPlayStatus;
+        LinearGradient cachedStatusShade;
+        final int cyan;
+        final int dark;
+        final int[] deathLifeCenters;
+        private int[] deathLifeLayer;
+        private Bitmap deathLifeScatter;
+        private int deathLifeScatterTick;
+        private int[] deathLifeSource;
+        final RectF dst;
+        int focus;
+        int focusScreen;
+        private final HdHudAtlas hdSprites;
+        private final OriginalHudVectors hudVectors;
+        private float insetScrimBottom;
+        private StatusScrimCoverage insetScrimCoverage;
+        private LinearGradient insetScrimGradient;
+        private final Paint insetScrimPaint;
+        private float insetScrimTop;
+        private GameViewport insetScrimViewport;
+        boolean keyFocus;
+        long last;
+        int layoutScreen;
+        final HashMap<Integer, MenuTouch> menuTouches;
+        final int muted;
+        private final Rect openingInk;
+        final LightingColorFilter[] openingShades;
+        final Paint paint;
+        final ArrayList<TouchControls.Action> playBindings;
+        final HashMap<Integer, PlayTouch> playTouches;
+        final SisEffectsRender recoveredEffects;
+        int safeBottom;
+        int safeLeft;
+        int safeRight;
+        int safeTop;
+        float shadeHeight;
+        SisMenu sisMenu;
+        final Rect src;
+        final Typeface titleFace;
+        float unit;
+        private final Paint vectorTint;
+        GameViewport viewport;
+        final int white;
+        private final Paint wordInk;
+        private final Path wordOutline;
+        private final Path[] wordShapes;
+        private final Matrix wordTransform;
+
+        final class PlayTouch {
+            final TouchControls.Action action;
+            final long downMs;
+            boolean dragged;
+            boolean heldStarted;
+            final TouchControls.Action tapTurn;
+            final Game target;
+            final float x;
+            final float y;
+
+            PlayTouch(TouchControls.Action action, float f, float f2, long j, TouchControls.Action action2) {
+                this.target = Main.this.game;
+                this.action = action;
+                this.x = f;
+                this.y = f2;
+                this.downMs = j;
+                this.tapTurn = action2;
+            }
+
+            void track(float f, float f2) {
+                this.dragged = (((f - this.x) * (f - this.x)) + ((f2 - this.y) * (f2 - this.y)) > 1296.0f ? Main.NATIVE_OPENING_PREVIEW_BUILD : false) | this.dragged;
+            }
+        }
+
+        /* JADX INFO: Access modifiers changed from: package-private */
+        /* renamed from: activateSideHold, reason: merged with bridge method [inline-methods] */
+        public void activateSideHold(int i, PlayTouch playTouch) {
+            synchronized (Main.this) {
+                if (playTouch != null) {
+                    if (this.playTouches.get(Integer.valueOf(i)) == playTouch && !playTouch.heldStarted && TouchControls.delayedSideHold(playTouch.action) && Main.this.screen == Main.PLAY && Main.this.game == playTouch.target && !Main.this.game.dying() && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
+                        playTouch.heldStarted = Main.NATIVE_OPENING_PREVIEW_BUILD;
+                        Main.this.playPress(i, playTouch.action);
+                    }
+                }
+            }
+        }
+
+        void startPlayTouch(final int i, TouchControls.Action action, float f, float f2, long j) {
+            TouchControls.Action actionSideTap = TouchControls.sideTap(action);
+            if (TouchControls.delayedSideHold(action)) {
+                if (!Main.this.game.dying()) {
+                    if (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening()) {
+                        return;
+                    }
+                    final PlayTouch playTouch = new PlayTouch(action, f, f2, j, actionSideTap == null ? null : Main.this.controls.snapshotTurn(actionSideTap, Main.this.game.dirs, false));
+                    this.playTouches.put(Integer.valueOf(i), playTouch);
+                    postDelayed(new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda4
+                        @Override // java.lang.Runnable
+                        public final void run() {
+                            Hud.this.activateSideHold(i, playTouch);
+                        }
+                    }, 160L);
+                    return;
+                }
+                return;
+            }
+            if (TouchControls.heldAction(action) || action == TouchControls.Action.LEFT || action == TouchControls.Action.RIGHT) {
+                Main.this.playPress(i, Main.this.controls.snapshotTurn(action, Main.this.game.dirs, false));
+            } else {
+                this.playTouches.put(Integer.valueOf(i), new PlayTouch(action, f, f2, j, null));
+            }
+        }
+
+        /* JADX INFO: Access modifiers changed from: private */
+        public void updateSafeInsets(int i, int i2, int i3, int i4) {
+            if (this.safeLeft == i && this.safeTop == i2 && this.safeRight == i3 && this.safeBottom == i4) {
+                return;
+            }
+            this.safeLeft = i;
+            this.safeTop = i2;
+            this.safeRight = i3;
+            this.safeBottom = i4;
+            Main.this.clearInput();
+            this.viewport = null;
+            invalidate();
+        }
+
+        final class MenuTouch {
+            final Runnable action;
+            final RectF bounds;
+            final int screen;
+
+            MenuTouch(RectF rectF, int i, Runnable runnable) {
+                this.bounds = new RectF(rectF);
+                this.screen = i;
+                this.action = runnable;
+            }
+        }
+
+        private Typeface weight(int i, Typeface typeface) {
+            if (Build.VERSION.SDK_INT < 28) {
+                return typeface;
+            }
+            return Typeface.create(Typeface.SANS_SERIF, i, false);
+        }
+
+        Hud() {
+            super(Main.this);
+            this.paint = new Paint(Main.PLAY);
+            this.src = new Rect();
+            this.dst = new RectF();
+            this.bounds = new ArrayList<>();
+            this.actions = new ArrayList<>();
+            this.cyan = -11276801;
+            this.white = -590849;
+            this.muted = -4927781;
+            this.dark = -452455647;
+            this.playBindings = new ArrayList<>();
+            this.menuTouches = new HashMap<>();
+            this.playTouches = new HashMap<>();
+            this.layoutScreen = -1;
+            this.focus = -1;
+            this.focusScreen = -1;
+            this.titleFace = weight(650, Typeface.create("sans-serif-medium", Main.PLAY));
+            this.actionFace = weight(600, Typeface.create("sans-serif-medium", Main.MENU));
+            this.bodyFace = weight(400, Typeface.create("sans-serif", Main.MENU));
+            this.hdSprites = new HdHudAtlas(Main.this.getAssets());
+            this.vectorTint = new Paint();
+            this.hudVectors = new OriginalHudVectors(this.hdSprites);
+            this.deathLifeCenters = new int[Main.HELP];
+            this.recoveredEffects = new SisEffectsRender();
+            this.deathLifeScatterTick = -1;
+            this.openingShades = new LightingColorFilter[16];
+            this.openingInk = new Rect();
+            this.shadeHeight = -1.0f;
+            this.insetScrimPaint = new Paint();
+            this.insetScrimTop = -1.0f;
+            this.insetScrimBottom = -1.0f;
+            this.wordInk = new Paint(Main.PLAY);
+            this.wordTransform = new Matrix();
+            this.wordOutline = new Path();
+            this.wordShapes = new Path[128];
+            setFocusable(Main.NATIVE_OPENING_PREVIEW_BUILD);
+            setClickable(Main.NATIVE_OPENING_PREVIEW_BUILD);
+        }
+
+        void rect(Canvas canvas, float f, float f2, float f3, float f4, float f5, int i) {
+            this.paint.setStyle(Paint.Style.FILL);
+            this.paint.setColor(i);
+            this.dst.set(f, f2, f3 + f, f4 + f2);
+            canvas.drawRoundRect(this.dst, f5, f5, this.paint);
+        }
+
+        void text(Canvas canvas, String str, float f, float f2, float f3, int i, float f4) {
+            weightedText(canvas, str, f, f2, f3, i, f4, this.bodyFace);
+        }
+
+        private void weightedText(Canvas canvas, String str, float f, float f2, float f3, int i, float f4, Typeface typeface) {
+            this.paint.setColor(i);
+            this.paint.setTextAlign(Paint.Align.CENTER);
+            this.paint.setTextSize(f3);
+            this.paint.setTypeface(typeface);
+            float fMeasureText = this.paint.measureText(str);
+            if (fMeasureText > f4) {
+                this.paint.setTextSize((f3 * f4) / fMeasureText);
+            }
+            this.paint.setShadowLayer(2.0f, 0.0f, 1.0f, -1342177280);
+            canvas.drawText(str, f, f2 - ((this.paint.ascent() + this.paint.descent()) / 2.0f), this.paint);
+            this.paint.clearShadowLayer();
+        }
+
+        void label(Canvas canvas, String str, float f, float f2, int i) {
+            text(canvas, str, this.C, f, f2, i, 316.0f);
+        }
+
+        private void title(Canvas canvas, String str, float f, float f2, int i) {
+            weightedText(canvas, str, this.C, f, f2, i, 316.0f, this.titleFace);
+        }
+
+        private void hudText(Canvas canvas, String str, float f, float f2, float f3, int i, float f4) {
+            weightedText(canvas, str, f, f2, f3, i, f4, this.actionFace);
+        }
+
+        void sprite(Canvas canvas, String str, int i, int i2, float f, float f2, float f3, float f4) {
+            Picture pictureFrame = SisVectorHud.frame(str, i, i2);
+            if (pictureFrame != null) {
+                this.dst.set(f, f2, f3 + f, f4 + f2);
+                this.vectorTint.setColorFilter(this.paint.getColorFilter());
+                try {
+                    SisVectorHud.drawPicture(canvas, pictureFrame, this.dst, this.vectorTint);
+                    return;
+                } finally {
+                    this.vectorTint.setColorFilter(null);
+                }
+            }
+            Bitmap bitmapFrame = this.hdSprites.frame(str, i, i2);
+            if (bitmapFrame != null) {
+                this.dst.set(f, f2, f3 + f, f4 + f2);
+                this.paint.setColor(-590849);
+                this.paint.setFilterBitmap(Main.NATIVE_OPENING_PREVIEW_BUILD);
+                try {
+                    canvas.drawBitmap(bitmapFrame, (Rect) null, this.dst, this.paint);
+                    return;
+                } finally {
+                    this.paint.setFilterBitmap(false);
+                    this.paint.setXfermode(null);
+                }
+            }
+            originalSprite(canvas, str, i, i2, f, f2, f3, f4);
+        }
+
+        private void originalSprite(Canvas canvas, String str, int i, int i2, float f, float f2, float f3, float f4) {
+            Bitmap bitmapImage = Main.this.image(str);
+            if (bitmapImage == null) {
+                return;
+            }
+            int height = bitmapImage.getHeight() / i2;
+            this.src.set(Main.MENU, i * height, bitmapImage.getWidth(), (i + Main.PLAY) * height);
+            this.dst.set(f, f2, f3 + f, f4 + f2);
+            this.paint.setColor(-590849);
+            this.paint.setFilterBitmap(false);
+            canvas.drawBitmap(bitmapImage, this.src, this.dst, this.paint);
+            this.paint.setXfermode(null);
+        }
+
+        void bind(float f, float f2, float f3, float f4, Runnable runnable) {
+            this.bounds.add(new RectF(f, f2, f3 + f, f4 + f2));
+            this.actions.add(runnable);
+            this.playBindings.add(null);
+        }
+
+        void control(Canvas canvas, String str, float f, float f2, float f3, float f4, boolean z, TouchControls.Action action) {
+            button(canvas, str, f, f2, f3, f4, z, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda7
+                @Override // java.lang.Runnable
+                public final void run() {
+                    // This is a touch binding; its menu action is intentionally empty.
+                }
+            });
+            this.playBindings.set(this.playBindings.size() - 1, action);
+        }
+
+        void moveFocus(int i, int i2) {
+            if (this.layoutScreen != Main.this.screen || this.bounds.isEmpty()) {
+                return;
+            }
+            float[] fArr = new float[this.bounds.size()];
+            float[] fArr2 = new float[this.bounds.size()];
+            for (int i3 = Main.MENU; i3 < this.bounds.size(); i3 += Main.PLAY) {
+                fArr[i3] = this.bounds.get(i3).centerX();
+                fArr2[i3] = this.bounds.get(i3).centerY();
+            }
+            this.focus = TouchControls.moveFocus(fArr, fArr2, this.focusScreen == Main.this.screen ? this.focus : -1, i, i2);
+            this.focusScreen = Main.this.screen;
+            this.keyFocus = Main.NATIVE_OPENING_PREVIEW_BUILD;
+            invalidate();
+        }
+
+        void confirmFocus() {
+            if (this.layoutScreen != Main.this.screen || this.bounds.isEmpty()) {
+                return;
+            }
+            int i = (this.focusScreen != Main.this.screen || this.focus < 0 || this.focus >= this.actions.size()) ? Main.MENU : this.focus;
+            Main.this.sound("select2_1");
+            this.actions.get(i).run();
+            invalidate();
+        }
+
+        void button(Canvas canvas, String str, float f, float f2, float f3, float f4, boolean z, Runnable runnable) {
+            buttonInk(canvas, str, f, f2, f3, f4, z, Main.this.screen != Main.PLAY && this.keyFocus && this.focusScreen == Main.this.screen && this.focus == this.actions.size());
+            bind(f, f2, f3, f4, runnable);
+        }
+
+        private void buttonInk(Canvas canvas, String str, float f, float f2, float f3, float f4, boolean z, boolean z2) {
+            rect(canvas, f, f2, f3, f4, 8.0f, (z || z2) ? -11276801 : -1352300647);
+            rect(canvas, f + 1.0f, f2 + 1.0f, f3 - 2.0f, f4 - 2.0f, 7.0f, z ? -16748667 : -267706319);
+            weightedText(canvas, str, f + (f3 / 2.0f), f2 + (f4 / 2.0f), z ? 17.0f : 15.0f, z ? -590849 : -2558209, f3 - 12.0f, this.actionFace);
+        }
+
+        void row(Canvas canvas, String str, float f, boolean z, Runnable runnable) {
+            button(canvas, str, this.C - 122.0f, f, 244.0f, 41.0f, z, runnable);
+        }
+
+        void header(Canvas canvas, String str) {
+            title(canvas, str, this.H * 0.16f, 24.0f, -590849);
+            rect(canvas, this.C - 24.0f, (this.H * 0.16f) + 22.0f, 48.0f, 2.0f, 1.0f, -11276801);
+        }
+
+        void back(Canvas canvas) {
+            String strT = Main.this.t(202);
+            float f = this.H - 78.0f;
+            final Main main = Main.this;
+            row(canvas, strT, f, false, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda1
+                @Override // java.lang.Runnable
+                public final void run() {
+                    main.onBackPressed();
+                }
+            });
+        }
+
+        void list(Canvas canvas, int i, int i2, float f, float f2, float f3) {
+            for (int i3 = i; i3 <= i2; i3 += Main.PLAY) {
+                label(canvas, Main.this.t(i3), f + ((i3 - i) * f3), f2, -590849);
+            }
+        }
+
+        void numbers(Canvas canvas, int i, float f, float f2, int i2, float f3) {
+            for (int i3 = i2 - 1; i3 >= 0; i3--) {
+                this.hudVectors.digit(canvas, i % Main.END, f + (i3 * f3), f2, f3, f3 * 0.94f, Main.MENU, 15);
+                i /= Main.END;
+            }
+        }
+
+        private void drawNativeDeathLives(Canvas canvas) {
+            OriginalRespawnTimeline originalRespawnTimeline = Main.this.game.respawn;
+            if (originalRespawnTimeline == null || originalRespawnTimeline.state != Main.END) {
+                return;
+            }
+            if (originalRespawnTimeline.phase == Main.PAUSE || originalRespawnTimeline.phase == Main.SELECT) {
+                RuntimeCamera.CanvasFit canvasFit = RuntimeCamera.canvasFit(this.W / this.H);
+                float f = (1.0f - canvasFit.sx) * this.W * 0.5f;
+                float f2 = ((1.0f - canvasFit.sy) - canvasFit.shiftY) * this.H * 0.5f;
+                float f3 = canvasFit.sx * this.W;
+                float f4 = canvasFit.sy * this.H;
+                if (originalRespawnTimeline.phase != Main.SELECT) {
+                    int iCenters = OriginalDeathLifeLayout.centers(originalRespawnTimeline.phase, originalRespawnTimeline.tickInPhase, originalRespawnTimeline.livesAfterDebit, 240, 320, this.deathLifeCenters);
+                    if (iCenters <= 0) {
+                        return;
+                    }
+                    float f5 = f3 / 240.0f;
+                    float f6 = f4 / 320.0f;
+                    for (int i = Main.MENU; i < iCenters; i += Main.PLAY) {
+                        int[] iArr = this.deathLifeCenters;
+                        int i2 = i * Main.INTRO;
+                        sprite(canvas, "life", Main.MENU, Main.PLAY, f + ((iArr[i2] - 28) * f5), f2 + ((this.deathLifeCenters[i2 + Main.PLAY] - 8) * f6), f5 * 56.0f, f6 * 17.0f);
+                    }
+                    return;
+                }
+                drawNativeDeathScatter(canvas, originalRespawnTimeline.tickInPhase, f, f2, f3, f4);
+            }
+        }
+
+        private void drawNativeDeathScatter(Canvas canvas, int i, float f, float f2, float f3, float f4) {
+            if (this.deathLifeScatter == null) {
+                Bitmap bitmapImage = Main.this.image("life");
+                if (bitmapImage != null && bitmapImage.getWidth() == 56 && bitmapImage.getHeight() == 17) {
+                    this.deathLifeSource = new int[952];
+                    bitmapImage.getPixels(this.deathLifeSource, Main.MENU, bitmapImage.getWidth(), Main.MENU, Main.MENU, bitmapImage.getWidth(), bitmapImage.getHeight());
+                    this.deathLifeLayer = new int[76800];
+                    this.deathLifeScatter = Bitmap.createBitmap(240, 320, Bitmap.Config.ARGB_8888);
+                } else {
+                    return;
+                }
+            }
+            if (i != this.deathLifeScatterTick) {
+                OriginalDeathLifePixels.scatterArgb(this.deathLifeSource, this.deathLifeLayer, 240, 320, i);
+                this.deathLifeScatter.setPixels(this.deathLifeLayer, Main.MENU, 240, Main.MENU, Main.MENU, 240, 320);
+                this.deathLifeScatterTick = i;
+            }
+            this.paint.setColor(-1);
+            this.paint.setFilterBitmap(false);
+            this.paint.setXfermode(null);
+            this.dst.set(f, f2, f + f3, f2 + f4);
+            canvas.drawBitmap(this.deathLifeScatter, (Rect) null, this.dst, this.paint);
+        }
+
+        private void openingSprite(Canvas canvas, String str, int i, int i2, float f, float f2, float f3, float f4, int i3) {
+            if (i3 < 0) {
+                return;
+            }
+            if (i3 < 15) {
+                if (this.openingShades[i3] == null) {
+                    this.openingShades[i3] = new LightingColorFilter(1118481 * i3, Main.MENU);
+                }
+                this.paint.setColorFilter(this.openingShades[i3]);
+            }
+            try {
+                sprite(canvas, str, i, i2, f, f2, f3, f4);
+            } finally {
+                this.paint.setColorFilter(null);
+            }
+        }
+
+        private void originalClock(Canvas canvas, int i, float f, float f2, float f3, int i2) {
+            if (this.viewport == null || i2 < 0) {
+                return;
+            }
+            // Vector frames can use the entire box. Integer pixel scaling is for bitmap fallback only.
+            if (SisVectorHud.frame("clock", i, 9) != null) {
+                openingSprite(canvas, "clock", i, 9, f, f2, f3, f3, i2);
+                return;
+            }
+            float fExtentPx = OriginalClockPlacement.extentPx(this.viewport.unit * f3);
+            float f4 = fExtentPx / this.viewport.unit;
+            float fSnapPx = (OriginalClockPlacement.snapPx(this.viewport.left + (this.viewport.unit * f), this.viewport.unit * f3, fExtentPx) - this.viewport.left) / this.viewport.unit;
+            float fSnapPx2 = (OriginalClockPlacement.snapPx(this.viewport.top + (this.viewport.unit * f2), this.viewport.unit * f3, fExtentPx) - this.viewport.top) / this.viewport.unit;
+            boolean zIsAntiAlias = this.paint.isAntiAlias();
+            this.paint.setAntiAlias(false);
+            try {
+                openingSprite(canvas, "clock", Math.max(Main.MENU, Math.min(Main.COMPLETE, i)), Main.OVER, fSnapPx, fSnapPx2, f4, f4, i2);
+            } finally {
+                this.paint.setAntiAlias(zIsAntiAlias);
+            }
+        }
+
+        private OpeningHudPlacement openingPlacement() {
+            if (this.cachedOpeningPlacement == null || this.cachedOpeningPlacement.width != this.W || this.cachedOpeningPlacement.height != this.H) {
+                this.cachedOpeningPlacement = new OpeningHudPlacement(this.W, this.H);
+            }
+            return this.cachedOpeningPlacement;
+        }
+
+        private void drawEvolver(Canvas canvas, float f, float f2, float f3, float f4, float f5) {
+            sprite(canvas, "evolver_bar-empty", Main.MENU, Main.PLAY, f, f2, f3, f4);
+            if (f5 <= 0.0f) {
+                return;
+            }
+            int iSave = canvas.save();
+            try {
+                canvas.clipRect(f, f2, (VisualMotion.clamp(f5) * f3) + f, f2 + f4);
+                sprite(canvas, "evolver_bar-full", Main.MENU, Main.PLAY, f, f2, f3, f4);
+            } finally {
+                canvas.restoreToCount(iSave);
+            }
+        }
+
+        private void drawOpeningOverlay(Canvas c) {
+          if(game.training || game.ending)return;
+          OriginalIntro intro=game.runtimeCamera.chain.intro;
+          int phase=intro.phase(), tick=intro.counter();
+          int title=OriginalOpeningOverlay.titleShade(phase,tick);
+          int guide=OriginalOpeningOverlay.hintShade(phase,tick);
+          int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
+          OpeningHudPlacement p=openingPlacement();
+          if(OriginalOpeningOverlay.hasBar(game) && OriginalOpeningOverlay.evolverVisible(phase,tick))
+            drawEvolver(c,p.barX,p.barY(phase,tick),p.barWidth(),p.barHeight(),
+                OriginalOpeningOverlay.displayEvolverFill(phase,tick));
+          if(OriginalOpeningOverlay.clockVisible(phase,tick)){
+            int shade=phase==1?seconds:15;
+            originalClock(c,OriginalOpeningOverlay.displayClockFrame(phase,tick),
+                p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(phase,tick),shade);
+          }
+          c.save();
+          c.translate(p.originalLeft,p.originalTop);
+          c.scale(p.scale,p.scale);
+          c.clipRect(0,0,240,320);
+          try {
+            if(title>=0){
+              String name=t(game.nameId);
+              openingLabel(c,game.bonus ? t(206) : t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
+                  OpeningTextSlots.TITLE,title);
+              if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
+            }
+            if(guide>=0 && !game.bonus){
+              openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
+              openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
+            }
+            if(seconds>=0){
+              int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);
+              for(int n=2;n>=0;n--){
+                hudVectors.digit(c,value%10,OpeningTextSlots.DIGITS_LEFT+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
+                value/=10;
+              }
+              openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
+              drawOpeningLives(c,phase,tick,game.lives);
+            }
+          }finally{c.restore();}
+        }
+
+        private void drawOpeningLives(Canvas c,int phase,int tick,int lives) {
+          if(lives<=0 || OriginalOpeningOverlay.lifeShade(phase,tick,0)<0) return;
+          if(lives<=3){
+            int count=OriginalDeathLifeLayout.centers(2,0,lives-1,240,320,deathLifeCenters);
+            for(int i=0;i<count;i++){
+              int shade=OriginalOpeningOverlay.lifeShade(phase,tick,i);
+              if(shade>=0) openingSprite(c,"life",0,1,deathLifeCenters[2*i]-28,220,56,17,shade);
+            }
+            return;
+          }
+          int shade=OriginalOpeningOverlay.lifeShade(phase,tick,0);
+          openingSprite(c,"life",0,1,75,220,56,17,shade);
+          int number=OriginalOpeningOverlay.lifeNumber(phase,tick,lives);
+          if(number>=0){
+            int tint=0xff000000 | (shade*0x111111);
+            int save=c.save();
+            c.translate(134,220);
+            c.scale(1.2f,1.2f);
+            hudVectors.scoreMultiplier(c,number,0,0,MultiplierReadout.sourceWidth(
+                MultiplierReadout.value(number).length()),tint);
+            c.restoreToCount(save);
+          }
+        }
+
+        private void openingLabel(Canvas canvas, String str, int i, int i2) {
+            if (str.isEmpty()) {
+                return;
+            }
+            this.paint.setStyle(Paint.Style.FILL);
+            this.paint.setColor((i2 * 1118481) | (-16777216));
+            this.paint.setTextAlign(Paint.Align.LEFT);
+            this.paint.setTypeface(i <= Main.PLAY ? this.titleFace : this.bodyFace);
+            this.paint.setTextSize(OpeningTextSlots.nominal(i));
+            for (int i3 = Main.MENU; i3 < Main.PAUSE; i3 += Main.PLAY) {
+                this.paint.getTextBounds(str, Main.MENU, str.length(), this.openingInk);
+                float fFit = OpeningTextSlots.fit(i, this.openingInk.width(), this.openingInk.height(), this.paint.measureText(str));
+                if (fFit >= 1.0f) {
+                    break;
+                }
+                this.paint.setTextSize(this.paint.getTextSize() * fFit * 0.97f);
+            }
+            this.paint.getTextBounds(str, Main.MENU, str.length(), this.openingInk);
+            if (OpeningTextSlots.fit(i, this.openingInk.width(), this.openingInk.height(), this.paint.measureText(str)) < 1.0f) {
+                return;
+            }
+            canvas.drawText(str, OpeningTextSlots.x(this.openingInk.left, this.openingInk.right), OpeningTextSlots.baseline(i, this.openingInk.top, this.openingInk.bottom), this.paint);
+        }
+
+        private LinearGradient bottomStatusShade(float f) {
+            if (f != this.shadeHeight || this.cachedStatusShade == null) {
+                this.cachedStatusShade = new LinearGradient(0.0f, f - 108.0f, 0.0f, f, 2070, -1107294186, Shader.TileMode.CLAMP);
+                this.shadeHeight = f;
+            }
+            return this.cachedStatusShade;
+        }
+
+        private void drawStatusScrimBeyondSafe(Canvas canvas) {
+            if (this.insetScrimViewport != this.viewport) {
+                this.insetScrimViewport = this.viewport;
+                this.insetScrimCoverage = new StatusScrimCoverage(this.viewport);
+            }
+            StatusScrimCoverage statusScrimCoverage = this.insetScrimCoverage;
+            if (statusScrimCoverage.hasExtension()) {
+                if (statusScrimCoverage.top != this.insetScrimTop || statusScrimCoverage.bottom != this.insetScrimBottom) {
+                    this.insetScrimTop = statusScrimCoverage.top;
+                    this.insetScrimBottom = statusScrimCoverage.bottom;
+                    this.insetScrimGradient = new LinearGradient(0.0f, statusScrimCoverage.top, 0.0f, statusScrimCoverage.bottom, 2070, -1107294186, Shader.TileMode.CLAMP);
+                }
+                this.insetScrimPaint.setShader(this.insetScrimGradient);
+                if (statusScrimCoverage.left > 0.0f) {
+                    canvas.drawRect(0.0f, statusScrimCoverage.top, statusScrimCoverage.left, statusScrimCoverage.bottom, this.insetScrimPaint);
+                }
+                if (statusScrimCoverage.right < statusScrimCoverage.width) {
+                    canvas.drawRect(statusScrimCoverage.right, statusScrimCoverage.top, statusScrimCoverage.width, statusScrimCoverage.bottom, this.insetScrimPaint);
+                }
+                if (statusScrimCoverage.bottom < statusScrimCoverage.height) {
+                    canvas.drawRect(0.0f, statusScrimCoverage.bottom, statusScrimCoverage.width, statusScrimCoverage.height, this.insetScrimPaint);
+                }
+            }
+        }
+
+        private Path wordShape(char c) {
+            Path path = this.wordShapes[c];
+            if (path != null) {
+                return path;
+            }
+            Path path2 = new Path();
+            path2.setFillType(Path.FillType.EVEN_ODD);
+            String[] strArrSplit = OriginalWordHud.contours(c).split("/");
+            int length = strArrSplit.length;
+            for (int i = Main.MENU; i < length; i += Main.PLAY) {
+                String str = strArrSplit[i];
+                for (int i2 = Main.MENU; i2 < str.length(); i2 += Main.INTRO) {
+                    float fCharAt = str.charAt(i2) - 'E';
+                    float fCharAt2 = str.charAt(i2 + Main.PLAY) - 'E';
+                    if (i2 == 0) {
+                        path2.moveTo(fCharAt, fCharAt2);
+                    } else {
+                        path2.lineTo(fCharAt, fCharAt2);
+                    }
+                }
+                path2.close();
+            }
+            this.wordShapes[c] = path2;
+            return path2;
+        }
+
+        private void drawLetterWords(Canvas canvas) {
+            float fMin = Math.min(this.W / 240.0f, (this.H - 210.0f) / 210.0f);
+            if (fMin <= 0.0f) {
+                return;
+            }
+            OriginalWordHud originalWordHud = Main.this.game.wordHud;
+            float f = this.H * 0.47f;
+            float f2 = fMin * 40.0f;
+            drawLetterRow(canvas, originalWordHud.snakes, "snakes", f - f2, fMin);
+            drawLetterRow(canvas, originalWordHud.nokia, "nokia", f + f2, fMin);
+        }
+
+        private void drawLetterRow(Canvas canvas, OriginalWordHud.Row row, String str, float f, float f2) {
+            if (row.active()) {
+                canvas.save();
+                float f3 = 39.0f * f2;
+                canvas.clipRect(4.0f, f - f3, this.W - 4.0f, f3 + f);
+                float f4 = row.nokia ? 30.0f : 28.0f;
+                float length = this.C - ((((str.length() - Main.PLAY) * f4) * f2) * 0.5f);
+                for (int i = Main.MENU; i < str.length(); i += Main.PLAY) {
+                    float fScale = (row.scale(i) * f2) / 4096.0f;
+                    if (fScale != 0.0f) {
+                        this.wordTransform.setScale(((float) row.widthFactor()) * fScale, fScale);
+                        this.wordTransform.postRotate((((row.nokia ? Main.PLAY : -1) * row.angle) * 360.0f) / 4096.0f);
+                        this.wordTransform.postTranslate((((i * f4) - row.shift()) * f2) + length, f);
+                        wordShape(str.charAt(i)).transform(this.wordTransform, this.wordOutline);
+                        this.wordInk.setStyle(Paint.Style.STROKE);
+                        this.wordInk.setStrokeWidth(f2);
+                        this.wordInk.setColor(row.tint(i));
+                        canvas.drawPath(this.wordOutline, this.wordInk);
+                    }
+                }
+                canvas.restore();
+            }
+        }
+
+        private PlayStatusPlacement playStatus() {
+            if (this.cachedPlayStatus == null || this.cachedPlayStatus.columnWidth != this.W / 3.0f || this.cachedPlayStatus.centerY != this.H - 26.0f) {
+                this.cachedPlayStatus = new PlayStatusPlacement(this.W, this.H);
+            }
+            return this.cachedPlayStatus;
+        }
+
+        private boolean livePlayStatus() {
+            return game.livePlayStatus();
+        }
+
+        private boolean showLegacyPowerBadge() {
+            return game.power != 0 && (game.power != Main.PLAY ||
+                    (!livePlayStatus() && !game.dying() && game.respawn == null
+                            && !game.done && !game.over));
+        }
+
+        private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
+          float clockSize=28;
+          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+              p.clockLeft,p.clockTop,clockSize,15);
+          if (!livePlayStatus()) {
+            hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
+                p.centerY,56,game.time<10?0xffff7451:white);
+          } else if (game.power==Main.PLAY) {
+            // Original SIS draws shield/window 32 pixels to the right of the 22-pixel clock's left edge.
+            float nativeScale=clockSize/22f;
+            float badgeX=p.clockLeft+32*nativeScale;
+            float inset=2*nativeScale;
+            sprite(c,"shield",((int)(game.visualClock*10f))%Main.LANG,Main.LANG,
+                badgeX+inset,p.clockTop+inset,18*nativeScale,18*nativeScale);
+            hudVectors.shieldWindow(c,badgeX,p.clockTop,nativeScale);
+          }
+
+          float scale=p.barScale;
+          sprite(c,"health_normal",max(0,min(64,game.units)),65,
+              p.healthLeft(),p.healthTop(),43*scale,9*scale);
+          sprite(c,"boost",min(51,(int)(game.fuel*.51f)),52,
+              p.boostLeft,p.boostTop,46*scale,14*scale);
+        }
+
+        private final Path cameraLens = new Path();
+        private final Paint cameraInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+        {
+            cameraInk.setColor(0xffe2f5ff);
+            cameraLens.moveTo(5f,-3f);
+            cameraLens.lineTo(11f,-6.5f);
+            cameraLens.lineTo(11f,6.5f);
+            cameraLens.lineTo(5f,3f);
+            cameraLens.close();
+        }
+
+        private void drawPlayCamera(Canvas canvas) {
+            float fPauseTop = GameViewport.pauseTop(this.H);
+            control(canvas, "", 9.0f, fPauseTop, 42.0f, 41.0f, false, TouchControls.Action.CAMERA);
+            int saved = canvas.save();
+            canvas.translate(30f, fPauseTop + 20.5f);
+            canvas.drawRoundRect(-11f, -7f, 3.5f, 7f, 2.5f, 2.5f, cameraInk);
+            canvas.drawPath(cameraLens, cameraInk);
+            canvas.restoreToCount(saved);
+        }
+
+        void play(Canvas canvas) {
+            String str;
+            if (Main.this.game.hitTint > 0.0f) {
+                rect(canvas, 0.0f, 0.0f, this.W, this.H, 0.0f, (((int) (VisualMotion.clamp((Main.this.game.hitTint * 60.0f) / 8.0f) * 69.0f)) << 24) | 16716820);
+            }
+            float f = this.H - 108.0f;
+            this.paint.setColor(-1);
+            this.paint.setShader(bottomStatusShade(this.H));
+            canvas.drawRect(0.0f, f, this.W, this.H, this.paint);
+            this.paint.setShader(null);
+            drawPlayCamera(canvas);
+            drawPlayPause(canvas);
+            OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement();
+            float f2 = openingHudPlacementOpeningPlacement.playBarY;
+            float fBarWidth = openingHudPlacementOpeningPlacement.barWidth();
+            float fBarHeight = openingHudPlacementOpeningPlacement.barHeight();
+            PlayScorePlacement score = new PlayScorePlacement(openingHudPlacementOpeningPlacement,game.score);
+            numbers(canvas,game.score,score.digitsX,score.top,score.count,score.digitWidth);
+            int multiplier=PlayScorePlacement.multiplier(game.multi);
+            int saved=canvas.save();
+            canvas.translate(score.multiX,score.multiTop);
+            canvas.scale(score.multiScale,score.multiScale);
+            hudVectors.scoreMultiplier(canvas,multiplier,0,0,
+                    MultiplierReadout.sourceWidth(MultiplierReadout.value(multiplier).length()),0xffffffff);
+            canvas.restoreToCount(saved);
+            boolean hasBar=OriginalOpeningOverlay.hasBar(game);
+            if (!game.dying() && game.respawn == null) {
+                float scoreBaseline=livePlayStatus() ? score.top+OriginalHudVectors.digitInkBaseline(
+                        score.digitWidth,score.digitWidth*.94f) : Float.NaN;
+                this.recoveredEffects.overlay(game,canvas,this.hudVectors,this.W,this.H,
+                        hasBar ? f2+fBarHeight : score.top+score.digitWidth*.94f,scoreBaseline);
+            }
+            if(hasBar) drawEvolver(canvas,openingHudPlacementOpeningPlacement.barX,f2,fBarWidth,fBarHeight,
+                    Math.max(0f,1f-(float)game.progress/game.target));
+            drawPlayStatus(canvas, playStatus());
+            if (Main.this.game.wait) {
+                float f3 = this.H * 0.48f;
+                float f4 = f3 - 28.0f;
+                rect(canvas, this.C - 146.0f, f4, 292.0f, 58.0f, 12.0f, -1341581787);
+                title(canvas, Main.this.pad(Main.this.chapter) + "    " + Main.this.t(Main.this.game.nameId), f3 - 5.0f, 19.0f, -590849);
+                label(canvas, Main.this.tr("点此出发 · 中段左右转向", "Tap here to start · Touch a side to steer"), f3 + 17.0f, 12.0f, -11276801);
+                bind(this.C - 100.0f, f4, 200.0f, 58.0f, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda0
+                    @Override // java.lang.Runnable
+                    public final void run() {
+                        // This is a touch binding; its menu action is intentionally empty.
+                    }
+                });
+                this.playBindings.set(this.playBindings.size() - Main.PLAY, TouchControls.Action.START);
+            }
+            if (showLegacyPowerBadge()) {
+                if (Main.this.game.power == Main.PLAY) {
+                    str = "shield";
+                } else {
+                    str = Main.this.game.power == Main.INTRO ? "tunnel" : "tele";
+                }
+                sprite(canvas, str, ((int) (Main.this.game.visualClock * 10.0f)) % Main.LANG, Main.LANG, this.C + 82.0f, f + 18.0f, 18.0f, 18.0f);
+            }
+            if (Main.this.game.shield > 0.0f) {
+                label(canvas, Main.this.t(385) + "  " + ((int) Math.ceil(Main.this.game.shield)), f - 13.0f, 16.0f, -11276801);
+            }
+            if (Main.this.game.toast > 0.0f && Main.this.game.shield == 0.0f) {
+                if(game.notice==389) {
+                    // SIS slot 4, RGB444 0x5f1. The notice stack is centred at H/4 + H/16.
+                    float alpha=Math.min(1f,game.toast*Game.HZ/16f);
+                    label(canvas,t(389),H*5f/16f,10f*openingHudPlacementOpeningPlacement.scale,
+                            (Math.round(alpha*255f)<<24) | 0x55ff11);
+                } else {
+                    float fNoticeAlpha = VisualMotion.noticeAlpha(game.toast);
+                    label(canvas,t(game.notice),(f-17f)-((1f-fNoticeAlpha)*5f),18f,
+                            (((int)(fNoticeAlpha*255f))<<24) | 16186367);
+                }
+            }
+            if (!Main.this.game.wait && !Main.this.game.dying()) {
+                drawLetterWords(canvas);
+            }
+            drawNativeDeathLives(canvas);
+        }
+
+        void drawMenuHeaderShade(Canvas canvas) {
+            SisMenu.background(Main.this, canvas);
+        }
+
+        void menuUI(Canvas canvas) {
+            SisMenu.draw(Main.this, canvas);
+        }
+
+        void pager(Canvas canvas, final int i) {
+            float f = this.H - 137.0f;
+            button(canvas, "‹", this.C - 122.0f, f, 65.0f, 42.0f, false, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda5
+                @Override // java.lang.Runnable
+                public final void run() {
+                    Hud.this.m4lambda$pager$3$iomonazitesnakesMain$Hud(i);
+                }
+            });
+            button(canvas, "›", this.C + 57.0f, f, 65.0f, 42.0f, false, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda6
+                @Override // java.lang.Runnable
+                public final void run() {
+                    Hud.this.m5lambda$pager$4$iomonazitesnakesMain$Hud(i);
+                }
+            });
+            label(canvas, (Main.this.page + Main.PLAY) + " / " + i, f + 21.0f, 15.0f, -11276801);
+            back(canvas);
+        }
+
+        /* renamed from: lambda$pager$3$io-monazite-snakes-Main$Hud, reason: not valid java name */
+        /* synthetic */ void m4lambda$pager$3$iomonazitesnakesMain$Hud(int i) {
+            Main.this.page = ((Main.this.page + i) - 1) % i;
+        }
+
+        /* renamed from: lambda$pager$4$io-monazite-snakes-Main$Hud, reason: not valid java name */
+        /* synthetic */ void m5lambda$pager$4$iomonazitesnakesMain$Hud(int i) {
+            Main.this.page = (Main.this.page + Main.PLAY) % i;
+        }
+
+        private void drawPlayPause(Canvas canvas) {
+            control(canvas, "Ⅱ", GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, false, TouchControls.Action.PAUSE);
+        }
+
+        void drawCompletionOverlay(Canvas canvas) {
+            drawCompletionOverlay(canvas, Main.NATIVE_OPENING_PREVIEW_BUILD);
+        }
+
+        private void drawCompletionOverlay(Canvas canvas, boolean z) {
+            if (z) {
+                drawPlayPause(canvas);
+            } else {
+                buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, false, false);
+            }
+            OrdinaryCompletionSequence ordinaryCompletionSequence = Main.this.game.completionScene;
+            this.recoveredEffects.drawMultiplier(Main.this.game, canvas, this.W, this.H);
+            if (ordinaryCompletionSequence.phase < Main.PAUSE) {
+                return;
+            }
+            OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement();
+            int iSave = canvas.save();
+            try {
+                canvas.translate(openingHudPlacementOpeningPlacement.originalLeft, openingHudPlacementOpeningPlacement.originalTop);
+                canvas.scale(openingHudPlacementOpeningPlacement.scale, openingHudPlacementOpeningPlacement.scale);
+                if (ordinaryCompletionSequence.phase == Main.PAUSE) {
+                    completionTitle(canvas, Main.this.t(game.bonus ? 212 : 211), 84, ordinaryCompletionSequence.headerShade());
+                    openingSprite(canvas, "clock", ordinaryCompletionSequence.preTransferClockFrame(), Main.OVER, 3.0f, 294.0f, 22.0f, 22.0f, 15);
+                } else if (ordinaryCompletionSequence.phase == Main.SELECT) {
+                    completionTitle(canvas, Main.this.t(213), 84, ordinaryCompletionSequence.headerShade());
+                    openingSprite(canvas, "clock", ordinaryCompletionSequence.clockFrame(), Main.OVER, ordinaryCompletionSequence.clockX(), ordinaryCompletionSequence.clockY(), 22.0f, 22.0f, 15);
+                    if (ordinaryCompletionSequence.transferQ() >= 16)
+                        timeDigits(canvas, ordinaryCompletionSequence.displaySeconds(), ordinaryCompletionSequence.headerShade());
+                } else {
+                    completionTitle(canvas, Main.this.t(214), 84, ordinaryCompletionSequence.headerShade());
+                    if (ordinaryCompletionSequence.transferQ() < 16) {
+                        int iTransferQ = 15 - ordinaryCompletionSequence.transferQ();
+                        if (ordinaryCompletionSequence.showTimeBonus) {
+                            completionTitle(canvas, Main.this.t(213), 28, iTransferQ);
+                            timeDigits(canvas, 0, iTransferQ);
+                            openingSprite(canvas, "clock", 8, 9, OpeningTextSlots.CLOCK_LEFT,
+                                    OpeningTextSlots.BONUS_TOP, 22f, 22f, iTransferQ);
+                        }
+                    }
+                }
+                if (ordinaryCompletionSequence.stageVisible()) {
+                    completionDigits(canvas, ordinaryCompletionSequence.stageDisplay(), ordinaryCompletionSequence.stageX(), ordinaryCompletionSequence.stageY(), Main.HELP, ordinaryCompletionSequence.stageDigitWidth(), ordinaryCompletionSequence.stageShade());
+                }
+                if (ordinaryCompletionSequence.phase == Main.OPTIONS) {
+                    completionDigits(canvas, ordinaryCompletionSequence.totalDisplay(), ordinaryCompletionSequence.totalX(), 153.0f, ordinaryCompletionSequence.totalDigits(), 25.0f, ordinaryCompletionSequence.totalShade());
+                }
+            } finally {
+                canvas.restoreToCount(iSave);
+            }
+        }
+
+        private void timeDigits(Canvas c, int seconds, int shade) {
+            for (int n=2; n>=0; --n, seconds/=10)
+                hudVectors.digit(c,seconds%10,OpeningTextSlots.DIGITS_LEFT+n*15,
+                        OpeningTextSlots.BONUS_TOP+OpeningTextSlots.DIGIT_OFFSET,
+                        15,OpeningTextSlots.DIGITS_HEIGHT,0,shade);
+        }
+
+        private void completionTitle(Canvas canvas, String str, int i, int i2) {
+            if (str.isEmpty() || i2 <= 0) {
+                return;
+            }
+            this.paint.setColor((i2 * 1118481) | (-16777216));
+            this.paint.setStyle(Paint.Style.FILL);
+            this.paint.setTypeface(this.titleFace);
+            this.paint.setTextAlign(Paint.Align.CENTER);
+            this.paint.setTextSize(20.0f);
+            canvas.drawText(str, 120.0f, i, this.paint);
+        }
+
+        private void completionDigits(Canvas canvas, int i, float f, float f2, int i2, float f3, int i3) {
+            int i4 = i;
+            for (int i5 = i2 - 1; i5 >= 0; i5--) {
+                this.hudVectors.digit(canvas, i4 % Main.END, f + (i5 * f3), f2, f3, f3 * 0.94f, Main.MENU, i3);
+                i4 /= Main.END;
+            }
+        }
+
+        void drawNativeTransitionInk(Canvas canvas, GameViewport gameViewport, boolean z) {
+            int iSave = canvas.save();
+            try {
+                canvas.translate(gameViewport.left, gameViewport.top);
+                canvas.scale(gameViewport.unit, gameViewport.unit);
+                canvas.clipRect(0.0f, 0.0f, this.W, this.H);
+                if (z) {
+                    drawCompletionOverlay(canvas, false);
+                } else if (SisTransitionPalette.deathActive(Main.this.game)) {
+                    drawNativeDeathLives(canvas);
+                    buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H), 42f, 41f, false, false);
+                } else {
+                    drawOpeningOverlay(canvas);
+                }
+            } finally {
+                canvas.restoreToCount(iSave);
+            }
+        }
+
+        private void drawSisEpilogue(Canvas canvas) {
+            SisEpilogue end=Main.this.game.epilogue;
+            RuntimeCamera.CanvasFit fit=RuntimeCamera.worldCanvas((float)getWidth()/getHeight());
+            float sy=fit.sy*getHeight()/320f;
+            float x=viewport.x(getWidth()*0.5f), top=(1f-fit.sy)*getHeight()*0.5f;
+            if (end.phase==SisEpilogue.OPENING) {
+                OriginalIntro intro=Main.this.game.runtimeCamera.chain.intro;
+                int shade=SisEpilogue.openingInk(intro.phase(),intro.counter())*17;
+                if (shade>0) {
+                    int color=0xff000000|shade*0x010101;
+                    String stage=Main.this.t(205).replace("%U","37");
+                    String name=Main.this.t(Main.this.game.nameId);
+                    text(canvas,stage,x,viewport.y(top+sy*10),13f*sy/unit,color,fit.sx*getWidth()/unit);
+                    text(canvas,name,x,viewport.y(top+sy*29),13f*sy/unit,color,fit.sx*getWidth()/unit);
+                }
+                return;
+            }
+            int shade=end.ink()*17;
+            if (shade>0) {
+                int color=0xff000000|shade*0x010101;
+                for(int j=0;j<end.lineCount();j++) {
+                    String value=Main.this.t(end.lineId(j));
+                    if (!value.startsWith("qtn_"))
+                        text(canvas,value,x,viewport.y(top+sy*end.lineY(j)),13f*sy/unit,color,fit.sx*getWidth()/unit);
+                }
+            }
+        }
+
+        void panels(Canvas canvas) {
+            SisMenu.draw(Main.this, canvas);
+        }
+
+        String langName(String str) throws NumberFormatException {
+            int i = Integer.parseInt(str);
+            if (i == 31) {
+                return "简体中文";
+            }
+            if (i == 29 || i == 30) {
+                return "繁體中文 " + str;
+            }
+            if (i == Main.PLAY) {
+                return "English";
+            }
+            int i2 = i + 410;
+            return i2 < Main.this.english.length ? Main.this.english[i2] : "S60 · " + str;
+        }
+
+        @Override // android.view.View
+        protected void onDraw(Canvas canvas) {
+            synchronized (Main.this) {
+                long jNanoTime = System.nanoTime();
+                float fMin = this.last == 0 ? Main.MENU : Math.min(0.09f, (jNanoTime - this.last) * 1.0E-9f);
+                this.last = jNanoTime;
+                if (this.viewport == null || this.viewport.pixelWidth != getWidth() || this.viewport.pixelHeight != getHeight()) {
+                    if (this.viewport != null) {
+                        Main.this.clearInput();
+                    }
+                    this.viewport = GameViewport.create(getWidth(), getHeight(), this.safeLeft, this.safeTop, this.safeRight, this.safeBottom);
+                }
+                if (this.viewport == null) {
+                    return;
+                }
+                this.unit = this.viewport.unit;
+                this.W = this.viewport.width;
+                this.H = this.viewport.height;
+                this.C = this.W / 2.0f;
+                if (Main.this.screen == Main.PLAY) {
+                    if (Main.this.game.completionActive() || (Main.this.game.runtimeCamera != null && Main.this.game.runtimeCamera.opening())) {
+                        Main.this.game.advanceEffectClock(fMin);
+                    } else {
+                        Main.this.game.advanceVisual(fMin);
+                        if (Main.this.game.runtimeCamera != null) {
+                            Main.this.game.runtimeCamera.update(Main.this.game, fMin, Main.this.camera, Main.this.presentationElapsed(Main.this.game) >= 0);
+                        }
+                    }
+                    if (Main.this.game.over) {
+                        Main.this.clearInput();
+                        Main.this.screen = Main.OVER;
+                        Main.this.record();
+                        Main.this.tune("game_end_1");
+                    }
+                    if (Main.this.game.done && !Main.this.game.completionActive()) {
+                        Main.this.clearInput();
+                        Main.this.screen = Main.COMPLETE;
+                    }
+                } else if ((Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT)) {
+                    Main.this.game.clock += fMin;
+                    Main.this.game.visualClock += fMin;
+                    if (Main.this.screen == Main.INTRO) {
+                        Iterator<Game.Rule> it = Main.this.game.rules.iterator();
+                        while (it.hasNext()) {
+                            Game.Rule next = it.next();
+                            if (next.on && next.mode == 't' && Main.this.game.clock >= next.deadline) {
+                                Main.this.game.fire(next, Main.MENU);
+                            }
+                        }
+                    }
+                }
+                if (Main.this.screen == Main.PLAY) {
+                    if (Main.this.game != null && !Main.this.game.done && !Main.this.game.over && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
+                        drawStatusScrimBeyondSafe(canvas);
+                    }
+                } else {
+                    if (!Main.this.showingSisEpilogue()) drawMenuHeaderShade(canvas);
+                }
+                canvas.translate(this.viewport.left, this.viewport.top);
+                canvas.scale(this.unit, this.unit);
+                canvas.clipRect(0.0f, 0.0f, this.W, this.H);
+                this.bounds.clear();
+                this.actions.clear();
+                this.playBindings.clear();
+                this.layoutScreen = Main.this.screen;
+                if (Main.this.screen == Main.PLAY) {
+                    if (Main.this.scene != null && Main.this.scene.nativeTransition(Main.this.game)) {
+                        if (Main.this.game.completionActive() || SisTransitionPalette.deathActive(Main.this.game)) {
+                            bind(GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda2
+                                @Override // java.lang.Runnable
+                                public final void run() {
+                                    // This is a touch binding; its menu action is intentionally empty.
+                                }
+                            });
+                            this.playBindings.set(this.playBindings.size() - Main.PLAY, TouchControls.Action.PAUSE);
+                        }
+                    } else if (Main.this.game.completionActive()) {
+                        drawCompletionOverlay(canvas);
+                    } else if (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening()) {
+                        play(canvas);
+                    } else {
+                        drawOpeningOverlay(canvas);
+                    }
+                } else {
+                    if (Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())
+                        drawSisEpilogue(canvas);
+                    else panels(canvas);
+                }
+                Main.this.syncWorldClock();
+                if (SisMenu.world(Main.this)) Main.this.gl.requestRender();
+                if (Main.this.running && (Main.this.screen == Main.PLAY || Main.this.screen == 0 || Main.this.screen == Main.INTRO || Main.this.screen == Main.SELECT || Main.this.showingSisEpilogue() && !Main.this.game.epilogue.finished())) {
+                    postInvalidateOnAnimation();
+                }
+            }
+        }
+
+        @Override // android.view.View
+        public boolean onTouchEvent(MotionEvent motionEvent) {
+            synchronized (Main.this) {
+                int actionMasked = motionEvent.getActionMasked();
+                if (actionMasked == Main.PAUSE) {
+                    TouchControls.Action actionSpeed = Main.this.controls.speed();
+                    TouchControls.Action actionLook = Main.this.controls.look();
+                    Main.this.controls.releaseTouch();
+                    this.menuTouches.clear();
+                    this.playTouches.clear();
+                    if (Main.this.game != null) {
+                        Main.this.game.cancelTouchTurns();
+                        Main.this.applyHolds(actionSpeed, actionLook);
+                    }
+                    invalidate();
+                    return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                }
+                int actionIndex = motionEvent.getActionIndex();
+                int pointerId = motionEvent.getPointerId(actionIndex);
+                if (this.viewport == null) {
+                    return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                }
+                float fX = this.viewport.x(motionEvent.getX(actionIndex));
+                float fY = this.viewport.y(motionEvent.getY(actionIndex));
+                if (actionMasked == 0 || actionMasked == Main.OPTIONS) {
+                    if (this.layoutScreen == Main.this.screen || Main.this.screen == Main.PLAY) {
+                        for (int size = this.layoutScreen == Main.this.screen ? this.bounds.size() - Main.PLAY : -1; size >= 0; size--) {
+                            RectF rectF = this.bounds.get(size);
+                            if (rectF.contains(fX, fY)) {
+                                if (Main.this.screen == Main.PLAY) {
+                                    TouchControls.Action action = this.playBindings.get(size);
+                                    if (action != null) {
+                                        startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
+                                    }
+                                } else if (actionMasked == 0) {
+                                    this.keyFocus = false;
+                                    this.menuTouches.put(Integer.valueOf(pointerId), new MenuTouch(rectF, Main.this.screen, this.actions.get(size)));
+                                }
+                                invalidate();
+                                return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                            }
+                        }
+                        if (Main.this.screen == Main.PLAY) {
+                            TouchControls.Action actionGesture = TouchControls.gesture(fX, fY, this.W, this.H, this.H - 108.0f, Main.this.game.dirs, Main.this.game.wait);
+                            if (actionGesture != null) {
+                                startPlayTouch(pointerId, actionGesture, fX, fY, motionEvent.getEventTime());
+                            }
+                        }
+                    } else {
+                        return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                    }
+                } else if (actionMasked == Main.INTRO) {
+                    for (int i = Main.MENU; i < motionEvent.getPointerCount(); i += Main.PLAY) {
+                        PlayTouch playTouch = this.playTouches.get(Integer.valueOf(motionEvent.getPointerId(i)));
+                        if (playTouch != null) {
+                            playTouch.track(this.viewport.x(motionEvent.getX(i)), this.viewport.y(motionEvent.getY(i)));
+                        }
+                    }
+                } else if (actionMasked == Main.PLAY || actionMasked == Main.HELP) {
+                    Main.this.releaseInput(pointerId);
+                    PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
+                    if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
+                        playTouchRemove.track(fX, fY);
+                        if (playTouchRemove.tapTurn != null) {
+                            if (TouchControls.shortSideRelease(motionEvent.getEventTime() - playTouchRemove.downMs, playTouchRemove.dragged, playTouchRemove.heldStarted, !(fX < 0.0f || fX >= this.W || fY < 0.0f || fY >= Math.min(this.H, this.H - 108.0f)))) {
+                                Main.this.playPress(pointerId, playTouchRemove.tapTurn);
+                            }
+                        } else if (!TouchControls.delayedSideHold(playTouchRemove.action) && !playTouchRemove.dragged) {
+                            Main.this.playPress(pointerId, playTouchRemove.action);
+                        }
+                    }
+                    if (Main.this.playTouchStream && Main.this.screen == Main.PLAY && Main.this.game != null) {
+                        if (actionMasked == Main.PLAY) {
+                            Main.this.game.finishTouchTurns();
+                        } else {
+                            Main.this.game.finishTouchPointer(pointerId);
+                        }
+                    }
+                    MenuTouch menuTouchRemove = this.menuTouches.remove(Integer.valueOf(pointerId));
+                    if (menuTouchRemove != null && Main.this.screen == menuTouchRemove.screen && menuTouchRemove.bounds.contains(fX, fY)) {
+                        Main.this.sound("select2_1");
+                        menuTouchRemove.action.run();
+                        performClick();
+                    }
+                }
+                invalidate();
+                return Main.NATIVE_OPENING_PREVIEW_BUILD;
+            }
+        }
+
+        @Override // android.view.View
+        public boolean performClick() {
+            return super.performClick();
+        }
+    }
 }

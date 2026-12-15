@@ -79,7 +79,7 @@ final class SisMenu {
         else s.pages.render(c,s.elapsed);
     }
     static boolean world(Main m){
-        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO;
+        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.showingSisEpilogue();
     }
     void selectBack(){
         boolean progress=m.prefs.contains("at");
@@ -106,13 +106,16 @@ final class SisMenu {
         if(last!=0) elapsed+=Math.min(0.1,(now-last)*1e-9);
         last=now;
         if(m.screen!=Main.MENU)splash=false;
-        if(world(m)) {c.drawColor(0x26000008);return;}
+        if(world(m) && m.screen!=Main.INTRO) {c.drawColor(0x26000008);return;}
         final float width=h.getWidth(), tall=h.getHeight();
         boolean next=m.screen==Main.END || m.prefs.getBoolean("master",false);
         if(logo==null || next!=master){
             master=next;
             logo=readLogo(master?"mastlogo":"mainlogo");
         }
+        // The training map is opaque GL geometry. Its tiles must be
+        // submitted behind it, leaving only the instructions on this Canvas.
+        if(m.screen==Main.INTRO)return;
         if(splash){
             if(launched==0)launched=now;
             long age=(now-launched)/1000000L;
@@ -138,10 +141,26 @@ final class SisMenu {
             dismiss();
         }
         logoAlpha=m.screen==Main.MENU?66:40;
+        repeat(c,null,width,tall);
+    }
+
+    void briefingBackground(Scene scene){
+        if(logo==null)return;
+        logoAlpha=66;
+        repeat(null,scene,scene.width,scene.height);
+    }
+
+    void paintTile(Canvas c,int width,int height){
+        dest.set(0,0,width,height);
+        drawLogo(c,logo);
+    }
+
+    private void repeat(Canvas c,Scene scene,float width,float tall){
         // Two staggered rows per repeat. No per-frame scaling allocation or tiled bitmap.
         float lw=Math.min(width*.94f,tall*.50f);
         float lh=lw*65f/167f;
         float gap=Math.max(lh*1.12f,tall*.25f);
+        if(scene!=null)scene.prepareBriefingTile(this,master,Math.round(lw),Math.round(lh));
         double travel=elapsed*Math.min(width,tall)*.18;
         float x=(float)(travel%width),y=(float)(travel%(2*gap));
         for(int j=0;j*gap-y<tall;j++){
@@ -150,8 +169,10 @@ final class SisMenu {
             float first=width*((j&1)==0?.5f:0f)-x-lw*.5f;
             for(float left=first;left<width;left+=width){
                 if(left+lw<=0)continue;
-                dest.set(left,top,left+lw,top+lh);
-                drawLogo(c,logo);
+                if(scene==null) {
+                    dest.set(left,top,left+lw,top+lh);
+                    drawLogo(c,logo);
+                } else scene.drawBriefingTile(Math.round(left),Math.round(top));
             }
         }
     }
