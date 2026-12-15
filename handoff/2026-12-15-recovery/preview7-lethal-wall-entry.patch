@@ -1,0 +1,117 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -1956,10 +1956,16 @@
+             advanceOpeningCamera(camera,selected);
+             if (!camera.opening() && allowStart) startAfterOpening(true);
+         } else {
++            boolean wasDying=dying();
+             boolean firstPlayed=camera!=null && camera.awaitingFirstPlayableWorld()
+-                    && !this.wait && !this.done && !this.over && !dying();
++                    && !this.wait && !this.done && !this.over && !wasDying;
+             worldTick(delta);
+             if (firstPlayed) camera.completeFirstPlayableWorld(this,selected);
++            if (camera!=null && !wasDying && dying()
++                    && this.nativeOpeningTrial!=null && this.nativeOpeningTrial.onFrozenHardWallPose()) {
++                // 26ad8 increments the death orientation on the same callback.
++                camera.advanceDeathCamera(this,selected,(camera.chain.camera.view.f1b4+17)&4095);
++            }
+         }
+     }
+ 
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -30,6 +30,7 @@
+     private final Station[] trail = new Station[64];
+     private final int[] oldCommitted = new int[16];
+     private int retained = 5;
++    private int frozenWallResidual = -1;
+ 
+     static final class Point {
+         final int x;
+@@ -286,8 +287,12 @@
+         return this.retained;
+     }
+ 
++    boolean onFrozenHardWallPose() {
++        return this.frozenWallResidual >= 0;
++    }
++
+     int quarterResidualQ12() {
+-        return this.progress & 4095;
++        return onFrozenHardWallPose() ? this.frozenWallResidual : this.progress & 4095;
+     }
+ 
+     int presentationHeading(Station station) {
+@@ -446,6 +451,8 @@
+ 
+     private void advance(boolean z, boolean settlement, boolean recordedL06) throws NumberFormatException {
+         for (int i = 0; i < 4 && motionAllowed(z) && (!this.game.done || settlement) && !this.game.over; i++) {
++            final int prevProgress = this.progress;
++            final int prevQuarter = this.quarter;
+             this.progress += this.game.currentQ >> 2;
+             while (this.progress >= (this.quarter + 1) * 4096) {
+                 this.quarter++;
+@@ -455,7 +462,15 @@
+                 if (this.quarter == 4) {
+                     this.progress -= 16384;
+                     this.quarter = 0;
+-                    commit(z,recordedL06);
++                    final Point prevStart = this.start, prevDelta = this.delta;
++                    if (commit(z,recordedL06)) {
++                        // 42f60/43a60 stop publishing the fatal microstep.
++                        // Reservation/phase have advanced; the last visible
++                        // point and display fraction are on the former leg.
++                        this.frozenWallResidual = prevProgress - (prevQuarter << 12);
++                        this.pose = prevStart.add(prevDelta.times(prevQuarter))
++                                .add(prevDelta.scale(this.frozenWallResidual));
++                    }
+                     if (this.auditedSquareRing != null) {
+                         this.auditedSquareRing.reserve(this.start, this.delta, this.raw, this.game.face(this.reservation));
+                     }
+@@ -475,13 +490,16 @@
+                     break;
+                 }
+             }
+-            if (this.auditedSquareRing != null) this.auditedSquareRing.residual(this.progress & 4095);
+-        }
+-        this.pose = this.start.add(this.delta.times(this.quarter)).add(this.delta.scale(this.progress - (this.quarter * 4096)));
++            if (this.auditedSquareRing != null) this.auditedSquareRing.residual(quarterResidualQ12());
++        }
++        if (!onFrozenHardWallPose())
++            this.pose = this.start.add(this.delta.times(this.quarter))
++                    .add(this.delta.scale(this.progress - (this.quarter * 4096)));
+         publish();
+     }
+ 
+-    private void commit(boolean z,boolean recordedL06) throws NumberFormatException {
++    private boolean commit(boolean z,boolean recordedL06) throws NumberFormatException {
++        boolean lethalHardWall = false;
+         int i;
+         this.lastConfirmed = this.confirmed;
+         this.confirmed = this.reservation;
+@@ -509,7 +527,10 @@
+         if (this.game.wall(iCoordinate)) {
+             boolean zSolid = this.game.solid(iCoordinate);
+             if (z) {
++                final boolean alreadyDying = this.game.dying();
+                 this.game.nativeOpeningTrialWall(iCoordinate, zSolid);
++                lethalHardWall = zSolid && !alreadyDying && this.game.dying();
++                if (lethalHardWall) this.game.currentQ = 4096; // 42f78; nonfatal speed unchanged
+             }
+             if (zSolid && motionAllowed(z)) {
+                 int[] iArr = this.dirs;
+@@ -549,10 +570,8 @@
+         this.oldCommitted[0] = this.confirmed;
+         publish();
+         if (!recordedL06) this.game.nativeOpeningTrialTarget(this.reservation);
+-        if (!z || this.game.dying()) {
+-            return;
+-        }
+-        this.game.nativeOpeningTrialVisit();
++        if (z && !this.game.dying()) this.game.nativeOpeningTrialVisit();
++        return lethalHardWall;
+     }
+ 
+     /* renamed from: lambda$commit$0$io-monazite-snakes-OriginalLiveOpeningBody, reason: not valid java name */
