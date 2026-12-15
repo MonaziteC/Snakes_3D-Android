@@ -1,0 +1,32 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1372,6 +1372,7 @@
+     /* Accepted 13c DEX reference control flow, not performance qualified (snake). */
+     void snake(Game g, float offsetX, float offsetZ, float presentationFraction) {
+         SceneDexRegs state=new SceneDexRegs(65);
++        state.bodyBandCount=Math.max(0, (g.units - 2) / 2);
+         state.o[60]=this; state.o[61]=g;
+         state.n[62]=Float.floatToRawIntBits(offsetX);
+         state.n[63]=Float.floatToRawIntBits(offsetZ);
+@@ -2990,9 +2991,10 @@
+                 n[8]=(int)(n[48]); o[8]=null;
+                 ((io.monazite.snakes.Scene)o[0]).section(((int[])o[1]), (int)n[2], Float.intBitsToFloat((int)n[3]), Float.intBitsToFloat((int)n[4]), Float.intBitsToFloat((int)n[5]), Float.intBitsToFloat((int)n[6]), Float.intBitsToFloat((int)n[7]), Float.intBitsToFloat((int)n[8]));
+                 o[0]=io.monazite.snakes.SnakeMesh.BODY_F; n[0]=0;
+-                // Full internal bands alternate. The partially consumed final sleeve is bright.
++                // SIS colors even retained stations below the last one. Do not key
++                // the band ordinal to the subframe distance left on the current leg.
+                 int bandColor = (int)n[15];
+-                if (n[44] != 0 && Float.intBitsToFloat((int)n[50]) > Float.intBitsToFloat((int)n[31])) {
++                if (n[44] != 0 && state.bodyBandOrdinal < state.bodyBandCount) {
+                     bandColor = OriginalOpeningMaterial.bodyBandColor(bandColor, state.bodyBandOrdinal++);
+                 }
+                 ((io.monazite.snakes.Scene)o[9]).faceSet(((int[])o[0]), bandColor);
+@@ -6987,7 +6989,7 @@
+         }
+     }
+     private static final class SceneDexRegs {
+-        int bodyBandOrdinal; // Fresh state for each reconstructed legacy snake draw.
++        int bodyBandCount, bodyBandOrdinal; // Fresh state for each reconstructed legacy snake draw.
+         final long[] n;
+         final Object[] o;
+         long retN;
