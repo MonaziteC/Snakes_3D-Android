@@ -1,0 +1,138 @@
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -364,6 +364,68 @@
+         }
+     }
+ 
++    private static final long CURVED_FRAME_NS=OriginalWorldClock.PERIOD_NS;
++    private final int[] curvedFrom=new int[6], curvedTo=new int[6];
++    private int curvedFrameTick=Integer.MIN_VALUE,curveFrameHeading,curveFrameFace,curveFrameMode;
++    private boolean curvedFrameEase;
++    private float bodyOffsetX,bodyOffsetY,bodyOffsetZ;
++
++    // The simulation/collision head stays untouched. Smooth only the camera's
++    // last two committed target samples in the bounded mode-7 chart; retain
++    // native fallback around changed chart/phase, camera or impact. Keep
++    // the freshly submitted turn geometry rather than deferring the input.
++    void presentCurvedFrame(Game game, long ageNs, boolean anotherPresentationOwner) {
++        OriginalView.Fields f=this.chain.camera.view;
++        int mode=this.chain.camera.mode;
++        bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
++        if (!sampledCurvedHead || anotherPresentationOwner || ageNs<0 || (mode!=6&&mode!=7)
++                || game.wait||game.launching||game.bonus||game.training||game.ending
++                || game.dying()||game.done||game.over||game.respawn!=null||game.flip!=0f
++                || game.peek!=0f||f.f1b4!=0||game.hitTint>0f
++                || game.ticks-game.presentationHardWallTick<=2) {
++            curvedFrameTick=Integer.MIN_VALUE;
++            curvedFrameEase=false;
++            return;
++        }
++        int tick=game.ticks,face=face(game),heading=game.heading;
++        if (tick!=curvedFrameTick || heading!=curveFrameHeading
++                || face!=curveFrameFace || mode!=curveFrameMode) {
++            curvedFrameEase=curvedFrameTick!=Integer.MIN_VALUE && tick==curvedFrameTick+1
++                    && face==curveFrameFace && mode==curveFrameMode
++                    && Math.abs(curvedAnchorX-curvedTo[0])<=8192
++                    && Math.abs(curvedAnchorY-curvedTo[1])<=8192
++                    && Math.abs(curvedAnchorZ-curvedTo[2])<=8192;
++            System.arraycopy(curvedTo,0,curvedFrom,0,6);
++            curvedTo[0]=curvedAnchorX;curvedTo[1]=curvedAnchorY;curvedTo[2]=curvedAnchorZ;
++            curvedTo[3]=f.f17c;curvedTo[4]=f.f180;curvedTo[5]=f.f184;
++            curvedFrameTick=tick;curveFrameHeading=heading;curveFrameFace=face;curveFrameMode=mode;
++        }
++        if (!curvedFrameEase) return;
++        long age=Math.min(ageNs,CURVED_FRAME_NS);
++        int x=curveLerp(0,age,false),y=curveLerp(1,age,false),z=curveLerp(2,age,false);
++        curvedView=OriginalView.view108(f,curveLerp(3,age,true),curveLerp(4,age,true),
++                curveLerp(5,age,true),x,y,z);
++        // The camera anchor is the negative of the committed head in world
++        // XYZ. Present the fresh snake shape at the same sample, without
++        // delaying a new orientation, changing collision, or moving the map.
++        bodyOffsetX=(curvedAnchorX-x)/4096f;
++        bodyOffsetY=(curvedAnchorY-y)/4096f;
++        bodyOffsetZ=(curvedAnchorZ-z)/4096f;
++    }
++
++    void translateCurvedBody(float[] v,int from,int end) {
++        if (bodyOffsetX==0f && bodyOffsetY==0f && bodyOffsetZ==0f) return;
++        for (int j=from;j<end;j+=6) {
++            v[j]+=bodyOffsetX;v[j+1]+=bodyOffsetY;v[j+2]+=bodyOffsetZ;
++        }
++    }
++
++    private int curveLerp(int i,long age,boolean angle) {
++        int a=curvedFrom[i], b=curvedTo[i];
++        int d=angle?OriginalView.angleDelta(a,b):b-a;
++        return a+(int)(d*age/CURVED_FRAME_NS);
++    }
++
+     private boolean sampledCurvedHead;
+     private int curvedAnchorX,curvedAnchorY,curvedAnchorZ;
+     private OriginalLiveOpeningBody displayAngleOwner;
+@@ -441,10 +503,6 @@
+         int i2 = -columnOrigin(iArr, 4, iBodyY, iZTranslation);
+         int i3 = -columnOrigin(iArr, 8, iBodyY, iZTranslation);
+         this.curvedAnchorX=i;this.curvedAnchorY=i2;this.curvedAnchorZ=i3;
+-        OriginalView.Fields fields = this.chain.camera.view;
+-        if (i != fields.f168 || i2 != fields.f16c || i3 != fields.f170) {
+-            this.curvedView = OriginalView.view108(fields, fields.f180, i, i2, i3);
+-        }
+     }
+ 
+     private static int columnOrigin(int[] iArr, int i, int i2, int i3) {
+@@ -555,6 +613,10 @@
+         float f;
+         int[] iArr = this.chain.camera.projection88;
+         OriginalView.Fields fields=this.chain.camera.view;
++        // Only build a committed curve view if a display view was not already built.
++        if (this.curvedView==null && this.sampledCurvedHead && (curvedAnchorX!=fields.f168
++                ||curvedAnchorY!=fields.f16c||curvedAnchorZ!=fields.f170))
++            this.curvedView=OriginalView.view108(fields,fields.f180,curvedAnchorX,curvedAnchorY,curvedAnchorZ);
+         boolean synthesized=this.curvedView!=null||this.renderYawActive;
+         int[] v=null;
+         if(display!=null&&display.owner!=null){
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1299,6 +1299,8 @@
+         if (this.rigidSnakeColumns) this.original.endCell();
+     }
+ 
++    private long worldPresentationNs;
++    private boolean legacyCurvePresentation;
+     private final OriginalLiveOpeningBody.DisplaySample auditedDisplay =
+             new OriginalLiveOpeningBody.DisplaySample();
+ 
+@@ -3461,6 +3463,8 @@
+             case 68: {
+                 o[2]=((io.monazite.snakes.Scene)o[13]).host; n[2]=0;
+                 retN=((io.monazite.snakes.Main)o[2]).presentationElapsed(((io.monazite.snakes.Game)o[0]));
++                this.worldPresentationNs=retN;
++                this.legacyCurvePresentation=n[1]!=0;
+                 n[2]=retN; o[2]=null;
+                 OriginalLiveOpeningBody owned=((Game)o[0]).nativeOpeningBody();
+                 if(owned!=null)owned.sampleDisplay(this.auditedDisplay,retN);
+@@ -4340,6 +4344,8 @@
+                 o[2]=((io.monazite.snakes.Scene)o[13]).originalCanvas; n[2]=0;
+                 o[3]=((io.monazite.snakes.Scene)o[13]).vp; n[3]=0;
+                 o[4]=((io.monazite.snakes.Scene)o[13]).view; n[4]=0;
++                ((RuntimeCamera)o[1]).presentCurvedFrame((Game)o[0],this.worldPresentationNs,
++                        this.legacyCurvePresentation||this.auditedDisplay.owner!=null);
+                 ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
+                 if(this.auditedDisplay.owner!=null)
+                     ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
+@@ -6481,7 +6487,14 @@
+             case 7026: {
+                 n[10]=(int)(n[33]); o[10]=null;
+                 n[4]=(int)(n[65]); o[4]=null;
+-                ((io.monazite.snakes.Scene)o[13]).snake(((io.monazite.snakes.Game)o[0]), Float.intBitsToFloat((int)n[15]), Float.intBitsToFloat((int)n[10]), Float.intBitsToFloat((int)n[4]));
++                Scene scene=(Scene)o[13];
++                int solid=scene.count, edges=scene.lineCount, ribs=scene.ribCount;
++                scene.snake((Game)o[0],Float.intBitsToFloat((int)n[15]),Float.intBitsToFloat((int)n[10]),Float.intBitsToFloat((int)n[4]));
++                if (scene.original!=null) {
++                    scene.original.translateCurvedBody(scene.data,solid,scene.count);
++                    scene.original.translateCurvedBody(scene.lines,edges,scene.lineCount);
++                    scene.original.translateCurvedBody(scene.ribData,ribs,scene.ribCount);
++                }
+                 n[12]=(int)(2L); o[12]=null;
+                 pc2=7148; continue;
+             }
