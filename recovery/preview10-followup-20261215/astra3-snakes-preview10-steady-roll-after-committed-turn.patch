@@ -1,0 +1,81 @@
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -381,7 +381,7 @@
+     private static final long CURVED_FRAME_NS=OriginalWorldClock.PERIOD_NS;
+     private final int[] curvedFrom=new int[6], curvedTo=new int[6];
+     private int curvedFrameTick=Integer.MIN_VALUE,curveFrameHeading,curveFrameFace,curveFrameMode;
+-    private boolean curvedFrameEase;
++    private boolean curvedFrameEase,curvedSteadyRoll;
+     private float bodyOffsetX,bodyOffsetY,bodyOffsetZ;
+     final LiveTurnDisplay liveTurnDisplay=new LiveTurnDisplay();
+ 
+@@ -465,12 +465,26 @@
+             System.arraycopy(curvedTo,0,curvedFrom,0,6);
+             curvedTo[0]=curvedAnchorX;curvedTo[1]=curvedAnchorY;curvedTo[2]=curvedAnchorZ;
+             curvedTo[3]=f.f17c;curvedTo[4]=f.f180;curvedTo[5]=f.f184;
++            // Only the slowly changing terrain tilt of an already straight,
++            // same-face native leg participates. Keep turn and signed-apron
++            // phase/admission unmodified.
++            OriginalLiveOpeningBody owner=game.nativeOpeningBody();
++            curvedSteadyRoll=ordinaryRoute && terrain.mode==7 && curvedFrameEase
++                    && owner!=null && !owner.inputPending() && heading==curveFrameHeading
++                    && curvedFrom[3]==curvedTo[3] && curvedFrom[4]==curvedTo[4];
++            if(curvedSteadyRoll) {
++                SignedTurnRenderRing ring=owner.sameFaceTurnRenderRing();
++                if(ring!=null && ring.headAngles(owner.progressQ14())!=null)curvedSteadyRoll=false;
++            }
++            curvedSteadyRoll&=Math.abs(OriginalView.angleDelta(curvedFrom[5],curvedTo[5]))<=24;
+             curvedFrameTick=tick;curveFrameHeading=heading;curveFrameFace=face;curveFrameMode=mode;
+         }
+         if (!curvedFrameEase) return;
+         long age=Math.min(ageNs,CURVED_FRAME_NS);
+         int x=curveLerp(0,age,false),y=curveLerp(1,age,false),z=curveLerp(2,age,false);
+-        curvedView=OriginalView.view108(f,curveLerp(3,age,true),curveLerp(4,age,true),
++        if(curvedSteadyRoll)
++            curvedView=OriginalView.steadyTerrainRoll(f,curvedFrom,curvedTo,age,CURVED_FRAME_NS,x,y,z);
++        else curvedView=OriginalView.view108(f,curveLerp(3,age,true),curveLerp(4,age,true),
+                 curveLerp(5,age,true),x,y,z);
+         // The camera anchor is the negative of the committed head in world
+         // XYZ. Present the fresh snake shape at the same sample, without
+--- a/src/io/monazite/snakes/OriginalView.java
++++ b/src/io/monazite/snakes/OriginalView.java
+@@ -101,7 +101,38 @@
+     }
+ 
+     static int[] view108(Fields fields, int pitch,int yaw,int roll,int i2,int i3,int i4) {
+-        int[] iArrCompose = compose(compose(translation(i2, i3, i4), compose(rotation(fields,pitch,yaw,roll), translation(0, 0, fields.f1a8))), translation(0, 0, fields.f178));
++        return viewWithRotation(fields,rotation(fields,pitch,yaw,roll),i2,i3,i4);
++    }
++
++    private static int[] betweenTerrainRolls(int from,int to,double u) {
++        int c0=OriginalIntro.trig(from,true),s0=OriginalIntro.trig(from,false);
++        int c1=OriginalIntro.trig(to,true),s1=OriginalIntro.trig(to,false);
++        int c=c0,s=s0;
++        if(c0!=c1||s0!=s1) {
++            // Interpolate the endpoint radius as well as its direction, so
++            // native Q12 endpoint rounding is preserved exactly. Renormalize
++            // the pair, rather than shrinking/shearing the camera basis.
++            double cs=c0+(c1-c0)*u,ss=s0+(s1-s0)*u;
++            double a=Math.sqrt((double)c0*c0+(double)s0*s0);
++            double b=Math.sqrt((double)c1*c1+(double)s1*s1);
++            double d=Math.sqrt(cs*cs+ss*ss);
++            double norm=d==0?1:(a+(b-a)*u)/d;
++            c=(int)Math.round(cs*norm);s=(int)Math.round(ss*norm);
++        }
++        return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};
++    }
++
++    static int[] steadyTerrainRoll(Fields f,int[] a,int[] b,long sub,long span,int x,int y,int z) {
++        if(sub<=0||sub>=span||a[5]==b[5])
++            return view108(f,a[3],a[4],sub>=span?b[5]:a[5],x,y,z);
++        int[] m=betweenTerrainRolls(a[5]+f.f1b8,b[5]+f.f1b8,(double)sub/span);
++        if(a[4]!=0||f.f1b4!=0) m=compose(m,ry(a[4]+f.f1b4));
++        if(a[3]!=0||f.f1b0!=0) m=compose(m,rx(a[3]+f.f1b0));
++        return viewWithRotation(f,m,x,y,z);
++    }
++
++    private static int[] viewWithRotation(Fields fields,int[] rotation,int i2,int i3,int i4) {
++        int[] iArrCompose = compose(compose(translation(i2, i3, i4), compose(rotation, translation(0, 0, fields.f1a8))), translation(0, 0, fields.f178));
+         int[] iArrIdentity = identity();
+         if (fields.f198 != 0) {
+             iArrIdentity = compose(iArrIdentity, rz(fields.f198));

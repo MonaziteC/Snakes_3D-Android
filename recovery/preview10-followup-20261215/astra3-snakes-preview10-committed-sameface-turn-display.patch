@@ -1,0 +1,226 @@
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -288,8 +288,14 @@
+     int progressQ14() {
+         return this.progress;
+     }
+ 
++    // Same reserved leg only; for a read-only renderer sample.
++    Point turnPresentationPoint(int progressQ14) {
++        int q=progressQ14>>12;
++        return start.add(delta.times(q)).add(delta.scale(progressQ14&4095));
++    }
++
+     int headingRaw() {
+         return this.raw;
+     }
+ 
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -382,8 +382,9 @@
+     private final int[] curvedFrom=new int[6], curvedTo=new int[6];
+     private int curvedFrameTick=Integer.MIN_VALUE,curveFrameHeading,curveFrameFace,curveFrameMode;
+     private boolean curvedFrameEase;
+     private float bodyOffsetX,bodyOffsetY,bodyOffsetZ;
++    final LiveTurnDisplay liveTurnDisplay=new LiveTurnDisplay();
+ 
+     private OriginalLiveOpeningBody flatDisplayOwner;
+     private int flatDisplayTick=Integer.MIN_VALUE,flatDisplayMode;
+     private int flatFromX,flatFromZ,flatToX,flatToY,flatToZ;
+@@ -432,8 +433,9 @@
+             boolean ordinaryRoute) {
+         OriginalView.Fields f=this.chain.camera.view;
+         int mode=this.chain.camera.mode;
+         bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
++        liveTurnDisplay.clear();
+         flatViewShiftX=flatViewShiftZ=0f;
+         if (this.terrain.mode==2) {
+             presentNativeFlat(game,ageNs,anotherPresentationOwner||!ordinaryRoute,mode);
+             return;
+@@ -475,8 +477,10 @@
+         // delaying a new orientation, changing collision, or moving the map.
+         bodyOffsetX=(curvedAnchorX-x)/4096f;
+         bodyOffsetY=(curvedAnchorY-y)/4096f;
+         bodyOffsetZ=(curvedAnchorZ-z)/4096f;
++        if(ordinaryRoute && this.terrain.mode==7 && mode==6)
++            liveTurnDisplay.prepare(game,age);
+     }
+ 
+     private final int[] apronCameraColumn=new int[16];
+ 
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1248,8 +1248,14 @@
+             }
+         }
+         SignedTurnRenderRing turn=originalLiveOpeningBody.sameFaceTurnRenderRing();
+         if(turn!=null) {
++            LiveTurnDisplay sample=this.original.liveTurnDisplay;
++            if(sample.section(originalLiveOpeningBody,turn,i2)) {
++                chartSnakeSection(iArr,i,game,pointPose,sample.px,sample.py,sample.pz,
++                        sample.ex,sample.ey,true);
++                return;
++            }
+             if(i2==0) {
+                 OriginalLiveOpeningBody.Point e=turn.headAngles(originalLiveOpeningBody.progressQ14());
+                 if(e!=null) {
+                     chartSnakeSection(iArr,i,game,pointPose,pointPose,e,true);
+@@ -1309,15 +1315,20 @@
+     }
+     private void chartSnakeSection(int[] mesh, int offset, Game game,
+             OriginalLiveOpeningBody.Point head, OriginalLiveOpeningBody.Point point,
+             OriginalLiveOpeningBody.Point euler, boolean hexMeshAxes) {
++        chartSnakeSection(mesh,offset,game,head,point.x,point.y,point.z,euler.x,euler.y,hexMeshAxes);
++    }
++
++    private void chartSnakeSection(int[] mesh,int offset,Game game,OriginalLiveOpeningBody.Point head,
++            int px,int py,int pz,int pitch,int yaw,boolean hexMeshAxes) {
+         int sign = RuntimeCamera.faceNormal(this.activeFace);
+-        float x = liveChartOffset(game, point.x - head.x);
+-        float z = liveChartOffsetZ(game, point.z - head.z);
++        float x = liveChartOffset(game, px - head.x);
++        float z = liveChartOffsetZ(game, pz - head.z);
+         // 3ee84-3f0c0 / 3f67c-3f784: native Ry(-yaw) * Rx(-pitch) * 1/4.
+         // Native trig masks to 4096, keeping signed-angle aliases identical.
+-        int cy=OriginalIntro.trig(-euler.y,true), sy=OriginalIntro.trig(-euler.y,false);
+-        int cx=OriginalIntro.trig(-euler.x,true), sx=OriginalIntro.trig(-euler.x,false);
++        int cy=OriginalIntro.trig(-yaw,true), sy=OriginalIntro.trig(-yaw,false);
++        int cx=OriginalIntro.trig(-pitch,true), sx=OriginalIntro.trig(-pitch,false);
+         int m00=cy>>2, m01=(sy*sx)>>14, m02=(sy*cx)>>14;
+         int m11=cx>>2, m12=(-sx)>>2;
+         int m20=(-sy)>>2, m21=(cy*sx)>>14, m22=(cy*cx)>>14;
+         if (this.rigidSnakeColumns) this.original.beginCell(x,z);
+@@ -1327,9 +1338,9 @@
+             // Switching just the warped samples to the square renderer's
+             // axes would turn the five-point connector inside out.
+             if (hexMeshAxes) { vx=-vx; vy=-vy; }
+             this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)/8192f;
+-            this.part[o+1]=sign*(point.y+((m11*vy+m12*vz)>>12))/8192f;
++            this.part[o+1]=sign*(py+((m11*vy+m12*vz)>>12))/8192f;
+             this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)/8192f;
+             if (this.rigidSnakeColumns) {
+                 project(this.part[o],this.part[o+1],this.part[o+2]);
+                 System.arraycopy(this.projected,0,this.snakePartWorld,o,3);
+--- a/src/io/monazite/snakes/SignedTurnRenderRing.java
++++ b/src/io/monazite/snakes/SignedTurnRenderRing.java
+@@ -126,8 +126,22 @@
+     }
+     void micro(int cursor,int phase,int residual) {
+         if(spline!=null)spline.micro(slots,cursor,phase,residual);
+     }
++    boolean presentNext(Slot[] out,int cursor,int from,int speed) {
++        if(spline==null||speed<=0||from+4*speed>=16384)return false;
++        System.arraycopy(slots,0,out,0,64);
++        int p=from,phase=p>>12;
++        for(int j=0;j<4;j++) {
++            p+=speed;
++            while(p>=(phase+1)*4096) {
++                cursor=(cursor+1)&63;
++                spline.quarter(out,cursor,++phase);
++            }
++            spline.micro(out,cursor,phase,p&4095);
++        }
++        return true;
++    }
+     Point headAngles(int progress) {
+         if(spline==null)return null;
+         Vec e=headEuler.add(headTurn.scale(progress));
+         return new Point(e.x,e.y,e.z);
+--- /dev/null
++++ b/src/io/monazite/snakes/LiveTurnDisplay.java
+@@ -0,0 +1,95 @@
++package io.monazite.snakes;
++
++import io.monazite.snakes.OriginalLiveOpeningBody.Point;
++import io.monazite.snakes.SignedApronSplineQ12.Slot;
++
++/** Body shape inside the same composed camera frame, never a second movement owner. */
++final class LiveTurnDisplay {
++    private static final long PERIOD=OriginalWorldClock.PERIOD_NS;
++    private final Slot[] scratch=new Slot[64];
++    private OriginalLiveOpeningBody cached, owner;
++    private SignedTurnRenderRing cachedRing;
++    private int tick=Integer.MIN_VALUE,from,to,cursor,nextCursor;
++    private Point head0,head1,euler0,euler1;
++    private boolean ok;
++    private long elapsed,span;
++    private OriginalLiveOpeningBody entryOwner;
++    private SignedTurnRenderRing entryRing;
++    private int entryFrom,entryTo,entryTick;
++    private long entryAge;
++    private int[] sections;
++    private long resolved,usable;
++    int px,py,pz,ex,ey,ez;
++
++    void clear() { owner=null; }
++    void prepare(Game game,long age) {
++        OriginalLiveOpeningBody b=game.nativeOpeningBody();
++        if(b==null || age<=0 || b.onFrozenHardWallPose() || game.boost||game.brake||
++                b.inputPending() || !game.onMap(b.committedCell()) || !game.onMap(b.reservedCell()) ||
++                b.sourceFace()!=b.reservedFace() || game.gap(b.reservedCell()) || game.wall(b.reservedCell()))return;
++        SignedTurnRenderRing r=b.sameFaceTurnRenderRing();
++        if(r==null)return;
++        if(cached!=b || tick!=game.ticks || cachedRing!=r) {
++            cached=b;cachedRing=r;tick=game.ticks;ok=false;
++            from=b.progressQ14();cursor=b.ringCursor();
++            int q=game.currentQ;
++            q+=q>=game.targetQ?-Math.max(250,(q-4096)>>4):512;
++            int speed=q>>2;
++            to=from+4*speed;
++            if(!r.presentNext(scratch,cursor,from,speed))return;
++            nextCursor=(cursor+(to>>12)-(from>>12))&63;
++            head0=b.pose();head1=b.turnPresentationPoint(to);
++            euler0=r.headAngles(from);euler1=r.headAngles(to);
++            if(sections==null)sections=new int[64*12];
++            resolved=usable=0;
++            ok=true;
++        }
++        if(!ok)return;
++        if(entryOwner!=b || entryRing!=r || entryFrom!=b.committedCell() || entryTo!=b.reservedCell()) {
++            entryOwner=b;entryRing=r;entryFrom=b.committedCell();entryTo=b.reservedCell();entryTick=tick;
++            // The first visible committed turn keeps its stock pose. Catch
++            // up smoothly inside this same beat, not an extra beat of delay.
++            entryAge=from<4096?Math.min(age,8_333_334L):0L;
++        }
++        long a=entryTick==tick?entryAge:0L;
++        elapsed=Math.min(PERIOD,age)-a;
++        if(elapsed<=0)return;
++        span=PERIOD-a;
++        owner=b;
++    }
++    private int mix(int a,int b) { return a+(int)((b-a)*elapsed/span); }
++    private int angle(int a,int b) { return a+(int)(OriginalView.angleDelta(a,b)*elapsed/span); }
++    boolean section(OriginalLiveOpeningBody b,SignedTurnRenderRing r,int back) {
++        if(owner!=b)return false;
++        if(back==0) {
++            // Head pivot is the same one already used to compose this frame's
++            // terrain view. Sample its and the following sleeve's local shape
++            // at the same phase, in that established chart.
++            px=head0.x;py=head0.y;pz=head0.z;
++            ex=angle(euler0.x,euler1.x);ey=angle(euler0.y,euler1.y);ez=angle(euler0.z,euler1.z);
++            return true;
++        }
++        long bit=1L<<back;
++        int j=back*12;
++        if((resolved&bit)==0) {
++            resolved|=bit;
++            Slot a=r.slot(cursor,back),c=scratch[(nextCursor-back)&63];
++            if(a==null||c==null)return false;
++            Point u=SignedApronRenderRing.center(a,from&4095),v=SignedApronRenderRing.center(c,to&4095);
++            Point a0=SignedApronRenderRing.angles(a,from&4095),a1=SignedApronRenderRing.angles(c,to&4095);
++            sections[j]=u.x-head0.x;sections[j+1]=u.y;sections[j+2]=u.z-head0.z;
++            sections[j+3]=v.x-head1.x;sections[j+4]=v.y;sections[j+5]=v.z-head1.z;
++            sections[j+6]=a0.x;sections[j+7]=a0.y;sections[j+8]=a0.z;
++            sections[j+9]=a1.x;sections[j+10]=a1.y;sections[j+11]=a1.z;
++            usable|=bit;
++        }
++        if((usable&bit)==0)return false;
++        px=head0.x+mix(sections[j],sections[j+3]);
++        py=mix(sections[j+1],sections[j+4]);
++        pz=head0.z+mix(sections[j+2],sections[j+5]);
++        ex=angle(sections[j+6],sections[j+9]);
++        ey=angle(sections[j+7],sections[j+10]);
++        ez=angle(sections[j+8],sections[j+11]);
++        return true;
++    }
++}
