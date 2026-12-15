@@ -28,6 +28,8 @@ apply_delta "$here/flat-hex-turn-frames.patch"
 verify_sources flat-turns 1157c9a0ba11295264f74cdbd3740c24ac1f177e66428d5935df78398a8c47c6
 apply_delta "$here/curved-edge-frames.patch"
 verify_sources curved-edge 1f0c83a37a1c1f8c965277dcf941efffb76afea26e2ebe9b71adbf756c12eab9
+apply_delta "$here/campaign-frames.patch"
+verify_sources campaign-frames 54295f2d148ef2dcb0afd36e44d86c7a2f854bfdddcbbc0971a8232a3069a802
 sed -e 's/versionCode="23"/versionCode="24"/' -e 's/0.13-recovery-preview9/0.13-recovery-preview10/' AndroidManifest-preview9.xml > AndroidManifest.xml
 cp -RL "$repo/assets" "$repo/res" .
 if [[ ${2:-} == --test ]]; then
@@ -35,7 +37,8 @@ if [[ ${2:-} == --test ]]; then
     mkdir classes host
     find src -name '*.java' | LC_ALL=C sort > sources
     java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -source 8 -target 8 -cp "$jar" -d classes @sources
-    java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -cp "classes:$jar" -d host "$here/TurnReplay.java" "$here/FlipReplay.java"
+    java -XX:ActiveProcessorCount=4 -m jdk.compiler/com.sun.tools.javac.Main -cp "classes:$jar" -d host "$here/TurnReplay.java" "$here/FlipReplay.java" "$here/CampaignFrames.java"
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.TurnReplay
     java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.FlipReplay
+    java -Xmx512m -Dverify=true -cp "host:classes:$jar" io.monazite.snakes.CampaignFrames
 fi
