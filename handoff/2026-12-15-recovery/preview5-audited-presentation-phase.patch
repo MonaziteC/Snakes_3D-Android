@@ -1,0 +1,373 @@
+diff --git a/src/io/monazite/snakes/OriginalMode3RenderRing.java b/src/io/monazite/snakes/OriginalMode3RenderRing.java
+--- a/src/io/monazite/snakes/OriginalMode3RenderRing.java
++++ b/src/io/monazite/snakes/OriginalMode3RenderRing.java
+@@ -27,6 +27,20 @@
+             history[i]=new Record(s.point,s.quarterDelta,angle,ZERO);
+         }
+     }
++    OriginalMode3RenderRing() {}
++
++    // Records and Points are immutable. The renderer gets private slot
++    // arrays, so neither a prospective quarter nor an interpolated residual
++    // can become a committed ring entry or alter the held-input route.
++    void copyFrom(OriginalMode3RenderRing r) {
++        System.arraycopy(r.history,0,this.history,0,this.history.length);
++        System.arraycopy(r.smoothed,0,this.smoothed,0,this.smoothed.length);
++        System.arraycopy(r.source,0,this.source,0,this.source.length);
++        this.cursor=r.cursor; this.phase=r.phase; this.heading=r.heading;
++        this.easing=r.easing; this.step=r.step; this.angle=r.angle;
++        this.angleStep=r.angleStep;
++    }
++
+     private static Point sub(Point a,Point b){return new Point(a.x-b.x,a.y-b.y,a.z-b.z);}
+     private static Point shr(Point a,int n){return new Point(a.x>>n,a.y>>n,a.z>>n);}
+     private static int arc(int d){return d>2048?d-4096:d< -2048?d+4096:d;}
+diff --git a/src/io/monazite/snakes/OriginalLiveOpeningBody.java b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -135,6 +135,103 @@
+ 
+     OriginalMode3RenderRing auditedSquareRing() { return this.auditedSquareRing; }
+ 
++    // Presentation can look at the already-authorized movement, never run
++    // a second world update. No visits, scores, input latching or counters.
++    static final class DisplaySample {
++        private static final long TICK_NS = OriginalWorldClock.PERIOD_NS;
++        final OriginalMode3RenderRing scratch = new OriginalMode3RenderRing();
++        OriginalLiveOpeningBody owner;
++        OriginalMode3RenderRing ring;
++        Point pose;
++        int residual;
++        long stamp;
++    }
++
++    void sampleDisplay(DisplaySample out, long elapsedNs) {
++        Game g=this.game;
++        if (elapsedNs<0 || this.auditedSquareRing==null || !this.playable ||
++                g.runtimeCamera==null || g.runtimeCamera.opening() ||
++                g.runtimeCamera.awaitingFirstPlayableWorld() || g.wait || g.training ||
++                g.launching || g.ending || g.dying() || g.done || g.over ||
++                g.respawn!=null || g.time<=1f/Game.HZ) return;
++        out.owner=this; out.ring=this.auditedSquareRing; out.pose=this.pose;
++        out.residual=quarterResidualQ12();
++        out.stamp=(long)g.ticks*DisplaySample.TICK_NS+Math.min(elapsedNs,DisplaySample.TICK_NS);
++        // Signed off-board reservations are still real, already decided
++        // edge/underside segments (their station chart uses an exterior
++        // cell). Interpolate that segment; do not extrapolate an unknown
++        // wrap/contact/landing past its terminal station.
++        if (elapsedNs==0 || Math.abs(this.delta.x)+Math.abs(this.delta.y)+Math.abs(this.delta.z)>2048)
++            return;
++
++        int q=g.currentQ;
++        boolean fueled=g.bonus||g.fuel>0f;
++        if (g.boost&&fueled) q=Math.min(12288,q+512);
++        else {
++            int target=g.brake&&fueled?2048:g.targetQ;
++            q+=q>=target?-Math.max(250,(q-4096)>>4):512;
++        }
++        int advance=(q>>2)*4;
++        // This evaluator can consume at most one future reservation.
++        if(advance<=0 || advance>=16384) return;
++        advance=(int)(advance*Math.min(elapsedNs,DisplaySample.TICK_NS)/DisplaySample.TICK_NS);
++        if(advance==0)return;
++
++        int phase=this.progress+advance, qr=this.quarter;
++        Point nextStart=this.start, nextDelta=this.delta;
++        int nextRaw=this.targetRaw;
++        int nextCell=-1;
++        if(phase>=16384) {
++            // Follow only the same deterministic part of commit() at an
++            // ordinary open landing. The outside chart forces raw forward,
++            // while the inside chart accepts a pending native-domain turn.
++            boolean inside=g.onMap(this.reservation);
++            if(!inside) nextRaw=this.raw;
++            else if(g.queue!=0&&!inputPending()) nextRaw=rotated(this.raw,g.queue);
++            if((inside&&!g.gap(this.reservation))||(!inside&&g.edgeMode())) {
++                int landing=next(this.reservation,nextRaw);
++                int distance=Math.abs(g.gridX(landing)-g.gridX(this.reservation))+
++                        Math.abs(g.gridZ(landing)-g.gridZ(this.reservation));
++                boolean sameFace=g.face(landing)==g.face(this.reservation);
++                // Outside the signed square apron there is no terrain/
++                // collectible/RNG interaction. Its face turn is a single
++                // native, coincident-coordinate edge leg.
++                boolean apron=g.edgeMode() && !g.onMap(landing) &&
++                        ((sameFace && distance==1) || (!inside && !sameFace && distance==0));
++                if(apron || (sameFace && distance==1 && plainDisplayLanding(landing)))
++                    nextCell=landing;
++            }
++            // Never predict a wall retry, pickup, gap or periodic chart wrap.
++            if(nextCell<0) phase=16383;
++        }
++        if(phase==this.progress)return;
++        OriginalMode3RenderRing visual=out.scratch;
++        visual.copyFrom(this.auditedSquareRing);
++        while(phase>=(qr+1)*4096) {
++            qr++;
++            visual.quarter(nextStart.add(nextDelta.times(qr)));
++            if(qr==4) {
++                phase-=16384; qr=0;
++                nextStart=chart(this.reservation);
++                nextDelta=stepBetween(this.reservation,nextCell);
++                visual.reserve(nextStart,nextDelta,nextRaw,g.face(nextCell));
++            }
++        }
++        out.residual=phase&4095;
++        visual.residual(out.residual);
++        out.pose=nextStart.add(nextDelta.times(qr)).add(nextDelta.scale(out.residual));
++        out.ring=visual;
++    }
++
++
++    private boolean plainDisplayLanding(int cell) {
++        Game g=this.game;
++        if(!g.onMap(cell)||g.gap(cell)||g.wall(cell)||g.tile(cell)==4||g.tile(cell)==15||
++                g.active(cell)!=null||g.foes.contains(cell)) return false;
++        for(int i=0;i<g.drops.size();i++)if(g.drops.get(i).pos==cell)return false;
++        return true;
++    }
++
+     int committedCell() {
+         return this.confirmed;
+     }
+diff --git a/src/io/monazite/snakes/OriginalView.java b/src/io/monazite/snakes/OriginalView.java
+--- a/src/io/monazite/snakes/OriginalView.java
++++ b/src/io/monazite/snakes/OriginalView.java
+@@ -78,14 +78,14 @@
+     }
+ 
+     private static int[] rotation(Fields fields, int i) {
+-        int[] iArrIdentity = identity();
+-        if (fields.f184 != 0 || fields.f1b8 != 0) {
+-            iArrIdentity = compose(iArrIdentity, rz(fields.f184 + fields.f1b8));
+-        }
+-        if (i != 0 || fields.f1b4 != 0) {
+-            iArrIdentity = compose(iArrIdentity, ry(i + fields.f1b4));
+-        }
+-        return (fields.f17c == 0 && fields.f1b0 == 0) ? iArrIdentity : compose(iArrIdentity, rx(fields.f17c + fields.f1b0));
++        return rotation(fields,fields.f17c,i,fields.f184);
++    }
++
++    private static int[] rotation(Fields fields,int pitch,int yaw,int roll) {
++        int[] matrix=identity();
++        if(roll!=0||fields.f1b8!=0)matrix=compose(matrix,rz(roll+fields.f1b8));
++        if(yaw!=0||fields.f1b4!=0)matrix=compose(matrix,ry(yaw+fields.f1b4));
++        return (pitch==0&&fields.f1b0==0)?matrix:compose(matrix,rx(pitch+fields.f1b0));
+     }
+ 
+     public static int[] view108(Fields fields) {
+@@ -97,7 +97,11 @@
+     }
+ 
+     static int[] view108(Fields fields, int i, int i2, int i3, int i4) {
+-        int[] iArrCompose = compose(compose(translation(i2, i3, i4), compose(rotation(fields, i), translation(0, 0, fields.f1a8))), translation(0, 0, fields.f178));
++        return view108(fields, fields.f17c, i, fields.f184, i2, i3, i4);
++    }
++
++    static int[] view108(Fields fields, int pitch,int yaw,int roll,int i2,int i3,int i4) {
++        int[] iArrCompose = compose(compose(translation(i2, i3, i4), compose(rotation(fields,pitch,yaw,roll), translation(0, 0, fields.f1a8))), translation(0, 0, fields.f178));
+         int[] iArrIdentity = identity();
+         if (fields.f198 != 0) {
+             iArrIdentity = compose(iArrIdentity, rz(fields.f198));
+diff --git a/src/io/monazite/snakes/RuntimeCamera.java b/src/io/monazite/snakes/RuntimeCamera.java
+--- a/src/io/monazite/snakes/RuntimeCamera.java
++++ b/src/io/monazite/snakes/RuntimeCamera.java
+@@ -338,6 +338,7 @@
+ 
+     void beginGeometryAt(float f, float f2) {
+         this.curvedView = null;
++        this.sampledCurvedHead = false;
+         this.geometryX = f;
+         this.geometryZ = f2;
+         endCell();
+@@ -359,7 +360,73 @@
+         }
+     }
+ 
++    private boolean sampledCurvedHead;
++    private int curvedAnchorX,curvedAnchorY,curvedAnchorZ;
++    private OriginalLiveOpeningBody displayAngleOwner;
++    private final int[] displayAngleFrom=new int[3],displayAngleTo=new int[3],displayAngles=new int[3];
++    private int displayAngleMode,displayAngleSelection;
++    private long displayAngleStart,displayAngleStamp;
++    private static final long DISPLAY_EASE_NS=OriginalWorldClock.PERIOD_NS;
++
++    private void sampleDisplayAngles(OriginalLiveOpeningBody.DisplaySample frame,OriginalView.Fields f) {
++        long stamp=frame.stamp;
++        int a=f.f17c,b=f.f180,c=f.f184;
++        if(displayAngleOwner!=frame.owner || displayAngleMode!=this.chain.camera.mode ||
++                displayAngleSelection!=this.selection || stamp<displayAngleStamp) {
++            displayAngleOwner=frame.owner;
++            displayAngleMode=this.chain.camera.mode;
++            displayAngleSelection=this.selection;
++            displayAngleStart=stamp;
++            displayAngleFrom[0]=displayAngleTo[0]=a;
++            displayAngleFrom[1]=displayAngleTo[1]=b;
++            displayAngleFrom[2]=displayAngleTo[2]=c;
++        }
++        long age=Math.min(DISPLAY_EASE_NS,Math.max(0L,stamp-displayAngleStart));
++        for(int i=0;i<3;i++)displayAngles[i]=displayAngleFrom[i]+
++                (int)(OriginalView.angleDelta(displayAngleFrom[i],displayAngleTo[i])*age/DISPLAY_EASE_NS);
++        if(a!=displayAngleTo[0] || b!=displayAngleTo[1] || c!=displayAngleTo[2]) {
++            // Camera targets still come from the native clock. A change in
++            // the HUD's latest target does not teleport a display frame.
++            System.arraycopy(displayAngles,0,displayAngleFrom,0,3);
++            displayAngleTo[0]=a; displayAngleTo[1]=b; displayAngleTo[2]=c;
++            displayAngleStart=stamp;
++        }
++        displayAngleStamp=stamp;
++    }
++    private final int[] displayColumn = new int[16];
++
++    // Reconcile the HUD's previous camera world sample with the very same
++    // display pose used by the snake. Only this frame's matrix translation
++    // changes; no camera accumulator/yaw, terrain origin or simulation state.
++    void alignDisplayBody(OriginalLiveOpeningBody.DisplaySample frame, float[] vp, float[] modelView) {
++        OriginalLiveOpeningBody.Point p=frame.pose;
++        OriginalLiveOpeningBody.Point committed=frame.owner.pose();
++        int ax=sampledCurvedHead?committed.x:this.body.position[0];
++        int ay=sampledCurvedHead?committed.y:this.body.position[1];
++        int az=sampledCurvedHead?committed.z:this.body.position[2];
++        if (p.x==ax && p.y==ay && p.z==az) return;
++        // A periodic/bounded chart reset is not a camera target displacement.
++        if (Math.abs(ax-p.x)>8192 || Math.abs(az-p.z)>8192) return;
++        int dx=(ax-p.x)<<1, dy=ay-p.y;
++        if (this.terrain.mode==7) {
++            this.terrain.sampleColumn(ax,this.displayColumn);
++            int x=columnOrigin(this.displayColumn,0,ay,0);
++            int y=columnOrigin(this.displayColumn,4,ay,0);
++            this.terrain.sampleColumn(p.x,this.displayColumn);
++            dx=x-columnOrigin(this.displayColumn,0,p.y,0);
++            dy=y-columnOrigin(this.displayColumn,4,p.y,0);
++        }
++        int dz=this.terrain.zTranslation(az)-this.terrain.zTranslation(p.z);
++        translateFrame(vp,dx/4096f,dy/4096f,dz/4096f);
++        translateFrame(modelView,dx/4096f,dy/4096f,dz/4096f);
++    }
++
++    private static void translateFrame(float[] m,float x,float y,float z) {
++        for(int i=0;i<4;i++)m[12+i]+=m[i]*x+m[4+i]*y+m[8+i]*z;
++    }
++
+     private void anchorCurvedView(Game game) {
++        this.sampledCurvedHead = true;
+         int iRound = Math.round(this.geometryX * 4096.0f);
+         int iRound2 = Math.round(this.geometryZ * 4096.0f);
+         this.terrain.sampleColumn(iRound, this.cellMatrix);
+@@ -369,6 +436,7 @@
+         int i = -columnOrigin(iArr, 0, iBodyY, iZTranslation);
+         int i2 = -columnOrigin(iArr, 4, iBodyY, iZTranslation);
+         int i3 = -columnOrigin(iArr, 8, iBodyY, iZTranslation);
++        this.curvedAnchorX=i;this.curvedAnchorY=i2;this.curvedAnchorZ=i3;
+         OriginalView.Fields fields = this.chain.camera.view;
+         if (i != fields.f168 || i2 != fields.f16c || i3 != fields.f170) {
+             this.curvedView = OriginalView.view108(fields, fields.f180, i, i2, i3);
+@@ -474,11 +542,31 @@
+     }
+ 
+     void matrices(CanvasFit canvasFit, float[] fArr, float[] fArr2) {
++        matrices(canvasFit,fArr,fArr2,null);
++    }
++
++    void matrices(CanvasFit canvasFit, float[] fArr, float[] fArr2,
++            OriginalLiveOpeningBody.DisplaySample display) {
+         char c;
+         float f;
+         int[] iArr = this.chain.camera.projection88;
+-        int[] v = this.curvedView != null ? this.curvedView : this.renderYawActive ? OriginalView.view108(this.chain.camera.view, this.renderYaw) : OriginalView.view108(this.chain.camera.view);
+-        int[] iArrCompose = (this.curvedView != null || this.renderYawActive) ? OriginalView.compose(v, this.chain.matrixC8) : this.chain.final48;
++        OriginalView.Fields fields=this.chain.camera.view;
++        boolean synthesized=this.curvedView!=null||this.renderYawActive;
++        int[] v=null;
++        if(display!=null&&display.owner!=null){
++            sampleDisplayAngles(display,fields);
++            int pitch=displayAngles[0],yaw=displayAngles[1],roll=displayAngles[2];
++            if(pitch!=fields.f17c||yaw!=fields.f180||roll!=fields.f184){
++                int x=sampledCurvedHead?curvedAnchorX:fields.f168;
++                int y=sampledCurvedHead?curvedAnchorY:fields.f16c;
++                int z=sampledCurvedHead?curvedAnchorZ:fields.f170;
++                v=OriginalView.view108(fields,pitch,yaw,roll,x,y,z);
++                synthesized=true;
++            }
++        }else displayAngleOwner=null;
++        if(v==null)v=this.curvedView!=null?this.curvedView:this.renderYawActive?
++                OriginalView.view108(fields,this.renderYaw):OriginalView.view108(fields);
++        int[] iArrCompose = synthesized ? OriginalView.compose(v, this.chain.matrixC8) : this.chain.final48;
+         float f2 = canvasFit.sx;
+         float f3 = canvasFit.sy;
+         float f4 = canvasFit.shiftY;
+diff --git a/src/io/monazite/snakes/Scene.java b/src/io/monazite/snakes/Scene.java
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -1281,19 +1281,26 @@
+         if (this.rigidSnakeColumns) this.original.endCell();
+     }
+ 
++    private final OriginalLiveOpeningBody.DisplaySample auditedDisplay =
++            new OriginalLiveOpeningBody.DisplaySample();
++
+     private void auditedSquareSnake(Game game, OriginalLiveOpeningBody live) {
+         this.rigidSnakeColumns = this.original.terrain.mode == 7;
+         boolean outline = OriginalOpeningMaterial.snakeOutline(game);
+         int color = OriginalOpeningMaterial.faceColor(outline, game.shield > 0f);
+         int edge = OriginalOpeningMaterial.edgeColor(outline);
+-        OriginalMode3RenderRing ring = live.auditedSquareRing();
+-        OriginalLiveOpeningBody.Point head = live.pose();
+-        int residual = live.quarterResidualQ12(), last = live.retained() - 1;
+-        auditedSquareSection(SnakeMesh.HEAD, 0, game, head, head, ring.rawHeadAngles(residual));
++        boolean timed=this.auditedDisplay.owner==live;
++        OriginalMode3RenderRing ring = timed?this.auditedDisplay.ring:live.auditedSquareRing();
++        // Terrain still uses the committed chart origin. Body and camera
++        // consume one frame sample, with that same chart as reference.
++        OriginalLiveOpeningBody.Point anchor=live.pose();
++        OriginalLiveOpeningBody.Point head = timed?this.auditedDisplay.pose:anchor;
++        int residual = timed?this.auditedDisplay.residual:live.quarterResidualQ12(), last = live.retained() - 1;
++        auditedSquareSection(SnakeMesh.HEAD, 0, game, anchor, head, ring.rawHeadAngles(residual));
+         faceSet(SnakeMesh.HEAD_F, color);
+         ridges(SnakeMesh.HEAD_EDGE, edge);
+         for (int back = 2; back < last; back += 2) {
+-            auditedSquareSection(SnakeMesh.RING, 15, game, head, ring.center(back, residual), ring.visualAngles(back, residual));
++            auditedSquareSection(SnakeMesh.RING, 15, game, anchor, ring.center(back, residual), ring.visualAngles(back, residual));
+             faceSet(SnakeMesh.BODY_F, OriginalOpeningMaterial.bodyBandColor(color, (back >> 1) - 1));
+             if (this.ribStencil) {
+                 for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex, edge);
+@@ -1311,10 +1318,10 @@
+         OriginalLiveOpeningBody.Point tailAngle = tailBack == 0
+                 ? ring.rawHeadAngles(residual) : ring.visualAngles(tailBack, residual);
+         if (last > 0) {
+-            auditedSquareSection(SnakeMesh.RING, 15, game, head, tail, tailAngle);
++            auditedSquareSection(SnakeMesh.RING, 15, game, anchor, tail, tailAngle);
+             faceSet(SnakeMesh.BODY_F, color);
+         }
+-        auditedSquareSection(SnakeMesh.TAIL, 0, game, head, tail, tailAngle);
++        auditedSquareSection(SnakeMesh.TAIL, 0, game, anchor, tail, tailAngle);
+         faceSet(SnakeMesh.TAIL_F, color);
+         ridges(TAIL_EDGE, edge);
+     }
+@@ -3357,6 +3364,7 @@
+     */
+     /* Accepted 13c DEX reference control flow, not performance qualified (render). */
+     private void render(Game g, SceneFramePerfProbe probe) {
++        this.auditedDisplay.owner=null;
+         SceneDexRegs state=new SceneDexRegs(70);
+         state.o[67]=this; state.o[68]=g;
+         state.o[69]=probe;
+@@ -3434,6 +3442,8 @@
+                 o[2]=((io.monazite.snakes.Scene)o[13]).host; n[2]=0;
+                 retN=((io.monazite.snakes.Main)o[2]).presentationElapsed(((io.monazite.snakes.Game)o[0]));
+                 n[2]=retN; o[2]=null;
++                OriginalLiveOpeningBody owned=((Game)o[0]).nativeOpeningBody();
++                if(owned!=null)owned.sampleDisplay(this.auditedDisplay,retN);
+                 o[4]=((io.monazite.snakes.Scene)o[13]).segmentPresentation; n[4]=0;
+                 retN=Float.floatToRawIntBits(((io.monazite.snakes.OriginalSegmentPresentation)o[4]).sample(((io.monazite.snakes.Game)o[0]), n[2]));
+                 n[4]=(int)(retN); o[4]=null;
+@@ -4310,7 +4320,9 @@
+                 o[2]=((io.monazite.snakes.Scene)o[13]).originalCanvas; n[2]=0;
+                 o[3]=((io.monazite.snakes.Scene)o[13]).vp; n[3]=0;
+                 o[4]=((io.monazite.snakes.Scene)o[13]).view; n[4]=0;
+-                ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]));
++                ((io.monazite.snakes.RuntimeCamera)o[1]).matrices(((io.monazite.snakes.RuntimeCamera.CanvasFit)o[2]), ((float[])o[3]), ((float[])o[4]),this.auditedDisplay);
++                if(this.auditedDisplay.owner!=null)
++                    ((RuntimeCamera)o[1]).alignDisplayBody(this.auditedDisplay,(float[])o[3],(float[])o[4]);
+                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
+                 o[1]=((io.monazite.snakes.RuntimeCamera)o[1]).chain; n[1]=0;
+                 o[1]=((io.monazite.snakes.OriginalIntroCamera)o[1]).camera; n[1]=0;
