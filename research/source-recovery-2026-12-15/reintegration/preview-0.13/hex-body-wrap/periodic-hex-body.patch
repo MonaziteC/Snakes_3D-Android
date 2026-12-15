@@ -1,0 +1,75 @@
+--- a/sources/io/monazite/snakes/Scene.java
++++ b/sources/io/monazite/snakes/Scene.java
+@@ -1180,6 +1180,15 @@
+         return i / 4096.0f;
+     }
+ 
++    private static float liveChartOffsetZ(Game game, int q12) {
++        if (!game.edgeMode() && game.dirs == 6) {
++            int period = OriginalLiveOpeningBody.chartZPeriod(game);
++            int half = period / 2;
++            q12 = Math.floorMod(q12 + half, period) - half;
++        } else return liveChartOffset(game, q12);
++        return q12 / 4096f;
++    }
++
+     static int cellXQ12(Game game, int i) {
+         return (game.gridX(i) << 12) + (game.dirs == 6 ? (game.gridZ(i) & 1) * 2048 : 0);
+     }
+@@ -1197,7 +1206,7 @@
+         int residual = originalLiveOpeningBody.quarterResidualQ12();
+         OriginalLiveOpeningBody.Point pointAdd = i2 == 0 ? pointPose : station.point.add(station.quarterDelta.scale(residual));
+         float fLiveChartOffset = liveChartOffset(game, pointAdd.x - pointPose.x);
+-        float fLiveChartOffset2 = liveChartOffset(game, pointAdd.z - pointPose.z);
++        float fLiveChartOffset2 = liveChartOffsetZ(game, pointAdd.z - pointPose.z);
+         float fFaceNormal = (RuntimeCamera.faceNormal(this.activeFace) * pointAdd.y) / 8192.0f;
+         float f2 = station.quarterDelta.x;
+         float f3 = station.quarterDelta.z;
+@@ -1239,7 +1248,7 @@
+         float tilt = -euler.x * (float)(2 * Math.PI / 4096);
+         if (sign < 0) tilt += (float)Math.PI;
+         section(mesh, offset, liveChartOffset(game, point.x - head.x),
+-                liveChartOffset(game, point.z - head.z), -sign * (float)Math.sin(yaw),
++                liveChartOffsetZ(game, point.z - head.z), -sign * (float)Math.sin(yaw),
+                 sign * (float)Math.cos(yaw), sign * point.y / 8192f, tilt);
+     }
+ 
+@@ -3708,7 +3717,7 @@
+                 retN=io.monazite.snakes.Scene.cellZQ12(((io.monazite.snakes.Game)o[0]), (int)n[8]);
+                 n[12]=(int)(retN); o[12]=null;
+                 n[9]=(int)(((int)n[9]) - ((int)n[12])); o[9]=null;
+-                retN=Float.floatToRawIntBits(io.monazite.snakes.Scene.liveChartOffset(((io.monazite.snakes.Game)o[0]), (int)n[9]));
++                retN=Float.floatToRawIntBits(io.monazite.snakes.Scene.liveChartOffsetZ(((io.monazite.snakes.Game)o[0]), (int)n[9]));
+                 n[14]=(int)(retN); o[14]=null;
+                 pc2=966; continue;
+             }
+--- a/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/sources/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -199,6 +199,10 @@
+         return new Point((this.game.gridX(i) << 12) + (this.game.dirs == 6 ? (iGridZ & 1) * 2048 : 0), this.game.face(i) == 0 ? -4096 : 4096, iGridZ * (this.game.dirs == 6 ? 3547 : 4096));
+     }
+ 
++    static int chartZPeriod(Game game) {
++        return game.n * (game.dirs == 6 ? 3547 : 4096);
++    }
++
+     private Point stepBetween(int i, int i2) {
+         Point pointChart = chart(i);
+         Point pointChart2 = chart(i2);
+@@ -212,10 +216,12 @@
+             } else if (i3 < (-i5) / 2) {
+                 i3 += i5;
+             }
+-            if (i4 > i6) {
+-                i4 -= i5;
+-            } else if (i4 < (-i5) / 2) {
+-                i4 += i5;
++            // A wrapped hex row is 3547 Q12, not one square chart unit.
++            int zPeriod = chartZPeriod(this.game);
++            if (i4 > zPeriod / 2) {
++                i4 -= zPeriod;
++            } else if (i4 < (-zPeriod) / 2) {
++                i4 += zPeriod;
+             }
+         }
+         return new Point(i3 >> 2, (pointChart2.y - pointChart.y) >> 2, i4 >> 2);
