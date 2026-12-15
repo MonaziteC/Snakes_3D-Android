@@ -1,0 +1,107 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -313,6 +313,31 @@
+                 && this.ordinaryCompletionEnabled;
+     }
+ 
++    private boolean auditedL08PartialChannel;
++
++    private boolean hasAuditedLevel08Settlement() {
++        return this.l26HeldTrial!=null && this.auditedTimedSquareSettlement
++                && supportsAuditedLevel08Settlement();
++    }
++
++    // Only the witnessed periodic six-way campaign uses this settlement owner.
++    boolean supportsAuditedLevel08Settlement() {
++        return "level-08".equals(this.levelName) && this.rawMode==2 && this.dirs==6
++                && this.n==32 && !this.doubleSided && this.levelCamera==6
++                && this.spawn==1271 && this.limit==70 && this.target==1600
++                && !this.bonus && !this.training && !this.ending
++                && this.ordinaryCompletionEnabled;
++    }
++
++    void enableAuditedLevel08Settlement() {
++        if (!supportsAuditedLevel08Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
++            throw new IllegalStateException("unverified L08 settlement");
++        enableNativeOpeningBodyTrial();
++        this.l26HeldTrial=new L26HeldTrial();
++        // Marks shared settlement (not the specific L26 route/render contract).
++        this.auditedTimedSquareSettlement=true;
++    }
++
+     void enableAuditedTimedMode3Settlement() {
+         if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
+             throw new IllegalStateException("unverified timed mode-3 settlement");
+@@ -1773,6 +1798,7 @@
+     private void visitReservedAfterWhite(boolean allowCompletion) {
+         Rule partial=partialEndpoint(this.previousCommittedHead,this.head);
+         Rule path=partial==null?pathAt(this.head):null;
++        boolean leftAuditedPartialChannel=false;
+         for (Rule q:this.rules) {
+             if (q.on && q.progress>0 && q!=path) {
+                 q.progress=0;
+@@ -1780,12 +1806,20 @@
+             }
+         }
+         if (path!=null && this.routes[path.point].length>1) {
++            this.auditedL08PartialChannel=false;
+             collect(path);
+         } else if (partial!=null) {
+             int points = this.tier[Math.min(3,this.units>>4)];
+             SisEffects.awardChannel(this, partial, points);
+             SisEffects.leaveChannel(this);
+             reward(points);
++            // SIS 43798..437a8: a mid-channel entry awards points at the
++            // old multiplier on the terminal cell, then returns the multiplier
++            // to one with no completion bonus. Scope to the verified L08 owner.
++            if (hasAuditedLevel08Settlement()) {
++                this.multi=1;
++                this.auditedL08PartialChannel=false;
++            }
+             stopChannelPickupAudio();
+         } else {
+             if (path!=null) collect(path);
+@@ -1806,10 +1840,16 @@
+                     }
+                 }
+             }
+-            if (inChannel) startChannelPickupAudio();
+-            else {
++            if (inChannel) {
++                // This branch touched a middle cell without progressing an
++                // endpoint-started rule. Keep its visit distinct from sound.
++                if (hasAuditedLevel08Settlement()) this.auditedL08PartialChannel=true;
++                startChannelPickupAudio();
++            } else {
+                 if (path==null) SisEffects.leaveChannel(this);
+                 stopChannelPickupAudio();
++                leftAuditedPartialChannel=this.auditedL08PartialChannel;
++                this.auditedL08PartialChannel=false;
+             }
+         }
+         for (int i=this.drops.size()-1; i>=0; i--) {
+@@ -1822,6 +1862,10 @@
+             refreshDrops(false);
+             break;
+         }
++        // Original 439d4..43a14 clears a live partial visit when the next
++        // destination has neither channel bit. This landing's pickups have
++        // already been awarded; the reset affects later landings.
++        if (leftAuditedPartialChannel) this.multi=1;
+         for (int i=0; i<this.foes.size(); i++) {
+             if (this.foes.get(i)==this.head) { encounter(i);break; }
+         }
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -690,6 +690,9 @@
+         } else if (!this.practice && attempt.ordinaryCompletionEnabled
+                 && "level-26".equals(level) && orderAt(1, "level-27")) {
+             attempt.enableL26HeldTrial();
++        } else if (!this.practice && attempt.supportsAuditedLevel08Settlement()
++                && orderAt(1, "intro4") && orderAt(2, "level-09")) {
++            attempt.enableAuditedLevel08Settlement();
+         } else if (attempt.supportsAuditedMode3Settlement()) {
+             // The same witnessed actor and input ledger also apply when selected
+             // for practice. Save, advancement and return still use Main.practice.
