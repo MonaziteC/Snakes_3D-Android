@@ -1,0 +1,148 @@
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -1886,12 +1886,27 @@
+             return this.cachedPlayStatus;
+         }
+ 
++        private boolean ordinaryPlayStatus() {
++            return !game.bonus && !game.training && !game.ending && !game.wait && !game.done
++                    && !game.over && !game.dying() && game.respawn==null;
++        }
++
+         private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
+           float clockSize=28;
+           originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+               p.clockLeft,p.clockTop,clockSize,15);
+-          hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
+-              p.centerY,56,game.time<10?0xffff7451:white);
++          if (!ordinaryPlayStatus()) {
++            hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
++                p.centerY,56,game.time<10?0xffff7451:white);
++          } else if (game.power==Main.PLAY) {
++            // Original SIS draws shield/window 32 pixels to the right of the 22-pixel clock's left edge.
++            float nativeScale=clockSize/22f;
++            float badgeX=p.clockLeft+32*nativeScale;
++            float inset=2*nativeScale;
++            sprite(c,"shield",((int)(game.visualClock*10f))%Main.LANG,Main.LANG,
++                badgeX+inset,p.clockTop+inset,18*nativeScale,18*nativeScale);
++            hudVectors.shieldWindow(c,badgeX,p.clockTop,nativeScale);
++          }
+ 
+           int chars=MultiplierReadout.value(game.lives).length();
+           float word=MultiplierReadout.sourceWidth(chars),k=p.lifeScale(chars);
+@@ -1947,9 +1962,10 @@
+             float fBarHeight = openingHudPlacementOpeningPlacement.barHeight();
+             PlayScorePlacement playScorePlacement = new PlayScorePlacement(this.W, openingHudPlacementOpeningPlacement.playScoreTop);
+             numbers(canvas, Main.this.game.score, playScorePlacement.digitsX, playScorePlacement.top, Main.HIGH, 17.0f);
+-            this.hudVectors.multiplier(canvas, Main.this.game.multi, playScorePlacement.multiX - 19.0f, playScorePlacement.top, 38.0f, -11276801);
++            this.hudVectors.scoreMultiplier(canvas, Main.this.game.multi, playScorePlacement.multiX - 19.0f, playScorePlacement.top, 38.0f, -11276801);
+             if (!Main.this.game.dying() && Main.this.game.respawn == null) {
+-                this.recoveredEffects.overlay(Main.this.game, canvas, this.hudVectors, this.W, this.H, f2 + fBarHeight);
++                float scoreBaseline=ordinaryPlayStatus() ? playScorePlacement.top+OriginalHudVectors.digitInkBaseline(17f,17f*.94f) : Float.NaN;
++                this.recoveredEffects.overlay(Main.this.game, canvas, this.hudVectors, this.W, this.H, f2+fBarHeight, scoreBaseline);
+             }
+             drawEvolver(canvas, openingHudPlacementOpeningPlacement.barX, f2, fBarWidth, fBarHeight, Main.this.game.bonus ? Main.this.game.time / Main.this.game.limit : Math.max(0.0f, 1.0f - ((float) Main.this.game.progress / Main.this.game.target)));
+             drawPlayStatus(canvas, playStatus());
+@@ -1979,7 +1995,7 @@
+                 });
+                 this.playBindings.set(this.playBindings.size() - Main.PLAY, TouchControls.Action.START);
+             }
+-            if (Main.this.game.power != 0) {
++            if (Main.this.game.power != 0 && (Main.this.game.power!=Main.PLAY || !ordinaryPlayStatus())) {
+                 if (Main.this.game.power == Main.PLAY) {
+                     str = "shield";
+                 } else {
+--- a/src/io/monazite/snakes/OriginalHudVectors.java
++++ b/src/io/monazite/snakes/OriginalHudVectors.java
+@@ -14,7 +14,9 @@
+ final class OriginalHudVectors {
+   private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG);
+   private final Frame[] digits=new Frame[10];
+-  private final Path colon=new Path(),multiplyCross=new Path();
++  private final Path colon=new Path(),multiplyCross=new Path(),nativeScoreCross=new Path();
++  private final Paint nativeScoreCrossInk=new Paint(Paint.ANTI_ALIAS_FLAG);
++  private final Paint shieldWindowInk=new Paint(Paint.ANTI_ALIAS_FLAG);
+   private final HdHudAtlas hd;
+   private final Paint texturePaint=new Paint(Paint.FILTER_BITMAP_FLAG);
+   private final RectF textureDst=new RectF();
+@@ -31,6 +33,18 @@
+     // The SIS number atlas has no multiplication glyph. Match its diagonal stroke
+     // weight with two filled, squared slashes, keeping color and scale with digits.
+     cross(1,3,8,10);cross(8,3,1,10);
++    // SIS 462e4 selects the original CVFont x (the same outline used by the multiplier burst).
++    for(String contour:OriginalMultiplierBurst.contours('x').split("/")){
++      for(int i=0;i<contour.length();i+=2){
++        float x=contour.charAt(i)-'E'+5f, y=contour.charAt(i+1)-'E'+7f;
++        if(i==0)nativeScoreCross.moveTo(x,y);else nativeScoreCross.lineTo(x,y);
++      }
++      nativeScoreCross.close();
++    }
++    nativeScoreCrossInk.setStyle(Paint.Style.STROKE);
++    nativeScoreCrossInk.setStrokeWidth(1f);
++    shieldWindowInk.setStyle(Paint.Style.STROKE);
++    shieldWindowInk.setStrokeWidth(1f);
+   }
+   private void cross(float x0,float y0,float x1,float y1){
+     float dx=x1-x0,dy=y1-y0,r=.88f/(float)Math.hypot(dx,dy);
+@@ -106,13 +120,38 @@
+     if(digits[digit]==null)digits[digit]=new Frame(OriginalHudVectorSource.DIGITS[digit]);
+     frame(c,digits[digit],x,y,s,tint,shade);
+   }
++  // The preserved BigFatNumbers SVG bottoms are y=13.5 with 0.97-wide ink in a 15x14 viewBox.
++  static float digitInkBaseline(float width,float height){
++    float s=Math.min(width/15f,height/14f);
++    return (height-14f*s)*.5f+13.985f*s;
++  }
++  // Stable frame 05 of the preserved window SVG; the shield itself is the unchanged 12-frame vector.
++  void shieldWindow(Canvas c,float x,float y,float scale){
++    int save=c.save();
++    c.translate(x,y);c.scale(scale,scale);
++    try {
++      shieldWindowInk.setColor(0xff557755);
++      c.drawRect(1.5f,1.5f,20.5f,20.5f,shieldWindowInk);
++      shieldWindowInk.setColor(0xffbbffbb);
++      c.drawRect(.5f,.5f,21.5f,21.5f,shieldWindowInk);
++    } finally { c.restoreToCount(save); }
++  }
+   void multiplier(Canvas c,int n,float left,float top,float width,int tint){
++    multiplier(c,n,left,top,width,tint,false);
++  }
++  void scoreMultiplier(Canvas c,int n,float left,float top,float width,int tint){
++    multiplier(c,n,left,top,width,tint,true);
++  }
++  private void multiplier(Canvas c,int n,float left,float top,float width,int tint,boolean originalPrefix){
+     String value=MultiplierReadout.value(n);
+     float s=MultiplierReadout.scale(value.length(),width);
+     float full=MultiplierReadout.sourceWidth(value.length())*s;
+     float x=left+(width-full)*.5f,y=top+(14-14*s)*.5f;
+     final int save=c.save();c.translate(x,y);c.scale(s,s);
+-    try{ink.setColor(tint);c.drawPath(multiplyCross,ink);}finally{c.restoreToCount(save);}
++    try{
++      if(originalPrefix){nativeScoreCrossInk.setColor(tint);c.drawPath(nativeScoreCross,nativeScoreCrossInk);}
++      else {ink.setColor(tint);c.drawPath(multiplyCross,ink);}
++    }finally{c.restoreToCount(save);}
+     x+=MultiplierReadout.PREFIX*s;
+     for(int i=0;i<value.length();i++){
+       digit(c,value.charAt(i)-'0',x,y,15*s,14*s,tint,15);x+=15*s;
+--- a/src/io/monazite/snakes/SisEffectsRender.java
++++ b/src/io/monazite/snakes/SisEffectsRender.java
+@@ -48,7 +48,7 @@
+         canvas.drawPath(this.multiplierOutline, this.multiplierInk);
+     }
+ 
+-    void overlay(Game game, Canvas canvas, OriginalHudVectors originalHudVectors, float f, float f2, float f3) {
++    void overlay(Game game, Canvas canvas, OriginalHudVectors originalHudVectors, float f, float f2, float f3, float scoreBaseline) {
+         SisEffects sisEffects = game.sisFX;
+         if (sisEffects == null || game.over) {
+             return;
+@@ -63,7 +63,9 @@
+         if (i >= sisEffects.lastCell && i - sisEffects.lastCell < 32 && sisEffects.subtotal > 0) {
+             float fMax = f4 + (Math.max(0, 3 - count(sisEffects.subtotal)) * 5 * fMin);
+             float f6 = fMin * 10.0f;
+-            number(canvas, originalHudVectors, sisEffects.subtotal, fMax, f5, f6, 15);
++            // Align the static subtotal's actual digit ink, without moving the flying points.
++            float subtotalTop=Float.isNaN(scoreBaseline) ? f5 : scoreBaseline-OriginalHudVectors.digitInkBaseline(f6,f6);
++            number(canvas, originalHudVectors, sisEffects.subtotal, fMax, subtotalTop, f6, 15);
+             for (int i2 = 0; i2 < 16; i2++) {
+                 int i3 = i - sisEffects.born[i2];
+                 int i4 = sisEffects.amounts[i2];
