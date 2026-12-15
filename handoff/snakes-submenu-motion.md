@@ -1,0 +1,5 @@
+# SIS submenu transition boundaries
+
+Original E32 keyboard dispatch and renderer were exercised on eight edges: root→Options, Options→root, root→Play, Play→Select, Select→Play, Play→root, Options→Sound and Sound→Options. Source rows visually close in ticks 1–4; tick 5 switches page and already accepts navigation on the destination. Rows finish opening by tick 8; all labels/selector arrows are back on tick 9. Early reversal closes from the current pose. Selecting Start moves directly to play instead of running an extra menu exit. The native pause and game lifecycle are separate.
+
+Android adapts these timings and row motion to existing safe-area geometry. Only verified edges are enabled. Preserves options, save routing, Select preview and touch zones. Validation includes actual touch and DPAD, going to background and resuming, rapid reversal, and preserving one activation audio call. In desktop replays both dimensions show shapes without a blank transition; stationary geometry, text and hit regions match, and same-time Select GL preview comparisons are unchanged. Does not apply the verified transition to Help, Staff, Data, or Pause; those are outside this fix.

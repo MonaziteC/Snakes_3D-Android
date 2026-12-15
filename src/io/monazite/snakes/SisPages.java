@@ -22,9 +22,9 @@ final class SisPages {
     final Path frame=new Path();
     final RectF panel=new RectF();
     int screen=-1,page=-1,sub,preferred=-1,previous=-1,total,gen,level=-1;
-    float w,H,x,u,top,btm;
+    float w,H,x,u,top,btm,headingY;
     String lang;
-    boolean dirty=true,hasPanel,staffFromOptions;
+    boolean dirty=true,hasPanel,staffFromOptions,hasHeading;
     double since;
     private final RootMenuInk pageInk=new RootMenuInk(8);
     private int inkSub=-1,pendingSelectArrow;
@@ -60,6 +60,7 @@ final class SisPages {
         }
         public void run(){
             if(gen!=stamp || m.screen!=screen || dirty)return;
+            if(command==73 && parent!=null && parent.deferSound(()->act(73)))return;
             h.menuTouches.clear();h.layoutScreen=-1;h.focus=id;h.focusScreen=screen;
             act(command);dirty=true;h.invalidate();
         }
@@ -70,6 +71,9 @@ final class SisPages {
         h.layoutScreen=-1;h.menuTouches.clear();h.invalidate();
     }
     void options(int idx){show(OPTIONS,NORMAL,idx);}
+    int optionsMotionPage(){
+        return sub==NORMAL?SisMenu.OPTIONS_PAGE:sub==SOUND?SisMenu.SOUND_PAGE:0;
+    }
     private int keyIndex(int command){
         for(int i=0;i<keys.size();i++)if(keys.get(i).command==command)return i;
         return -1;
@@ -169,6 +173,7 @@ final class SisPages {
         labels.add(make(s,cx,y,sz*u,max,color,strong));
     }
     void title(String s,float y){
+        hasHeading=true;headingY=y;
         Label a=make(s,x,y,12*u,Math.min(w*.73f,132*u),INK,true);labels.add(a);
         float gap=p.measureText(s)*.5f+8*u;
         for(int sign=-1;sign<=1;sign+=2){
@@ -326,7 +331,7 @@ final class SisPages {
         if(screen!=old || sub!=inkSub){
             pageInk.reset();pendingSelectArrow=0;inkSub=sub;
         }
-        dirty=false; gen++;hasPanel=false;previous=-1;
+        dirty=false; gen++;hasPanel=false;hasHeading=false;previous=-1;
         w=h.W;H=h.H;x=w*.5f;u=Math.min(w/176f,H/268f);
         top=Math.max(25*u,H*.145f);btm=H-Math.max(21*u,H*.106f);
         ornaments.rewind();frame.rewind();labels.clear();keys.clear();
@@ -425,13 +430,19 @@ final class SisPages {
             c.drawRect(0,H*.807f-15*u,w,H,p);
         }
         if(screen==END)parent.victory(c,H*.205f,130*u);
-        p.setColor(0xff6358ae);c.drawPath(ornaments,p);
+        boolean moving=parent!=null&&parent.movingSubmenu(),outgoing=parent!=null&&parent.outgoingSubmenu();
+        if(moving&&hasHeading){
+            int save=c.save();parent.moveSubmenuInk(c,headingY,10*u);
+            p.setColor(0xff6358ae);c.drawPath(ornaments,p);c.restoreToCount(save);
+        } else {
+            p.setColor(0xff6358ae);c.drawPath(ornaments,p);
+        }
         if(hasPanel){
             p.setColor(0xe50b0736);c.drawPath(frame,p);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.7f*u);p.setColor(0xff544ca1);
             c.drawPath(frame,p);p.setStyle(Paint.Style.FILL);
         }
-        for(int j=0;j<labels.size();j++){Label a=labels.get(j);write(c,a,a.color);}
+        if(!moving)for(int j=0;j<labels.size();j++){Label a=labels.get(j);write(c,a,a.color);}
         boolean down=!h.menuTouches.isEmpty();
         if(down)for(Main.Hud.MenuTouch touch:h.menuTouches.values())
             for(int j=0;j<keys.size();j++)if(touch.action==keys.get(j))h.focus=j;
@@ -444,8 +455,10 @@ final class SisPages {
             if(pendingSelectArrow!=0){pageInk.flashArrow(pendingSelectArrow);pendingSelectArrow=0;}
         }
         for(int j=0;j<keys.size();j++){
-            Key key=keys.get(j);h.bounds.add(key.hit);h.actions.add(key);
+            Key key=keys.get(j);
+            if(!outgoing){h.bounds.add(key.hit);h.actions.add(key);}
             if(screen==SELECT && (j==0||j==2))continue;
+            if(moving){c.save();parent.moveSubmenuInk(c,key.hit.centerY(),10*u);}
             boolean active=h.focus==j||(screen==SELECT&&j==1&&h.focus<3);
             p.setColor(nativeColors?pageInk.body(j):active?Color.rgb(mark+17,mark,mark+90):key.checked?0xff342782:BLUE);
             c.drawPath(key.body,p);
@@ -453,14 +466,17 @@ final class SisPages {
                 p.setColor(nativeColors?pageInk.rail(j):Color.rgb(light,light,255));p.setStyle(Paint.Style.STROKE);
                 p.setStrokeWidth(u*.88f);c.drawPath(key.border,p);p.setStyle(Paint.Style.FILL);
             }
-            p.setColor(active?Color.WHITE:DIM);c.drawPath(key.tri,p);
-            write(c,key.caption,nativeColors?pageInk.label(j):active||key.checked?INK:DIM);
-            if(screen==SELECT&&j==1){
+            if(!moving){
+                p.setColor(active?Color.WHITE:DIM);c.drawPath(key.tri,p);
+                write(c,key.caption,nativeColors?pageInk.label(j):active||key.checked?INK:DIM);
+            }
+            if(!moving&&screen==SELECT&&j==1){
                 for(int k=0;k<=2;k+=2){
                     p.setColor(pageInk.arrow(k==0?-1:1));
                     c.drawPath(keys.get(k).tri,p);
                 }
             }
+            if(moving)c.restore();
         }
     }
 }

@@ -60,7 +60,57 @@ final class SisMenu {
     private double rootEntered=-1, rootExitAt, rootMotionClock;
     private long rootMotionFrame;
     private Runnable rootNext;
-    private void resetRootMotion(){rootEntered=-1;rootMotionFrame=0L;rootNext=null;}
+    private boolean rootToSubmenu, applyingSubmenu;
+    private final SubmenuMotion submenu=new SubmenuMotion();
+    static final int PLAY_LIST=1007, OPTIONS_PAGE=1002, SOUND_PAGE=1005, SELECT_PAGE=1018;
+    private int submenuPage(){
+        if(m.screen==Main.MENU) return list==START||list==RESUME?PLAY_LIST:0;
+        if(m.screen==Main.SELECT) return SELECT_PAGE;
+        if(m.screen==Main.OPTIONS && m.returnTo==Main.MENU) return pages.optionsMotionPage();
+        return 0;
+    }
+    private boolean submenuBack(){
+        int page=submenuPage();
+        if(page==0 || applyingSubmenu)return false;
+        leaveSubmenu(page,m::onBackPressed);
+        return true;
+    }
+    private void leaveSubmenu(int page,Runnable action){
+        submenu.leave(page,action);
+        h.menuTouches.clear();
+        h.invalidate();
+    }
+    boolean deferSound(Runnable action){
+        if(submenuPage()!=OPTIONS_PAGE || applyingSubmenu)return false;
+        leaveSubmenu(OPTIONS_PAGE,action);
+        return true;
+    }
+    boolean movingSubmenu(){return submenu.moving(submenuPage());}
+    boolean outgoingSubmenu(){return submenu.outgoing(submenuPage());}
+    void moveSubmenuInk(Canvas c,float center,float radius){
+        c.translate(0,submenu.center(center,radius,h.H));
+        c.scale(1,submenu.stretch());
+        c.translate(0,-center);
+    }
+    static boolean blocksMenuInput(Main m){
+        return m.hud!=null && m.hud.sisMenu!=null && m.hud.sisMenu.outgoingSubmenu();
+    }
+    private void advanceSubmenu(long now){
+        submenu.tick(m.running,now,submenuPage());
+        Runnable route=submenu.ready(submenuPage(),m.running);
+        if(route==null)return;
+        h.menuTouches.clear();
+        h.layoutScreen=-1;
+        applyingSubmenu=true;
+        try{route.run();}finally{applyingSubmenu=false;}
+        submenu.enter(submenuPage(),now);
+        if(m.screen==Main.MENU && list==ROOT){
+            // Returning to the root reuses its existing entry, not two entries.
+            rootEntered=rootMotionClock-RootMenuMotion.TICK;
+            rootMotionFrame=now;
+        }
+    }
+    private void resetRootMotion(){rootEntered=-1;rootMotionFrame=0L;rootNext=null;rootToSubmenu=false;}
     private void tickRootMotion(long now) {
         if(!m.running || m.screen!=Main.MENU || list!=ROOT || splash) {
             rootMotionFrame=0L;
@@ -78,9 +128,11 @@ final class SisMenu {
         h.invalidate();
     }
     static void pauseRootMotion(Main m) {
-        if(m.hud==null || m.hud.sisMenu==null || m.screen!=Main.MENU)return;
+        if(m.hud==null || m.hud.sisMenu==null)return;
         SisMenu s=m.hud.sisMenu;
-        if(s.list!=ROOT)return;
+        s.submenu.pause();
+        if(s.submenuPage()!=0)s.h.menuTouches.clear();
+        if(m.screen!=Main.MENU || s.list!=ROOT)return;
         // Cancel a half-press, but do not drop an already released/queued tap.
         s.rootMotionFrame=0L;
         m.hud.menuTouches.clear();
@@ -120,6 +172,7 @@ final class SisMenu {
 
     static boolean back(Main m){
         if(m.hud==null) return false;
+        if(m.hud.sisMenu!=null && m.hud.sisMenu.submenuBack())return true;
         if(m.screen!=Main.MENU) return m.hud.sisMenu!=null && m.hud.sisMenu.pages.back();
         SisMenu s=m.hud.sisMenu;
         if(s==null) return false;
@@ -131,12 +184,19 @@ final class SisMenu {
 
 
     private void tiles(Canvas c){
-        if(!world(m)) c.drawColor(Color.BLACK);
         long now=SystemClock.elapsedRealtimeNanos();
         if(last!=0) elapsed+=Math.min(0.1,(now-last)*1e-9);
         last=now;
         if(m.screen!=Main.MENU)splash=false;
         tickRootMotion(now);
+        if(m.screen==Main.MENU && list==ROOT && rootToSubmenu && m.running && rootNext!=null && rootMotionClock-rootExitAt+1e-10>=RootMenuMotion.DURATION){
+            Runnable action=rootNext;
+            resetRootMotion();
+            action.run();
+            submenu.enter(submenuPage(),now);
+        }
+        advanceSubmenu(now);
+        if(!world(m)) c.drawColor(Color.BLACK);
         if(world(m) && m.screen!=Main.INTRO) {c.drawColor(0x26000008);return;}
         final float width=h.getWidth(), tall=h.getHeight();
         boolean next=m.screen==Main.END || m.prefs.getBoolean("master",false);
@@ -249,7 +309,14 @@ final class SisMenu {
     }
     private void activate(int[] owner,int i){
         if(m.screen!=Main.MENU || owner!=list)return;
-        if(list==ROOT){leaveRoot(()->activateNow(owner,i));return;}
+        if(list==ROOT){
+            if(rootNext==null)rootToSubmenu=list[i]==59||list[i]==62;
+            leaveRoot(()->activateNow(owner,i));
+            return;
+        }
+        if((list==START||list==RESUME) && list[i]==195){
+            if(!applyingSubmenu){leaveSubmenu(PLAY_LIST,()->activateNow(owner,i));return;}
+        }
         activateNow(owner,i);
     }
 
@@ -341,11 +408,12 @@ final class SisMenu {
         }
         boolean exit=authoredRoot && rootNext!=null && rootMotionClock>=rootExitAt;
         double rootAge=authoredRoot?rootMotionClock-(exit?rootExitAt:rootEntered):0;
-        boolean movingRoot=authoredRoot && (exit||rootAge<RootMenuMotion.DURATION);
+        boolean movingRoot=authoredRoot && (exit||rootAge+1e-10<RootMenuMotion.DURATION);
         if(authoredRoot)rootInk.advance(h.focus,elapsed);
         if(previous!=h.focus){previous=h.focus;selectedAt=elapsed;}
         double pulse=.5+.5*Math.cos((elapsed-selectedAt)*Math.PI*2/1.35);
-        if(list!=ROOT){
+        boolean movingChild=movingSubmenu(),outgoingChild=outgoingSubmenu();
+        if(list!=ROOT && !movingChild){
             String title=list==QUIT?m.t(98):list==RESTART?m.tr("要重新开始并覆盖进度吗？","Replace saved progress?"):m.t(61);
             text.setTextSize(half*.20f);
             text.setTextSize(text.getTextSize()*Math.min(1,w*.91f/Math.max(1,text.measureText(title))));
@@ -353,8 +421,15 @@ final class SisMenu {
             text.setColor(0xffddddff);
             c.drawText(title,w*.5f,centerY-pitch,text);
         }
+        if(list!=ROOT && movingChild){
+            int save=c.save();
+            moveSubmenuInk(c,centerY-pitch,size);
+            face.setColor(0xff6358ae);
+            c.drawRect(0,centerY-pitch-2,w,centerY-pitch+2,face);
+            c.restoreToCount(save);
+        }
         for(int i=0;i<list.length;i++){
-            if(rootNext==null){h.bounds.add(hits[i]); h.actions.add(commands[i]);}
+            if(rootNext==null && !outgoingChild){h.bounds.add(hits[i]); h.actions.add(commands[i]);}
             boolean active=i==h.focus;
             int mark=down?142:78+(int)(pulse*27);
             face.setColor(authoredRoot?rootInk.body(i):active?Color.rgb(mark+17,mark,mark+90):0xff110066);
@@ -364,6 +439,7 @@ final class SisMenu {
             float rest=centerY+pitch*i;
             float scale=movingRoot?RootMenuMotion.stretch(exit,rootAge):1f;
             float y=movingRoot?RootMenuMotion.top(rest-size,height,exit,rootAge)+scale*size:rest;
+            if(movingChild)moveSubmenuInk(c,rest,size);
             c.translate(w*.5f,y);
             if(movingRoot)c.scale(1f,scale);
             c.drawPath(body,face);
@@ -371,7 +447,7 @@ final class SisMenu {
                 int light=170+(int)(pulse*42);
                 edge.setColor(authoredRoot?rootInk.rail(i):Color.rgb(light,light,255)); c.drawPath(rails,edge);
             }
-            if(!movingRoot)c.drawText(names[i],0,-(fm.ascent+fm.descent)*.5f,text);
+            if(!movingRoot && !movingChild)c.drawText(names[i],0,-(fm.ascent+fm.descent)*.5f,text);
             c.restore();
         }
     }

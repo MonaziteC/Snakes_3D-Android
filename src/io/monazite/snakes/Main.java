@@ -1405,6 +1405,7 @@ public class Main extends Activity {
         }
 
         void moveFocus(int i, int i2) {
+            if(SisMenu.blocksMenuInput(Main.this))return;
             if (this.layoutScreen != Main.this.screen || this.bounds.isEmpty()) {
                 return;
             }
@@ -1423,6 +1424,7 @@ public class Main extends Activity {
         }
 
         void confirmFocus() {
+            if(SisMenu.blocksMenuInput(Main.this))return;
             if (this.layoutScreen != Main.this.screen || this.bounds.isEmpty()) {
                 return;
             }
@@ -2315,6 +2317,7 @@ public class Main extends Activity {
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
+                if(SisMenu.blocksMenuInput(Main.this))return true;
                 int actionMasked = motionEvent.getActionMasked();
                 if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
                     if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();
