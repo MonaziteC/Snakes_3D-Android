@@ -687,10 +687,9 @@ public class Main extends Activity {
             // The same witnessed actor and input ledger also apply when selected
             // for practice. Save, advancement and return still use Main.practice.
             attempt.enableAuditedTimedMode3Settlement();
-        } else if (this.practice && attempt.rawMode == 3
-                && OriginalLiveOpeningBody.supportsAuditedSquareOpening(attempt)) {
-            // Retain the already audited square opening after removing its Demo route.
-            // This is an opening capability, not a new campaign settlement grant.
+        } else if (OriginalLiveOpeningBody.supportsAuditedSquareOpening(attempt)) {
+            // Authored opening support is shared by Select, Continue and Next.
+            // Only the earlier settlement checks may enable timed score handling.
             attempt.enableAuditedSquareOpeningTrial();
         } else if (!this.practice && attempt.ordinaryCompletionEnabled
                 && "level-01".equals(level) && supportsFlatNativeRound(attempt)) {

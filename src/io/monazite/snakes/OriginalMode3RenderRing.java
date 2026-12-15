@@ -43,7 +43,13 @@ final class OriginalMode3RenderRing {
 
     private static Point sub(Point a,Point b){return new Point(a.x-b.x,a.y-b.y,a.z-b.z);}
     private static Point shr(Point a,int n){return new Point(a.x>>n,a.y>>n,a.z>>n);}
-    private static int arc(int d){return d>2048?d-4096:d< -2048?d+4096:d;}
+    private static int arc(int d) {
+        // The ring keeps an unwrapped heading, but a new reservation
+        // targets a canonical heading. Repeated turns can span several
+        // revolutions. Preserve the sign of an exact half turn.
+        d %= 4096;
+        return d > 2048 ? d - 4096 : d < -2048 ? d + 4096 : d;
+    }
     private static Point angular(Point to,Point from){
         return new Point(arc(to.x-from.x),arc(to.y-from.y),arc(to.z-from.z));
     }
