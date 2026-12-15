@@ -1,0 +1,256 @@
+--- a/src/io/monazite/snakes/OriginalOpeningMaterial.java
++++ b/src/io/monazite/snakes/OriginalOpeningMaterial.java
+@@ -2,6 +2,9 @@
+ 
+ /* loaded from: classes.dex */
+ final class OriginalOpeningMaterial {
++    private static final int RED_BRIGHT = 0xff0000;
++    private static final int RED_DARK = 0xbb0000;
++
+     private OriginalOpeningMaterial() {
+     }
+ 
+@@ -25,7 +28,14 @@
+         if (z) {
+             return 0;
+         }
+-        return z2 ? 3665919 : 16716557;
++        return z2 ? 3665919 : RED_BRIGHT;
++    }
++
++    // SIS body renderer 3f268-3f2b0: even stations 2,4,6,... select
++    // dark, bright, dark,...; head, final connecting sleeve and tip stay bright.
++    // Preserve the existing opening/completion outline and shield material.
++    static int bodyBandColor(int bright, int ordinal) {
++        return bright == RED_BRIGHT && (ordinal & 1) == 0 ? RED_DARK : bright;
+     }
+ 
+     static int edgeColor(boolean z) {
+--- a/src/io/monazite/snakes/OriginalSnakeRib.java
++++ b/src/io/monazite/snakes/OriginalSnakeRib.java
+@@ -2,7 +2,8 @@
+ 
+ /* loaded from: classes.dex */
+ final class OriginalSnakeRib {
+-    static final int[] TRANSVERSE = {7, 8, 8, 9};
++    // SIS 3f828 indexes the front five vertices of the current band.
++    static final int[] TRANSVERSE = {2, 3, 3, 4};
+     static final int[] LONGITUDINAL = {2, 7, 4, 9};
+ 
+     private OriginalSnakeRib() {
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -992,7 +992,48 @@
+         }
+     }
+ 
++    // Normal-player red mesh: 6e88c stores lit vertices before the
++    // camera transform. Keep the shield, wireframe and nonnative views
++    // on their previous material paths.
++    private final int[] snakeLightWorldQ12 = new int[45];
++
++    private void litRedSnakeFaces(int[] faces, int bright) {
++        float[] world = this.rigidSnakeColumns ? this.snakePartWorld : this.faceVertexWorld;
++        int valid=0;
++        for (int index: faces) {
++            int bit=1<<index;
++            if ((valid & bit)==0) {
++                valid|=bit;
++                int o=index*3;
++                if (!this.rigidSnakeColumns) {
++                    project(this.part[o],this.part[o+1],this.part[o+2]);
++                    System.arraycopy(this.projected,0,world,o,3);
++                }
++                this.snakeLightWorldQ12[o]=Math.round(world[o]*4096f);
++                this.snakeLightWorldQ12[o+1]=Math.round(world[o+1]*4096f);
++                this.snakeLightWorldQ12[o+2]=Math.round(world[o+2]*4096f);
++            }
++        }
++        int red=bright>>>20;
++        for (int v=0;v<faces.length;v+=3) {
++            int a=faces[v]*3,b=faces[v+1]*3,c=faces[v+2]*3;
++            int shade=OriginalSnakeLighting.red(this.snakeLightWorldQ12,a,b,c,red,faces==SnakeMesh.TAIL_F);
++            for (int j=v;j<v+3;j++) {
++                int o=faces[j]*3;
++                float fade=!this.rigidSnakeColumns && this.terrainFadeRadius>0f
++                        ? SisPresentationMath.fade(this.part[o],this.part[o+2],this.terrainFadeRow,this.terrainFadeRadius)
++                        : 1f;
++                emitWorld(world[o],world[o+1],world[o+2],shade,fade);
++            }
++        }
++    }
++
+     void faceSet(int[] iArr, int i) {
++        if (this.nativeFaceWorld && this.original!=null &&
++                (i==0xff0000 || i==0xbb0000)){
++            litRedSnakeFaces(iArr,i);
++            return;
++        }
+         int i2;
+         int i3;
+         boolean z = !this.rigidSnakeColumns && this.terrainFadeRadius == 0.0f;
+@@ -1097,7 +1138,11 @@
+     }
+ 
+     void drawRibs() {
++        // Restore the accepted 13c DEX attribute offsets. The upload
++        // advances the buffer cursor; each pointer needs its own start.
++        this.ribBuf.position(0);
+         GLES20.glVertexAttribPointer(this.vertex, 3, 5126, false, 24, (Buffer) this.ribBuf);
++        this.ribBuf.position(3);
+         GLES20.glVertexAttribPointer(this.rgb, 3, 5126, false, 24, (Buffer) this.ribBuf);
+         GLES20.glDrawArrays(1, 0, this.ribCount / 6);
+     }
+@@ -1199,18 +1244,41 @@
+         }
+     }
+ 
+-    // The opted-in square players use the measured native quarterly rewrite.
+-    // Preserve accepted liveSnake geometry when no audited square ring exists.
++    // A native pose/ring supplies an authored, world-space cross-section.
++    // Their axes are already represented by SIS Rx/Ry, not by the generic
++    // legacy section's visible-face x/y flip. The same matrix must build BOTH
++    // ends of each sleeve: correcting the head alone twists its first band.
+     private void auditedSquareSection(int[] mesh, int offset, Game game,
+             OriginalLiveOpeningBody.Point head, OriginalLiveOpeningBody.Point point,
+             OriginalLiveOpeningBody.Point euler) {
+         int sign = RuntimeCamera.faceNormal(this.activeFace);
+-        float yaw = euler.y * (float)(2 * Math.PI / 4096);
+-        float tilt = -euler.x * (float)(2 * Math.PI / 4096);
+-        if (sign < 0) tilt += (float)Math.PI;
+-        section(mesh, offset, liveChartOffset(game, point.x - head.x),
+-                liveChartOffsetZ(game, point.z - head.z), -sign * (float)Math.sin(yaw),
+-                sign * (float)Math.cos(yaw), sign * point.y / 8192f, tilt);
++        float x = liveChartOffset(game, point.x - head.x);
++        float z = liveChartOffsetZ(game, point.z - head.z);
++        // 3ee84-3f0c0 / 3f67c-3f784: native Ry(-yaw) * Rx(-pitch) * 1/4.
++        // Native trig masks to 4096, keeping signed-angle aliases identical.
++        int cy=OriginalIntro.trig(-euler.y,true), sy=OriginalIntro.trig(-euler.y,false);
++        int cx=OriginalIntro.trig(-euler.x,true), sx=OriginalIntro.trig(-euler.x,false);
++        int m00=cy>>2, m01=(sy*sx)>>14, m02=(sy*cx)>>14;
++        int m11=cx>>2, m12=(-sx)>>2;
++        int m20=(-sy)>>2, m21=(cy*sx)>>14, m22=(cy*cx)>>14;
++        if (this.rigidSnakeColumns) this.original.beginCell(x,z);
++        for (int i=0;i<mesh.length;i+=3) {
++            int vx=mesh[i], vy=mesh[i+1], vz=mesh[i+2], o=offset+i;
++            this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)/8192f;
++            this.part[o+1]=sign*(point.y+((m11*vy+m12*vz)>>12))/8192f;
++            this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)/8192f;
++            if (this.rigidSnakeColumns) {
++                project(this.part[o],this.part[o+1],this.part[o+2]);
++                System.arraycopy(this.projected,0,this.snakePartWorld,o,3);
++                int k=(o/3)*4;
++                int[] col=this.original.cellMatrix;
++                this.snakePartBasis[k]=col[0]/2048f;
++                this.snakePartBasis[k+1]=(col[1]*sign)/2048f;
++                this.snakePartBasis[k+2]=col[4]/2048f;
++                this.snakePartBasis[k+3]=(col[5]*sign)/2048f;
++            }
++        }
++        if (this.rigidSnakeColumns) this.original.endCell();
+     }
+ 
+     private void auditedSquareSnake(Game game, OriginalLiveOpeningBody live) {
+@@ -1226,15 +1294,22 @@
+         ridges(SnakeMesh.HEAD_EDGE, edge);
+         for (int back = 2; back < last; back += 2) {
+             auditedSquareSection(SnakeMesh.RING, 15, game, head, ring.center(back, residual), ring.visualAngles(back, residual));
+-            faceSet(SnakeMesh.BODY_F, color);
++            faceSet(SnakeMesh.BODY_F, OriginalOpeningMaterial.bodyBandColor(color, (back >> 1) - 1));
+             if (this.ribStencil) {
+                 for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex, edge);
+                 ridges(OriginalSnakeRib.LONGITUDINAL, edge);
+             } else ridges(SnakeMesh.RING_EDGE, edge);
+             advanceSnakeSection();
+         }
+-        OriginalLiveOpeningBody.Point tail = last == 0 ? head : ring.center(last, residual);
+-        OriginalLiveOpeningBody.Point tailAngle = last == 0 ? ring.rawHeadAngles(residual) : ring.visualAngles(last, residual);
++        // 3f65c saves the last *rendered* even ring matrix; 3f8ac and
++        // 3fb04 reuse it for the terminal sleeve and taper. The terminal
++        // mesh itself extends backwards, so the oldest retained sample is
++        // not another rendered anchor. Before the first band the last
++        // matrix is the head's (3f1c4).
++        int tailBack = last > 2 ? ((last - 1) & ~1) : 0;
++        OriginalLiveOpeningBody.Point tail = tailBack == 0 ? head : ring.center(tailBack, residual);
++        OriginalLiveOpeningBody.Point tailAngle = tailBack == 0
++                ? ring.rawHeadAngles(residual) : ring.visualAngles(tailBack, residual);
+         if (last > 0) {
+             auditedSquareSection(SnakeMesh.RING, 15, game, head, tail, tailAngle);
+             faceSet(SnakeMesh.BODY_F, color);
+@@ -1258,7 +1333,8 @@
+         int iRetained = originalLiveOpeningBody.retained() - 1;
+         for (int i = 2; i <= iRetained; i += 2) {
+             liveSection(game, originalLiveOpeningBody, SnakeMesh.RING, 15, i);
+-            faceSet(SnakeMesh.BODY_F, iFaceColor);
++            faceSet(SnakeMesh.BODY_F, i < iRetained
++                    ? OriginalOpeningMaterial.bodyBandColor(iFaceColor, (i >> 1) - 1) : iFaceColor);
+             if (this.ribStencil) {
+                 for (int i2 : OriginalSnakeRib.TRANSVERSE) {
+                     snakeRibVertex(i2, iEdgeColor);
+@@ -2914,7 +2990,12 @@
+                 n[8]=(int)(n[48]); o[8]=null;
+                 ((io.monazite.snakes.Scene)o[0]).section(((int[])o[1]), (int)n[2], Float.intBitsToFloat((int)n[3]), Float.intBitsToFloat((int)n[4]), Float.intBitsToFloat((int)n[5]), Float.intBitsToFloat((int)n[6]), Float.intBitsToFloat((int)n[7]), Float.intBitsToFloat((int)n[8]));
+                 o[0]=io.monazite.snakes.SnakeMesh.BODY_F; n[0]=0;
+-                ((io.monazite.snakes.Scene)o[9]).faceSet(((int[])o[0]), (int)n[15]);
++                // Full internal bands alternate. The partially consumed final sleeve is bright.
++                int bandColor = (int)n[15];
++                if (n[44] != 0 && Float.intBitsToFloat((int)n[50]) > Float.intBitsToFloat((int)n[31])) {
++                    bandColor = OriginalOpeningMaterial.bodyBandColor(bandColor, state.bodyBandOrdinal++);
++                }
++                ((io.monazite.snakes.Scene)o[9]).faceSet(((int[])o[0]), bandColor);
+                 if ((!(n[44]==0 && o[44]==null))) { pc2 = 3276; continue; }
+             }
+             case 3268: {
+@@ -6906,6 +6987,7 @@
+         }
+     }
+     private static final class SceneDexRegs {
++        int bodyBandOrdinal; // Fresh state for each reconstructed legacy snake draw.
+         final long[] n;
+         final Object[] o;
+         long retN;
+--- /dev/null
++++ b/src/io/monazite/snakes/OriginalSnakeLighting.java
+@@ -0,0 +1,42 @@
++package io.monazite.snakes;
++
++/** Normal-player snake lighting, SIS 97b0..9be4 (Q12, RGB444). */
++final class OriginalSnakeLighting {
++    private OriginalSnakeLighting() {}
++
++    private static int mul(int a,int b) {return (int)(((long)a*b)>>12);}
++    private static int rootStep(int n,int q) {
++        return (q+(int)(((long)n*(0x40000000/q))>>18))>>1;
++    }
++
++    // Native body sets cull mode 2. 980c..9850 crosses
++    // (v2 - v0) x (v1 - v0), with each product truncated separately.
++    // Light direction is configured by the original foreground actor wrapper.
++    static int red(int[] xyz,int a,int b,int c,int red444,boolean tail) {
++        // 3fa98 selects native cull mode 1 for the separate tail cap;
++        // 97d8..9808 reverses which difference occupies each cross operand.
++        if(tail){int t=b;b=c;c=t;}
++        int bx=xyz[b]-xyz[a],by=xyz[b+1]-xyz[a+1],bz=xyz[b+2]-xyz[a+2];
++        int cx=xyz[c]-xyz[a],cy=xyz[c+1]-xyz[a+1],cz=xyz[c+2]-xyz[a+2];
++        int x=mul(cy,bz)-mul(cz,by),y=mul(cz,bx)-mul(cx,bz),z=mul(cx,by)-mul(cy,bx);
++        int sum=mul(x,x)+mul(y,y)+mul(z,z);
++        int dot=0;
++        if (sum>0) {
++            // 3fc8 picks a binary initial estimate and takes two Newton steps.
++            int shift=20-Integer.numberOfLeadingZeros(sum);
++            int n=shift>0?sum>>(shift>>1):sum<<((-shift)>>1);
++            int inv=0x40000000/rootStep(sum,rootStep(sum,n));
++            int nx=(int)(((long)x*inv)>>18);
++            int ny=(int)(((long)y*inv)>>18);
++            int nz=(int)(((long)z*inv)>>18);
++            dot=mul(nx,1519)+mul(ny,-3040)+mul(nz,2279);
++        } else {
++            // 6f448 leaves the original sub-quantum normal untouched.
++            dot=mul(x,1519)+mul(y,-3040)+mul(z,2279);
++        }
++        // 9870 overwrites the normalizer's returned Z with 0x800.
++        int level=Math.max(0,Math.min(15,(0xc00+(dot>>2))>>8));
++        int red=(red444*((level<<12)/15))>>12;
++        return (red*17)<<16;
++    }
++}
