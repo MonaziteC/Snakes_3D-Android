@@ -1,0 +1,36 @@
+--- a/src/io/monazite/snakes/Scene.java
++++ b/src/io/monazite/snakes/Scene.java
+@@ -558,7 +558,17 @@
+         int i3 = this.lineCount;
+         this.lineCount = i3 + 1;
+         fArr3[i3] = this.projected[2];
+-        float fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * 0.53333336f;
++        final float fFade;
++        if (this.original != null && !this.selectionPreview && this.original.chain.camera.mode != 0) {
++            // SIS primitive 0x121 fogs each endpoint from projected W, not board-edge distance.
++            // Use the same VP row already supplied to GL. RGB444 gray 0x888 is shaded before
++            // raster interpolation, as in 0x8f3c/0x8fe0. Native orthographic uses a fixed W.
++            float depth = vp[3] * projected[0] + vp[7] * projected[1] + vp[11] * projected[2] + vp[15];
++            int depthQ12 = (int) Math.floor(depth * 4096.0);
++            fFade = sisWireGray(depthQ12);
++        } else {
++            fFade = SisPresentationMath.fade(f, f3, this.terrainFadeRow, this.terrainFadeRadius) * 0.53333336f;
++        }
+         float[] fArr4 = this.lines;
+         int i4 = this.lineCount;
+         this.lineCount = i4 + 1;
+@@ -571,6 +581,14 @@
+         int i6 = this.lineCount;
+         this.lineCount = i6 + 1;
+         fArr6[i6] = fFade;
++    }
++
++    static float sisWireGray(int depthQ12) {
++        // 0x24954: default distance 0x28000 / initial F178=16793, native fixed reciprocal.
++        // 0x6920: near clip 0xc00; 0x6eb6c: clamp RGB444 lookup index to 0..15.
++        int fogNibble = (int) (((39961L + 0xc00 - depthQ12) * 26869) >> 26);
++        fogNibble = Math.max(0, Math.min(15, fogNibble));
++        return (((fogNibble << 12) / 15) * 8 >> 12) / 15.0f;
+     }
+ 
+     void edge(float f, float f2, float f3, float f4, float f5, float f6) {
