@@ -1,0 +1,15 @@
+ACCEPTED_TERRAIN_COLOUR_PASS samples=240 cached=80 10 authored maps, both radii, four excluded modes
+HISTORICAL_ARM_CHECKPOINT level-01 t133/t134/first movement
+HOST_PREVIEW level-01 initial_t133=[57344, 4096, 42038] surviving_callbacks=133 moving=133 terminal=excluded
+HISTORICAL_ARM_CHECKPOINT level-03 t133/t134/first movement
+HOST_PREVIEW level-03 initial_t133=[36864, 4096, 51753] surviving_callbacks=133 moving=133 terminal=excluded
+HISTORICAL_ARM_CHECKPOINT level-20 t133/t134/first movement
+HOST_PREVIEW level-20 initial_t133=[47346, 4096, 106410] surviving_callbacks=133 moving=133 terminal=excluded
+HOST_PREVIEW_PASS 3 actual Game/RuntimeCamera levels, Main/Scene/Android not run
+STATE6_CHECK 1 phase=0 speed=5558 fuel=97.0 ledger=325 ring=61 held=[4, 38, 0]
+STATE6_CHECK 65 phase=2 speed=4870 fuel=42.0 ledger=325 ring=35 held=[2, 101, 1]
+STATE6_CHECK 249 phase=5 speed=3580 fuel=4.0 ledger=775 ring=4 held=[4, 101, 69]
+PORT_RESULT active=550/550 activeDiff=-1 settlement=249/249 firstC=-1 firstQ=-1 firstReserve=-1 held=249 firstHeld=-1 ledgerChecks=249 entry=325 final=775 sounds=[183:pickup1_2:start, 251:pickup1_2:start, 308:pickup1_2:start, 352:pickup1_2:start, 385:pickup1_2:start, 496:pickup1_2:start, 607:pickup1_2:start, 645:ppath_collect3_1:start, 682:ppath_collect3_1:stop, 682:ppath_comp1_3:start, 682:level_complete2_1:start, 740:break_wall3_2:start, 811:score1_2:start, 843:score1_2:stop, 851:boost_expired2_2:start, 852:score1_2:start, 868:score1_2:stop, 903:boost_expired2_2:start]
+PORT_TYPED_RESULT fuel=249 target=249 writer=249 reader=249 retained=249 elapsed=249
+PORT_EXTRA_PASS native state, writer/read cursors, fuel, timer and retained 550+249; Main one load intro18; controls default off and L26 separate
+ACCEPTED_L07_NATIVE_PASS
