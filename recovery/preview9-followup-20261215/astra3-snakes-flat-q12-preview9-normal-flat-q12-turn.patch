@@ -1,0 +1,126 @@
+--- a/src/io/monazite/snakes/OriginalLiveOpeningBody.java
++++ b/src/io/monazite/snakes/OriginalLiveOpeningBody.java
+@@ -555,11 +555,11 @@
+         if (sameFaceTurnRing==null) {
+             // Common straight legs, flat charts and non-native presentations
+             // never run the geometric tests or allocate an overlay.
+-            if (quarter!=0 || game.rawMode!=7 || game.dirs!=6) return;
++            if (quarter!=0 || !SignedTurnRenderRing.ownsChart(game)) return;
+             Station before=trail[(headIndex-1)&63];
+             if(before==null || before.headingRaw==raw) return;
+         }
+-        if (playing && !settlement && this.game.rawMode==7 && this.game.dirs==6 && this.game.edgeMode()
++        if (playing && !settlement && SignedTurnRenderRing.ownsChart(this.game)
+                 && (this.apronRing==null || !this.apronRing.active()) && !this.game.wait && !this.game.training
+                 && !this.game.launching && !this.game.bonus && !this.game.ending
+                 && !this.game.dying() && !this.game.done && !this.game.over && this.game.respawn==null
+--- a/src/io/monazite/snakes/SignedTurnRenderRing.java
++++ b/src/io/monazite/snakes/SignedTurnRenderRing.java
+@@ -5,7 +5,7 @@
+ import io.monazite.snakes.SignedApronSplineQ12.Slot;
+ import io.monazite.snakes.SignedApronSplineQ12.Vec;
+ 
+-/** Same-face six-way visual turn. The simulation never reads these slots. */
++/** Same-face authored visual turn. The simulation never reads these slots. */
+ final class SignedTurnRenderRing {
+     private final Slot[] slots = new Slot[64];
+     private SignedApronSplineQ12 spline;
+@@ -13,9 +13,38 @@
+     private long occupied;
+ 
+     private static Vec vec(Point p) { return new Vec(p.x,p.y,p.z); }
+-    private static void seed(Slot[] slots,int i,Station s,int pitch,int yaw) {
+-        slots[i]=new Slot(vec(s.point),new Vec(pitch,yaw,0),vec(s.quarterDelta),
++    private static void seed(Slot[] slots,int i,Station s,int pitch,int yaw,Game game,Point origin) {
++        Point p=s.point;
++        // Lift both earlier slots into the current turn's chart before any
++        // averaging. A seam's wrapped endpoints are neighboring points,
++        // not points on opposite sides of a whole map.
++        if (game.rawMode==2)
++            p=new Point(origin.x+shortChart(p.x-origin.x,game.n<<12),p.y,
++                    origin.z+shortChart(p.z-origin.z,OriginalLiveOpeningBody.chartZPeriod(game)));
++        slots[i]=new Slot(vec(p),new Vec(pitch,yaw,0),vec(s.quarterDelta),
+                 SignedApronSplineQ12.ZERO);
++    }
++
++    static boolean ownsChart(Game g) {
++        return g.rawMode==7 && g.dirs==6 && g.edgeMode()
++                || g.rawMode==2 && !g.edgeMode() && (g.dirs==4 || g.dirs==6 && (g.n&1)==0);
++    }
++
++    private static int shortChart(int delta,int period) {
++        if(delta>period/2)return delta-period;
++        if(delta<-period/2)return delta+period;
++        return delta;
++    }
++
++    private static int yaw(Game g,int raw) {
++        if(g.dirs==6)return SignedApronRenderRing.yaw(raw);
++        switch(raw) {
++            case 1:return 0;
++            case 2:return 2048;
++            case 4:return 1024;
++            case 8:return -1024;
++            default:throw new IllegalArgumentException("non-square turn heading");
++        }
+     }
+     private void clear(int cursor) {
+         slots[cursor]=null;
+@@ -32,7 +61,7 @@
+         return from!=to && g.onMap(from)&&g.face(from)==g.face(to)
+                 &&!g.gap(from)&&!g.wall(from)&&(!g.onMap(to)||(!g.gap(to)&&!g.wall(to)))
+                 &&d.y==0&&Math.abs(d.x)+Math.abs(d.z)>0
+-                &&Math.abs(d.x)<=1024&&Math.abs(d.z)<=887;
++                &&Math.abs(d.x)<=1024&&Math.abs(d.z)<=(g.dirs==4?1024:887);
+     }
+ 
+     static boolean interior(Game g,int from,int to,Point d) {
+@@ -46,16 +75,20 @@
+         if(last==null||!interior(g,last.cell,from,last.quarterDelta)
+                 ||last.fromFace!=last.toFace||last.toFace!=g.face(from)||last.headingRaw==raw)
+             return false;
+-        int yawDelta=OriginalView.angleDelta(SignedApronRenderRing.yaw(last.headingRaw),
+-                SignedApronRenderRing.yaw(raw));
+-        if(Math.abs(yawDelta)!=682&&Math.abs(yawDelta)!=683)return false;
++        int yawDelta=Math.abs(OriginalView.angleDelta(yaw(g,last.headingRaw),yaw(g,raw)));
++        if(g.dirs==4?yawDelta!=1024:yawDelta!=682&&yawDelta!=683)return false;
+         for(int k=1;k<=4;k++) {
+             Station s=trail[(cursor-k)&63];
+             if(s==null||s.fromFace!=last.fromFace||s.toFace!=last.toFace||s.headingRaw!=last.headingRaw
+                     ||s.quarterDelta.x!=last.quarterDelta.x||s.quarterDelta.y!=0
+-                    ||s.quarterDelta.z!=last.quarterDelta.z||s.point.y!=last.point.y
+-                    ||s.point.x+(k-1)*last.quarterDelta.x!=last.point.x
+-                    ||s.point.z+(k-1)*last.quarterDelta.z!=last.point.z)return false;
++                    ||s.quarterDelta.z!=last.quarterDelta.z||s.point.y!=last.point.y)return false;
++            int dx=s.point.x+(k-1)*last.quarterDelta.x-last.point.x;
++            int dz=s.point.z+(k-1)*last.quarterDelta.z-last.point.z;
++            if(g.rawMode==2) {
++                dx=shortChart(dx,g.n<<12);
++                dz=shortChart(dz,OriginalLiveOpeningBody.chartZPeriod(g));
++            }
++            if(dx!=0||dz!=0)return false;
+         }
+         return true;
+     }
+@@ -71,16 +104,16 @@
+             return;
+         }
+         if(!cleanSeed||!ready(g,from,to,d,raw,trail,cursor))return;
+-        int prior=SignedApronRenderRing.yaw(trail[(cursor-1)&63].headingRaw);
++        int prior=yaw(g,trail[(cursor-1)&63].headingRaw);
+         int pitch=RuntimeCamera.restingPitch(g.face(from));
+         headEuler=new Vec(pitch,prior,0);
+         // 4201c: signed finest angular residual floors per quarter.
+-        headTurn=new Vec(0,OriginalView.angleDelta(prior,SignedApronRenderRing.yaw(raw))>>2,0);
+-        seed(slots,(cursor-2)&63,trail[(cursor-2)&63],pitch,prior);
+-        seed(slots,(cursor-1)&63,trail[(cursor-1)&63],pitch,prior);
++        headTurn=new Vec(0,OriginalView.angleDelta(prior,yaw(g,raw))>>2,0);
++        seed(slots,(cursor-2)&63,trail[(cursor-2)&63],pitch,prior,g,p);
++        seed(slots,(cursor-1)&63,trail[(cursor-1)&63],pitch,prior,g,p);
+         Vec move=vec(d);
+         spline=new SignedApronSplineQ12(slots[(cursor-2)&63],slots[(cursor-1)&63],
+-                headEuler,move,headTurn,g.n<<12,g.n*3547);
++                headEuler,move,headTurn,g.n<<12,OriginalLiveOpeningBody.chartZPeriod(g));
+         slots[cursor]=new Slot(vec(p),headEuler,move,headTurn);
+         changed(cursor);
+     }

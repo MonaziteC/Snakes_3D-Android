@@ -1,0 +1,41 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -317,6 +317,24 @@
+                 && this.ordinaryCompletionEnabled;
+     }
+ 
++    // Only the witnessed periodic six-way campaign uses this settlement owner.
++    boolean supportsAuditedLevel08Settlement() {
++        return "level-08".equals(this.levelName) && this.rawMode==2 && this.dirs==6
++                && this.n==32 && !this.doubleSided && this.levelCamera==6
++                && this.spawn==1271 && this.limit==70 && this.target==1600
++                && !this.bonus && !this.training && !this.ending
++                && this.ordinaryCompletionEnabled;
++    }
++
++    void enableAuditedLevel08Settlement() {
++        if (!supportsAuditedLevel08Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
++            throw new IllegalStateException("unverified L08 settlement");
++        enableNativeOpeningBodyTrial();
++        this.l26HeldTrial=new L26HeldTrial();
++        // Marks shared settlement (not the specific L26 route/render contract).
++        this.auditedTimedSquareSettlement=true;
++    }
++
+     void enableAuditedTimedMode3Settlement() {
+         if (!supportsAuditedMode3Settlement() || this.l26HeldTrial!=null || this.l07CompletionTrial!=null)
+             throw new IllegalStateException("unverified timed mode-3 settlement");
+diff --git a/src/io/monazite/snakes/Main.java b/src/io/monazite/snakes/Main.java
+--- a/src/io/monazite/snakes/Main.java
++++ b/src/io/monazite/snakes/Main.java
+@@ -690,6 +690,9 @@
+         } else if (!this.practice && attempt.ordinaryCompletionEnabled
+                 && "level-26".equals(level) && orderAt(1, "level-27")) {
+             attempt.enableL26HeldTrial();
++        } else if (!this.practice && attempt.supportsAuditedLevel08Settlement()
++                && orderAt(1, "intro4") && orderAt(2, "level-09")) {
++            attempt.enableAuditedLevel08Settlement();
+         } else if (attempt.supportsAuditedMode3Settlement()) {
+             // The same witnessed actor and input ledger also apply when selected
+             // for practice. Save, advancement and return still use Main.practice.

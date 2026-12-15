@@ -1,0 +1,95 @@
+diff --git a/src/io/monazite/snakes/Game.java b/src/io/monazite/snakes/Game.java
+--- a/src/io/monazite/snakes/Game.java
++++ b/src/io/monazite/snakes/Game.java
+@@ -27,6 +27,10 @@
+     boolean boost;
+     boolean brake;
+     private boolean channelPickupSound;
++    // Ordinary SIS mid-entry state is independent of sound and Rule.progress.
++    private Rule partialChannelVisit;
++    private int lastChannelLanding = -1;
++    private boolean lastLandingWasChannel;
+     float clock;
+     int[] colors;
+     int completionCampaignEntryScore;
+@@ -803,6 +807,9 @@
+     }
+ 
+     void reset() {
++        this.partialChannelVisit=null;
++        this.lastChannelLanding=-1;
++        this.lastLandingWasChannel=false;
+         SisEffects.reset(this);
+         this.wordHud.clearAnimation();
+         this.pickupRetirements.reset();
+@@ -1770,9 +1777,31 @@
+     */
+     private void visitReservedAfterWhite() { visitReservedAfterWhite(true); }
+ 
++    private Rule uniqueMiddleChannel(int cell, Rule known) {
++        // Overlapping rules are not interchangeable with one SIS traversal.
++        for (Rule q:this.rules) {
++            if (q==known || !q.on || q.point<0 || this.routes[q.point].length<=1) continue;
++            for (int c:this.routes[q.point]) if (c==cell) return null;
++        }
++        return known;
++    }
++
+     private void visitReservedAfterWhite(boolean allowCompletion) {
++        boolean ordinary=!this.training && !this.ending && !this.bonus;
++        int headTile=tile(this.head);
++        boolean sameLeg=ordinary && this.lastChannelLanding==this.previousCommittedHead
++                && onMap(this.previousCommittedHead) && onMap(this.head)
++                && face(this.previousCommittedHead)==face(this.head);
++        boolean enteredFromPlain=sameLeg && !this.lastLandingWasChannel;
++        Rule previousPartial=sameLeg ? this.partialChannelVisit:null;
++        this.partialChannelVisit=null;
++        this.lastChannelLanding=this.head;
++        this.lastLandingWasChannel=headTile==4 || headTile==5 || headTile==6;
++        boolean resetPartialAfterPickup=false;
+         Rule partial=partialEndpoint(this.previousCommittedHead,this.head);
+         Rule path=partial==null?pathAt(this.head):null;
++        this.lastLandingWasChannel |= partial!=null
++                || path!=null && this.routes[path.point].length>1;
+         for (Rule q:this.rules) {
+             if (q.on && q.progress>0 && q!=path) {
+                 q.progress=0;
+@@ -1786,6 +1815,9 @@
+             SisEffects.awardChannel(this, partial, points);
+             SisEffects.leaveChannel(this);
+             reward(points);
++            // SIS 43798..437a8: terminal reward uses the old multiplier.
++            // A witnessed middle-entry traversal is not a full completion.
++            resetPartialAfterPickup=partial==previousPartial;
+             stopChannelPickupAudio();
+         } else {
+             if (path!=null) collect(path);
+@@ -1798,6 +1830,10 @@
+                     }
+                     if (inChannel) {
+                         if (path==null) {
++                            // Do not invent a new origin while crossing into an
++                            // adjacent route, after a face change or on a shared cell.
++                            if (ordinary && q.progress==0 && (q==previousPartial || enteredFromPlain))
++                                this.partialChannelVisit=uniqueMiddleChannel(this.head,q);
+                             int points = this.tier[Math.min(3,this.units>>4)];
+                             SisEffects.awardChannel(this, q, points);
+                             reward(points);
+@@ -1809,6 +1845,7 @@
+             if (inChannel) startChannelPickupAudio();
+             else {
+                 if (path==null) SisEffects.leaveChannel(this);
++                resetPartialAfterPickup=previousPartial!=null && !this.lastLandingWasChannel;
+                 stopChannelPickupAudio();
+             }
+         }
+@@ -1822,6 +1859,9 @@
+             refreshDrops(false);
+             break;
+         }
++        // SIS 439d4..43a14 runs after the ordinary pickup on this landing.
++        // Endpoints and plain exits both affect the next award, not this one.
++        if (resetPartialAfterPickup) this.multi=1;
+         for (int i=0; i<this.foes.size(); i++) {
+             if (this.foes.get(i)==this.head) { encounter(i);break; }
+         }
