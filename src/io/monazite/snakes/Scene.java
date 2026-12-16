@@ -104,7 +104,8 @@ final class Scene implements GLSurfaceView.Renderer {
 
     private float terrainShade(float x, float z) {
         return useHorizon ? horizon.shade(x, z)
-                : SisPresentationMath.fade(x, z, terrainFadeRow, terrainFadeRadius);
+                : SisPresentationMath.fade(x+(original==null ? 0f : original.curvedFadeOffsetX),
+                        z+(original==null ? 0f : original.curvedFadeOffsetZ), terrainFadeRow, terrainFadeRadius);
     }
 
     boolean terrainWire;

@@ -301,6 +301,26 @@ final class OriginalLiveOpeningBody {
         return start.add(delta.times(q)).add(delta.scale(progressQ14&4095));
     }
 
+    boolean continuousRenderedLeg(Point previous,int advanceQ12) {
+        int x=pose.x-previous.x,z=pose.z-previous.z;
+        if(pose.y!=previous.y || (x==0 && z==0) || delta.y!=0) return false;
+        int span=advanceQ12+4;
+        return (long)x*x+(long)z*z<=(long)span*span
+                && (long)x*delta.x+(long)z*delta.z>0
+                && Math.abs((long)x*delta.z-(long)z*delta.x)<=4096;
+    }
+
+    boolean auditedDisplayBentLeg() {
+        if (auditedSquareRing==null || game.rawMode!=7 || delta.x==0 || delta.y!=0 || delta.z!=0 ||
+                inputPending() || raw!=targetRaw || game.queue!=0 || onFrozenHardWallPose() ||
+                game.ticks-game.presentationHardWallTick<=2 || game.hitTint>0f ||
+                !game.onMap(confirmed) || !game.onMap(reservation) || sourceFace()!=reservedFace()) return false;
+        Station prior=station(1);
+        return prior!=null && prior.headingRaw==raw
+                && prior.fromFace==sourceFace() && prior.toFace==sourceFace();
+    }
+
+
     int headingRaw() {
         return this.raw;
     }
