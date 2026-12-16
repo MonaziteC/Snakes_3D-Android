@@ -89,7 +89,7 @@ jobs:
         run: |
           set -euo pipefail
           repo="repos/$GH_REPO/releases"
-          title="Snakes 3D for Android v$VERSION"
+          title="$VERSION"
           notes="$RUNNER_TEMP/notes.md"
           gh api "$repo?per_page=100" > "$RUNNER_TEMP/list"
           id=$(jq -r --arg t "$title" --arg tag "v$VERSION" '.[]|select(.draft and (.name==$t or .tag_name==$tag))|.id' "$RUNNER_TEMP/list")
