@@ -636,7 +636,7 @@ final class OriginalLiveOpeningBody {
                 return false;
             }
             this.game.currentQ = 4096;
-            this.game.die();
+            this.game.dieFromSelfContact();
             return true;
         }
         return false;
@@ -661,7 +661,7 @@ final class OriginalLiveOpeningBody {
         return age<0 || age>=trail.length-1?null:trail[(headIndex-age)&63];
     }
 
-    void seekerCut(int units) {
+    void trimRetained(int units) {
         retained=Math.min(retained,units);
         // Presentation-only tail interpolation must not keep discarded stations.
         apronRing=null;

@@ -1423,9 +1423,19 @@ final class Game {
         this.peek = 0.0f;
     }
 
+    void dieFromSelfContact() {
+        if (dying()) return;
+        die();
+        // SIS 26884 -> 268d0: the first cut belongs to the contact tick.
+        if (!bonus && death.state == OriginalDeathFlow.SHRINK) advanceDeath();
+    }
+
     private void advanceDeath() {
-        if (this.death.state == TURN_HOLE) {
+        if (this.death.state == OriginalDeathFlow.SHRINK) {
             this.units = OriginalDeathFlow.shrinkLength(this.units);
+            // Motion has stopped. Trim the actual mesh/rim ring without
+            // advancing the head or waiting for the next movement quarter.
+            if (nativeOpeningTrial != null) nativeOpeningTrial.trimRetained(units);
             this.energy = this.units;
             this.goal = Math.max(TURN_HOLE, (this.units + 3) / 4);
             this.length = Math.min(this.length, this.goal);
@@ -1840,7 +1850,7 @@ final class Game {
             grow=0;
             flash=8;
             hitTint=8f/60;
-            if (motion!=null) motion.seekerCut(units);
+            if (motion!=null) motion.trimRetained(units);
             return;
         }
     }
@@ -1977,7 +1987,7 @@ final class Game {
             say(387);
         }
         for (int i=0; !finishing && i<this.length-(this.length>=this.goal?1:0); i++) {
-            if (this.body[i]==candidate) { die();return; }
+            if (this.body[i]==candidate) { dieFromSelfContact();return; }
         }
         if (this.length<this.goal) this.length++;
         System.arraycopy(this.body,0,this.body,1,this.length-1);
