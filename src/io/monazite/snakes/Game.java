@@ -347,13 +347,16 @@ final class Game {
 
     void breakSettlementSoftWall(int i) {
         // SIS 26bf8 disables length loss, not the 42e68 wall effect.
-        this.sound.play("break_wall3_2");
-        if (this.shield <= 0.0f) {
-            // The original still flinches and slows on an unshielded impact.
-            this.currentQ=2048;
-            this.flash=8;
-            this.hitTint=8f/60;
+        if (this.completionScene.phase<2) {
+            this.sound.play("break_wall3_2");
+            if (this.shield <= 0.0f) {
+                // The original still flinches and slows on an unshielded impact.
+                this.currentQ=2048;
+                this.flash=8;
+                this.hitTint=8f/60;
+            }
         }
+        // 29c4c sets the silent impact flag before the first line-mode world tick.
         effect(i,TURN_HOLE);
         this.map[i]=0;
     }
@@ -2060,7 +2063,14 @@ final class Game {
             this.pickupRetirements.worldUpdate();
             if (this.l26HeldTrial != null) stepL26Settlement(delta);
             else if (this.l07CompletionTrial != null) l07SettlementWorld(delta);
-            else advanceFinishMotion();
+            else {
+                // SIS state 6 keeps the channel sweep and its plate clock running
+                // while the colored settlement world moves (267dc -> 37fc4/3880c/38d88).
+                // Otherwise the last live DDF tile can stay white under the snake.
+                if (this.white != null) this.white.beginWorld();
+                advanceFinishMotion();
+                if (this.white != null) this.white.endWorld();
+            }
             boolean bonusBusy=this.nativeBonusSettlementEnabled() && this.completionScene.phase==0
                     && this.completionScene.phaseTicks!=0 && this.bonusNoticeBusy.getAsBoolean();
             boolean firstPhase=this.completionScene.phase==0;
