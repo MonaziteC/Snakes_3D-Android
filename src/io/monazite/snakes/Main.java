@@ -1184,9 +1184,9 @@ public class Main extends Activity {
               ||action==TouchControls.Action.HARD_RIGHT)?2:1;
           int relative=action==TouchControls.Action.LEFT||action==TouchControls.Action.HARD_LEFT
               ?magnitude:-magnitude;
-          // Both input ownership and consumption stay unchanged; don't buzz for
-          // a first-slot turn the next native vertical step is forced to ignore.
-          boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
+          // Ordinary touch turns accepted just before a forced step are buffered.
+          boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0
+              && (owner<0 || game.training || game.bonus);
           enqueued=game.turnFromControls(relative,owner);
           accepted=enqueued&&!nextForced;
           break;
@@ -2857,7 +2857,7 @@ public class Main extends Activity {
                                     && (stage.runtimeCamera==null || !stage.runtimeCamera.opening())
                                     && fX>=0 && fX<this.W && fY>=0 && fY<this.H) {
                                 TouchControls.Action fast=touchMode==TouchMode.TAP
-                                        ?SwipeTouch.fastTap(fX,fY,this.W,this.H,stage.dirs):null;
+                                        ?SwipeTouch.fastTap(fX,this.W):null;
                                 if (stage.wait && fast==null) Main.this.playPress(pointerId, TouchControls.Action.START);
                                 else {
                                     this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),

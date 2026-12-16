@@ -74,9 +74,11 @@ final class SwipeTouch {
         return f==null?-1:f.speedTick;
     }
 
-    static TouchControls.Action fastTap(float x,float y,float width,float height,int dirs) {
-        TouchControls.Action classic=TouchControls.gesture(x,y,width,height,height-108f,dirs,false);
-        return classic==TouchControls.Action.LEFT || classic==TouchControls.Action.RIGHT?classic:null;
+    // TAP mode reserves the full-height side bands for immediate steering.
+    // The HUD gets first refusal on actual buttons, not on legacy hold zones.
+    static TouchControls.Action fastTap(float x,float width) {
+        int z=zone(x,width,false);
+        return z==LEFT?TouchControls.Action.LEFT:z==RIGHT?TouchControls.Action.RIGHT:null;
     }
 
     private static int zone(float x,float width,boolean swipeTurns) {
