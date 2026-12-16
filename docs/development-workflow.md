@@ -4,7 +4,9 @@
 
 2026-12-16 整理时，最新代码为 `86ff305915f2357ced012e3a2f825e0a89f441ab`，撤回独立 Polar Hive 实验后，Git 文件树与 Preview23（`bed35d22`）相同。版本为 `0.13-recovery-preview23`，versionCode 45。这次同步没有编译、发布或进行真机验收。
 
-当前 Android 源码在 `src/`，资源在 `assets/` 和 `res/`。Preview23 对应 `AndroidManifest-preview23.xml` 和 `build-preview23-local.sh`。该脚本依赖外部 SDK 和本地签名配置。旧版恢复脚本、历史清单与阶段性说明仅供追溯，避免用旧快照覆盖当前工作树。
+当前 Android 源码在 `src/`，资源在 `assets/` 和 `res/`。根目录统一使用 `AndroidManifest.xml` 和 `build.sh`，升级时只在清单中更新版本名和版本号。历史版本通过 Git 查看，避免复制版本专属文件。旧版恢复脚本、历史清单与阶段性说明仅供追溯，避免用旧快照覆盖当前工作树。
+
+使用 Android SDK 35 的本地调试构建可直接运行 `bash build.sh`，使用本地调试签名。需要沿用 Preview 签名时设置 `SN_ROOT` 指向原工具链与签名目录，脚本会校验证书。可用 `SN_SRC` 指定源码目录、`SN_OUT` 指定输出目录。本地产物按清单命名为 `Snakes-<versionName>.apk`，旧工作流的调试产物保留兼容文件名。
 
 ## 分支职责
 
