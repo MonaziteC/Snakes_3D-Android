@@ -99,6 +99,9 @@ public class Main extends Activity {
     Scene scene;
     volatile int screen;
     int selection;
+    static final String SELECTION_REACHED_KEY="selectionReached";
+    private boolean unlockedSelectPreview;
+    private int campaignSelectAnchor=-1;
     boolean sfx;
     SoundPool sound;
     int stageLetters;
@@ -303,6 +306,14 @@ public class Main extends Activity {
         game.stepRound(f, i, true);
         if (hud != null) hud.expireSwipeSpeeds(game.ticks);
         if (showingSisEpilogue() && game.epilogue.finished()) {
+            if (!this.practice) {
+                // SIS records completion after the epilogue, not upon opening it.
+                record();
+                SharedPreferences.Editor edit=this.prefs.edit().remove("at").remove(CAMPAIGN_ELAPSED_KEY)
+                        .putBoolean("master",true);
+                rememberSelectionProgress(edit,this.index);
+                edit.apply();
+            }
             this.epiloguePostlude=new EpiloguePostlude(game.score,
                     this.practice?-1:this.campaignElapsedSeconds,this::t);
             return;
@@ -677,6 +688,7 @@ public class Main extends Activity {
       synchronized (this) {
         running = false;
         SisMenu.pauseRootMotion(this);
+        if (this.hud!=null) this.hud.cancelSelectTitlePress();
         stopWorldClock();
         if (screen == PLAY) pauseGame();
       }
@@ -698,13 +710,18 @@ public class Main extends Activity {
 
     void save() {
         if (!this.practice) {
-            this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter).putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters).putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask)
-                    .putInt(CAMPAIGN_ELAPSED_KEY,this.campaignElapsedSeconds).apply();
+            SharedPreferences.Editor edit = this.prefs.edit().putInt("at", this.index).putInt("chapter", this.chapter)
+                    .putInt("score", this.stageScore).putInt("lives", this.stageLives).putInt("letters", this.stageLetters)
+                    .putInt("nokia", this.stageNokia).putInt("nokiaVisualMask", this.stageNokiaMask)
+                    .putInt(CAMPAIGN_ELAPSED_KEY,this.campaignElapsedSeconds);
+            rememberSelectionProgress(edit,this.index);
+            edit.apply();
         }
     }
 
     void begin(int i, boolean z, boolean z2) {
         this.practice = z2;
+        if (!z2) this.unlockedSelectPreview=false;
         this.campaignElapsedSeconds=z2 ? -1 : z ? this.prefs.getInt(CAMPAIGN_ELAPSED_KEY,-1) : 0;
         int i2 = MENU;
         this.stageScore = z ? this.prefs.getInt("score", MENU) : MENU;
@@ -788,9 +805,11 @@ public class Main extends Activity {
             this.game.beginSisEpilogue();
             this.screen = END;
             if (!this.practice) {
-                record();
-                this.prefs.edit().remove("at").remove(CAMPAIGN_ELAPSED_KEY)
-                        .putBoolean("master", NATIVE_OPENING_PREVIEW_BUILD).apply();
+                // An interrupted epilogue is still resumable and has been reached.
+                // Record its campaign score against the last playable campaign stage.
+                this.chapter=Integer.parseInt(this.order[i].substring(HELP,COMPLETE))-1;
+                this.campaignSelectAnchor=i;
+                save();
             }
             tune("game_end_1");
             return;
@@ -802,6 +821,7 @@ public class Main extends Activity {
             return;
         }
         this.chapter = Integer.parseInt(str2.substring(HELP, COMPLETE));
+        if (!this.practice && !this.game.bonus) this.campaignSelectAnchor=i;
         this.screen = PLAY;
         this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingStage(this.order, this.index);
         this.game.enableOriginalWhitePreview(str2);
@@ -847,11 +867,78 @@ public class Main extends Activity {
         open(i);
     }
 
+    private int stageIndex(int index) {
+        return index>=0 && index<this.order.length ? index : -1;
+    }
+
+    private int selectionWatermark() {
+        if (this.prefs.getBoolean("master",false)) return this.order.length-1;
+        return Math.max(stageIndex(this.prefs.getInt(SELECTION_REACHED_KEY,-1)),
+                stageIndex(this.prefs.getInt("at",-1)));
+    }
+
+    private void rememberSelectionProgress(SharedPreferences.Editor edit,int index) {
+        // Persist old-save progress before begin() replaces at; never use practice.
+        int reached=selectionWatermark();
+        if (stageIndex(index)>=0 && this.order[index].startsWith("level-")) reached=Math.max(reached,index);
+        if (reached>=0) edit.putInt(SELECTION_REACHED_KEY,reached);
+    }
+
     void collectSelectableStages() {
+        int selected=this.selection>=0 && this.selection<this.levels.size() ? this.levels.get(this.selection) : -1;
         this.levels.clear();
-        for (int i = 0; i < this.order.length; i++) {
-            if (!this.order[i].startsWith("intro")) this.levels.add(i);
+        int cap=this.unlockedSelectPreview ? this.order.length-1 : selectionWatermark();
+        for (int i=0;i<=cap;i++) {
+            String name=this.order[i];
+            if (name.startsWith("level-") || this.unlockedSelectPreview && name.startsWith("bonus_"))
+                this.levels.add(i);
         }
+        this.selection=Math.max(0,this.levels.indexOf(selected));
+    }
+
+    void enterSelect() {
+        this.unlockedSelectPreview=false;
+        collectSelectableStages();
+        if (this.levels.isEmpty()) { startFreshCampaign(0); return; }
+        int current=this.levels.indexOf(this.campaignSelectAnchor);
+        this.campaignSelectAnchor=-1;
+        choose(current>=0?current:this.selection);
+    }
+
+    void startSelectedStage() {
+        if (this.screen!=SELECT || this.levels.isEmpty()) return;
+        int selected=this.levels.get(this.selection);
+        if (this.unlockedSelectPreview) {
+            begin(selected,false,true);
+        } else {
+            // SIS 51f18: enter the selected chapter through its adjoining briefing.
+            while (selected>0 && this.order[selected-1].startsWith("intro")) --selected;
+            startFreshCampaign(selected);
+        }
+    }
+
+    private void startFreshCampaign(int index) {
+        if (this.prefs.contains("at")) {
+            SharedPreferences.Editor edit=this.prefs.edit();
+            rememberSelectionProgress(edit,-1);
+            edit.remove("at").remove(CAMPAIGN_ELAPSED_KEY).apply();
+        }
+        begin(index,false,false);
+    }
+
+    boolean selectionPreviewUnlocked() {
+        return this.screen==SELECT && this.unlockedSelectPreview;
+    }
+
+    private void unlockSelectionPreview() {
+        if (this.screen!=SELECT || this.unlockedSelectPreview) return;
+        this.unlockedSelectPreview=true;
+        collectSelectableStages();
+        this.hud.layoutScreen=-1;
+        this.hud.menuTouches.clear();
+        this.hud.sisMenu.selectionChanged();
+        this.hud.invalidate();
+        if (this.gl!=null) this.gl.requestRender();
     }
 
     private boolean leaveEpiloguePostlude() {
@@ -877,7 +964,8 @@ public class Main extends Activity {
 
     void choose(int i) {
         this.completionScoreAudio.clear(this.completionScoreStreams);
-        this.selection = (i + this.levels.size()) % this.levels.size();
+        if (this.levels.isEmpty()) return;
+        this.selection = Math.floorMod(i,this.levels.size());
         this.screen = SELECT;
         int iIntValue = this.levels.get(this.selection).intValue();
         this.game = load(this.order[iIntValue]);
@@ -886,6 +974,7 @@ public class Main extends Activity {
 
     void menu() {
         this.completionScoreAudio.clear(this.completionScoreStreams);
+        this.unlockedSelectPreview=false;
         this.screen = MENU;
         this.game = load("level-01");
         tune("menu_1");
@@ -997,6 +1086,7 @@ public class Main extends Activity {
         if (this.hud != null) {
             this.hud.cinematicTarget = null; // Keep swallowing any release from the old stream.
             this.hud.menuTouches.clear();
+            this.hud.cancelSelectTitlePress();
             this.hud.playTouches.clear();
             this.hud.swipeTouch.clear();
             this.hud.swipeSpeedRelease.clear();
@@ -2607,11 +2697,84 @@ public class Main extends Activity {
             Main.this.playSwipeRelease(owner,action);
         }
 
+        private static final long SELECT_TITLE_HOLD_MS=600L;
+        private boolean selectTitleStream;
+        private Game selectTitleTarget;
+        private int selectTitlePointer;
+        private long selectTitleDownMs;
+        private float selectTitleX,selectTitleY;
+        private final Runnable selectTitleHold=()->{
+            synchronized (Main.this) { finishSelectTitlePress(); }
+        };
+
+        private void cancelSelectTitlePress() {
+            if (this.selectTitleTarget==null) return;
+            this.selectTitleTarget=null;
+            Main.this.worldHandler.removeCallbacks(this.selectTitleHold);
+        }
+
+        private void finishSelectTitlePress() {
+            Game target=this.selectTitleTarget;
+            cancelSelectTitlePress();
+            if (target!=null && target==Main.this.game && Main.this.running && Main.this.screen==Main.SELECT
+                    && !SisMenu.blocksMenuInput(Main.this)) Main.this.unlockSelectionPreview();
+        }
+
+        private boolean selectTitleTouch(MotionEvent event,int action) {
+            if (action==MotionEvent.ACTION_DOWN) {
+                cancelSelectTitlePress();
+                this.selectTitleStream=false;
+                if (Main.this.screen!=Main.SELECT || Main.this.selectionPreviewUnlocked()
+                        || this.viewport==null || this.layoutScreen!=Main.SELECT || this.sisMenu==null
+                        || !Main.this.running) return false;
+                float x=this.viewport.x(event.getX(0)),y=this.viewport.y(event.getY(0));
+                if (!this.sisMenu.selectTitleHit(x,y)) return false;
+                this.selectTitleStream=true;
+                this.selectTitleTarget=Main.this.game;
+                this.selectTitlePointer=event.getPointerId(0);
+                this.selectTitleX=x;
+                this.selectTitleY=y;
+                this.selectTitleDownMs=event.getEventTime();
+                Main.this.worldHandler.postDelayed(this.selectTitleHold,SELECT_TITLE_HOLD_MS);
+            } else if (this.selectTitleStream) {
+                if (action==MotionEvent.ACTION_CANCEL || action==MotionEvent.ACTION_POINTER_DOWN
+                        || this.selectTitleTarget!=Main.this.game || Main.this.screen!=Main.SELECT) {
+                    cancelSelectTitlePress();
+                }
+                if (this.selectTitleTarget!=null) {
+                    int at=event.findPointerIndex(this.selectTitlePointer);
+                    if (at<0 || this.viewport==null || movedOffSelectTitle(event,at)) cancelSelectTitlePress();
+                }
+                if (action==MotionEvent.ACTION_UP) {
+                    if (event.getEventTime()-this.selectTitleDownMs>=SELECT_TITLE_HOLD_MS) finishSelectTitlePress();
+                    else cancelSelectTitlePress();
+                }
+                if (action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) this.selectTitleStream=false;
+                return true;
+            }
+            return this.selectTitleStream;
+        }
+
+        private boolean movedOffSelectTitle(MotionEvent event,int at) {
+            for (int j=0;j<=event.getHistorySize();j++) {
+                float x=this.viewport.x(j==event.getHistorySize()?event.getX(at):event.getHistoricalX(at,j));
+                float y=this.viewport.y(j==event.getHistorySize()?event.getY(at):event.getHistoricalY(at,j));
+                float dx=x-this.selectTitleX,dy=y-this.selectTitleY;
+                if (dx*dx+dy*dy>64f) return true;
+            }
+            return false;
+        }
+
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
-                if(SisMenu.blocksMenuInput(Main.this))return true;
                 int actionMasked = motionEvent.getActionMasked();
+                if (SisMenu.blocksMenuInput(Main.this)) {
+                    cancelSelectTitlePress();
+                    this.selectTitleStream=false;
+                    return true;
+                }
+                if (selectTitleTouch(motionEvent,actionMasked)) return true;
                 if (cinematicTouch(motionEvent,actionMasked)) return true;
                 if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
                     if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();

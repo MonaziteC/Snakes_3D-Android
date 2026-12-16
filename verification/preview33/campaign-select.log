@@ -1,0 +1,54 @@
+Final local API 35 validation APK/DEX SHA-256:
+108d1876032e88f4b461014756c3ab60d7120c510da23e6f87ccc39d83fb20bb  Snakes-0.13-recovery-preview33.apk
+dd4b2ccd041f1b82aab21ac9ada2a45edee64e3408fbf4864a9e7080bc247cd4  dex/classes.dex
+
+Signed-DEX menu/touch/campaign checkpoint validation:
+FRESH 240x320 intro1
+REACHED/PREVIEW 240x320 capped=9 map=false; short/slide/cancel rejected; hold 43 incl bonus=6, map=true; bonus practice save intact
+FRESH 1088x2432 intro1
+REACHED/PREVIEW 1088x2432 capped=9 map=false; short/slide/cancel rejected; hold 43 incl bonus=6, map=true; bonus practice save intact
+CAMPAIGN Start New->Confirm->Selector->prior briefing->reset stats/checkpoint; Continue retains seeded stats
+TAIL active Save until ending, Master/score then Clear Continue; current defaults L37 and cold defaults L01
+MIGRATED briefing bounded; master 37 no bonus/map; epilogue roundtrip+Back preserves save
+
+Signed-DEX regression:
+PASS three-mode HUD isolation level-01 false
+PASS three-mode HUD isolation level-01 true
+PASS three-mode HUD isolation level-09 false
+PASS three-mode HUD isolation level-09 true
+PASS three-mode HUD isolation level-20 false
+PASS three-mode HUD isolation level-20 true
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-03 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-03 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-17 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-17 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+PASS native world microstep level-20 Continue
+PASS native cut level-20 Continue
+PASS native food level-20 Continue
+PASS native far level-20 Continue
+PASS native otherface level-20 Continue
+PASS native tail level-20 Continue
+PASS native shield level-20 Continue
+PASS native head level-20 Continue
+PASS native guard level-20 Continue
+PASS native minimal death level-20 Continue
+PASS native world microstep level-20 Select
+PASS native cut level-20 Select
+PASS native food level-20 Select
+PASS native far level-20 Select
+PASS native otherface level-20 Select
+PASS native tail level-20 Select
+PASS native shield level-20 Select
+PASS native head level-20 Select
+PASS native guard level-20 Select
+PASS native minimal death level-20 Select
+PASS legacy quarter cut level-23 Continue
+PASS legacy quarter cut level-23 Select
+
+Host harness; no physical handset claims.

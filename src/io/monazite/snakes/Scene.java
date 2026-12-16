@@ -7160,7 +7160,7 @@ final class Scene implements GLSurfaceView.Renderer {
             if (!pausedHistory && (!introHistory || introTick < historyTick)) historyTick = -1;
             boolean decay = introHistory && camera.introFramebufferMode() == 2 && historyTick >= 0;
             if (decay) drawHistory(composite || introTick != historyTick);
-            render(g);
+            if (host.screen!=Main.SELECT || host.selectionPreviewUnlocked()) render(g);
             if (host.screen == 1 && host.running) {
                 for (OriginalPickupRetirement.Burst b : submittedBursts) g.pickupRetirements.submitted(b);
             }

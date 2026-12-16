@@ -17,8 +17,8 @@ final class SisMenu {
         p.setFakeBoldText(false);
     }
     private static final int[] ROOT={59,63,62,119,403,64};
-    private static final int[] START={60,195,202};
-    private static final int[] RESUME={68,60,195,202};
+    private static final int[] START={60,202};
+    private static final int[] RESUME={68,60,202};
     private static final int[] RESTART={204,203}, QUIT={204,203};
     private final SisPages pages;
     private final Main m;
@@ -160,12 +160,14 @@ final class SisMenu {
         else {s.resetRootMotion();s.pages.render(c,s.elapsed);}
     }
     static boolean world(Main m){
-        return m.screen==Main.PLAY || m.screen==Main.SELECT || m.screen==Main.INTRO || m.epilogueMapActive();
+        return m.screen==Main.PLAY || m.selectionPreviewUnlocked() || m.screen==Main.INTRO || m.epilogueMapActive();
     }
     boolean moveSelectFocus(int dx, int dy){return pages.moveSelectFocus(dx,dy);}
+    boolean selectTitleHit(float x,float y){return pages.selectTitleHit(x,y);}
+    void selectionChanged(){pages.dirty=true;}
     void selectBack(){
         boolean progress=m.prefs.contains("at");
-        list=ROOT; m.menu();show(progress?RESUME:START,progress?2:1);
+        list=ROOT; m.menu();show(progress?RESUME:START,progress?1:0);
     }
     void exitConfirm(){show(QUIT,0);}
     void home(int i){rootFocus=i;m.screen=Main.MENU;show(ROOT,i);}
@@ -314,7 +316,7 @@ final class SisMenu {
             leaveRoot(()->activateNow(owner,i));
             return;
         }
-        if((list==START||list==RESUME) && list[i]==195){
+        if(list==START && list[i]==60){
             if(!applyingSubmenu){leaveSubmenu(PLAY_LIST,()->activateNow(owner,i));return;}
         }
         activateNow(owner,i);
@@ -335,10 +337,9 @@ final class SisMenu {
         case 68: show(ROOT,0); m.begin(m.prefs.getInt("at",0),true,false); break;
         case 60:
             if(m.prefs.contains("at")){show(RESTART,0);return;}
-            show(ROOT,0); m.begin(0,false,false); break;
-        case 203: if(list==QUIT){m.finish();return;} show(ROOT,0); m.begin(0,false,false); break;
+            show(ROOT,0); m.enterSelect(); break;
+        case 203: if(list==QUIT){m.finish();return;} show(ROOT,0); m.enterSelect(); break;
         case 204: back(m); return;
-        case 195: show(ROOT,0); m.choose(m.selection); break;
         case 202: back(m); return;
         default: throw new AssertionError();
         }

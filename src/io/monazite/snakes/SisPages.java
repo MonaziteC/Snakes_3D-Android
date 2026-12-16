@@ -22,6 +22,7 @@ final class SisPages {
     final Path ornaments=new Path();
     final Path frame=new Path();
     final RectF panel=new RectF();
+    private final RectF titleBounds=new RectF();
     int screen=-1,page=-1,sub,preferred=-1,previous=-1,total,gen,level=-1;
     float w,H,x,u,top,btm,headingY;
     String lang;
@@ -149,7 +150,7 @@ final class SisPages {
             SharedPreferences.Editor edit=m.prefs.edit();
             for(int i=0;i<5;i++){edit.remove("top"+i);edit.remove("lv"+i);}
             if(sub==ERASE){
-                for(String k:new String[]{"at","chapter","score","lives","letters","nokia","nokiaVisualMask",CAMPAIGN_ELAPSED_KEY,"master"})edit.remove(k);
+                for(String k:new String[]{"at","chapter","score","lives","letters","nokia","nokiaVisualMask",CAMPAIGN_ELAPSED_KEY,"master",Main.SELECTION_REACHED_KEY})edit.remove(k);
                 m.selection=0;
             }
             edit.apply();back();break;
@@ -158,7 +159,7 @@ final class SisPages {
         case 119: m.returnTo=PAUSE;m.page=0;show(HELP,NORMAL,-1);break;
         case 114:leave();m.menu();break;
         case 118:leave();if(!m.leaveEpiloguePreview())m.menu();break;
-        case 196:leave();m.begin(m.levels.get(m.selection),false,true);break;
+        case 196:leave();m.startSelectedStage();break;
 
         case 211:leave();m.next();break;
         case 115:leave();m.open(m.index);break;
@@ -181,10 +182,16 @@ final class SisPages {
     void label(String s,float cx,float y,float sz,float max,int color,boolean strong){
         labels.add(make(s,cx,y,sz*u,max,color,strong));
     }
+    boolean selectTitleHit(float x,float y) {
+        return screen==SELECT && m.screen==SELECT && !dirty && hasHeading
+                && !parent.movingSubmenu() && titleBounds.contains(x,y);
+    }
     void title(String s,float y){
         hasHeading=true;headingY=y;
         Label a=make(s,x,y,12*u,Math.min(w*.73f,132*u),INK,true);labels.add(a);
-        float gap=p.measureText(s)*.5f+8*u;
+        float half=p.measureText(s)*.5f;
+        titleBounds.set(x-half-3*u,y-10*u,x+half+3*u,y+10*u);
+        float gap=half+8*u;
         for(int sign=-1;sign<=1;sign+=2){
             float inside=x+sign*gap,outer=sign<0?0:w;
             ornaments.moveTo(outer,y-1.45f*u);ornaments.lineTo(inside+sign*4*u,y-1.45f*u);
@@ -410,11 +417,13 @@ final class SisPages {
             pager(5);initial=1;break;
         case SELECT:
             // Menu 1018: title, two text entries, spacers, CLeftRightButton (76), back (5).
-            title(t(195),H*.11f);
+            boolean preview=m.selectionPreviewUnlocked();
+            title(t(195),H*(preview?.11f:.275f));
             String num=t(205).replace("%U",Integer.toString(m.chapter));
-            label(m.game.bonus?t(206):num,x,H*.195f,9,151*u,DIM,false);
-            label(t(m.game.nameId),x,H*.195f+15*u,11,151*u,INK,true);
-            arrows(H*.807f,true);add(202,t(202),H*.807f+24*u,50,false);initial=1;break;
+            label(m.game.bonus?t(206):num,x,H*(preview?.195f:.425f),9,151*u,DIM,false);
+            label(t(m.game.nameId),x,preview?H*.195f+15*u:H*.5f,11,151*u,INK,true);
+            float selectRow=H*(preview?.807f:.65f);
+            arrows(selectRow,true);add(202,t(202),preview?selectRow+24*u:H*.725f,50,false);initial=1;break;
         case PAUSE:
             title(t(111),H*.5f-69*u);row(112,H*.5f-32*u);
             row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
@@ -457,7 +466,7 @@ final class SisPages {
             for(Label a:labels)write(c,a,a.color);
             return;
         }
-        if(screen==SELECT){
+        if(screen==SELECT && m.selectionPreviewUnlocked()){
             p.setColor(0xcc00000a);c.drawRect(0,0,w,H*.195f+25*u,p);
             c.drawRect(0,H*.807f-15*u,w,H,p);
         }
