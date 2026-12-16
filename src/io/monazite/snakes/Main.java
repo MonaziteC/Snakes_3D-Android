@@ -1806,8 +1806,12 @@ public class Main extends Activity {
         private void drawLetterRow(Canvas canvas, OriginalWordHud.Row row, String str, float f, float f2) {
             if (row.active()) {
                 canvas.save();
-                float f3 = 39.0f * f2;
-                canvas.clipRect(4.0f, f - f3, this.W - 4.0f, f3 + f);
+                // The SIS SNAKES exit rotates and grows out of the row. Let
+                // the play viewport clip it, not the static word-row band.
+                if (row.nokia) {
+                    float band = 39.0f * f2;
+                    canvas.clipRect(4.0f, f - band, this.W - 4.0f, f + band);
+                }
                 float f4 = row.nokia ? 30.0f : 28.0f;
                 float length = this.C - ((((str.length() - Main.PLAY) * f4) * f2) * 0.5f);
                 for (int i = Main.MENU; i < str.length(); i += Main.PLAY) {
