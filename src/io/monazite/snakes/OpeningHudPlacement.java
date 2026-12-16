@@ -8,6 +8,7 @@ final class OpeningHudPlacement {
     final float height;
     final float originalLeft;
     final float originalTop;
+    final PlayStatusPlacement playStatus;
     final float playBarY;
     final float playClockX;
     final float playClockY;
@@ -15,7 +16,12 @@ final class OpeningHudPlacement {
     final float scale;
     final float width;
 
-    OpeningHudPlacement(float f, float f2) {
+    OpeningHudPlacement(float width, float height) {
+        this(width, height, new PlayStatusPlacement(width, height));
+    }
+
+    OpeningHudPlacement(float f, float f2, PlayStatusPlacement status) {
+        this.playStatus = status;
         this.width = f;
         this.height = f2;
         RuntimeCamera.CanvasFit canvasFit = RuntimeCamera.canvasFit(f / f2);
@@ -25,9 +31,8 @@ final class OpeningHudPlacement {
         this.barX = this.originalLeft + (this.scale * 74.0f);
         this.playScoreTop = (this.scale * 21.0f) + 8.0f;
         this.playBarY = this.playScoreTop + 17f * scale;
-        PlayStatusPlacement playStatusPlacement = new PlayStatusPlacement(f, f2);
-        this.playClockX = playStatusPlacement.clockLeft;
-        this.playClockY = playStatusPlacement.clockTop;
+        this.playClockX = status.clockLeft;
+        this.playClockY = status.clockTop;
     }
 
     float barWidth() {

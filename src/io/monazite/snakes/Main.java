@@ -1406,6 +1406,7 @@ public class Main extends Activity {
         final Typeface bodyFace;
         final ArrayList<RectF> bounds;
         private OpeningHudPlacement cachedOpeningPlacement;
+        private final OpeningHudFrame openingFrame = new OpeningHudFrame();
         private PlayStatusPlacement cachedPlayStatus;
         LinearGradient cachedStatusShade;
         final int cyan;
@@ -1884,11 +1885,13 @@ public class Main extends Activity {
             }
         }
 
-        private OpeningHudPlacement openingPlacement() {
-            if (this.cachedOpeningPlacement == null || this.cachedOpeningPlacement.width != this.W || this.cachedOpeningPlacement.height != this.H) {
-                this.cachedOpeningPlacement = new OpeningHudPlacement(this.W, this.H);
+        private OpeningHudPlacement openingPlacement(boolean pad) {
+            PlayStatusPlacement status = playStatus(pad ? H - PAD_HEIGHT - 5f : H);
+            if (cachedOpeningPlacement == null || cachedOpeningPlacement.width != W
+                    || cachedOpeningPlacement.height != H || cachedOpeningPlacement.playStatus != status) {
+                cachedOpeningPlacement = new OpeningHudPlacement(W, H, status);
             }
-            return this.cachedOpeningPlacement;
+            return cachedOpeningPlacement;
         }
 
         private void drawEvolver(Canvas canvas, float f, float f2, float f3, float f4, float f5) {
@@ -1906,95 +1909,53 @@ public class Main extends Activity {
         }
 
         private void drawOpeningOverlay(Canvas c) {
-          if(game.training || game.ending)return;
-          OriginalIntro intro=game.runtimeCamera.chain.intro;
-          int phase=intro.phase(), tick=intro.counter();
-          if(game.bonus) {
-            drawBonusOpeningOverlay(c,openingPlacement(),phase,tick);
-            return;
-          }
-          int title=OriginalOpeningOverlay.titleShade(phase,tick);
-          int guide=OriginalOpeningOverlay.hintShade(phase,tick);
-          int seconds=OriginalOpeningOverlay.secondsShade(phase,tick);
-          OpeningHudPlacement p=openingPlacement();
-          if(OriginalOpeningOverlay.hasBar(game) && OriginalOpeningOverlay.evolverVisible(phase,tick))
-            drawEvolver(c,p.barX,p.barY(phase,tick),p.barWidth(),p.barHeight(),
-                OriginalOpeningOverlay.displayEvolverFill(phase,tick));
-          if(OriginalOpeningOverlay.clockVisible(phase,tick)){
-            int shade=phase==1?seconds:15;
-            originalClock(c,OriginalOpeningOverlay.displayClockFrame(phase,tick),
-                p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(phase,tick),shade);
-          }
-          c.save();
-          c.translate(p.originalLeft,p.originalTop);
-          c.scale(p.scale,p.scale);
-          c.clipRect(0,0,240,320);
-          try {
-            if(title>=0){
-              String name=t(game.nameId);
-              openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
-                  OpeningTextSlots.TITLE,title);
-              if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
+            if (game.training || game.ending) return;
+            OriginalIntro intro = game.runtimeCamera.chain.intro;
+            int phase = intro.phase(), tick = intro.counter();
+            OpeningHudFrame frame = openingFrame;
+            frame.update(game.bonus, game.nameId, game.limit, phase, tick);
+            // Input is locked during the intro. Target the first live frame, not the hidden pad.
+            OpeningHudPlacement p = openingPlacement(Main.this.touchMode() == TouchMode.BUTTONS);
+            if (frame.showBar) {
+                drawEvolver(c, p.barX, p.barY(phase, tick), p.barWidth(), p.barHeight(),
+                        OriginalOpeningOverlay.displayEvolverFill(phase, tick));
             }
-            if(guide>=0){
-              openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
-              openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
+            if (frame.dialShade >= 0) {
+                originalClock(c, frame.dial, p.clockX(phase, tick), p.clockY(phase, tick),
+                        p.clockSize(phase, tick), frame.dialShade);
             }
-            if(seconds>=0){
-              int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);
-              for(int n=2;n>=0;n--){
-                hudVectors.digit(c,value%10,OpeningTextSlots.DIGITS_LEFT+n*15,OpeningTextSlots.DIGITS_TOP,15,OpeningTextSlots.DIGITS_HEIGHT,0,seconds);
-                value/=10;
-              }
-              openingLabel(c,t(OriginalOpeningOverlay.SECONDS),OpeningTextSlots.SECONDS,seconds);
-              drawOpeningLives(c,phase,tick,game.lives);
-            }
-          }finally{c.restore();}
-        }
-
-        private void drawBonusOpeningOverlay(Canvas c, OpeningHudPlacement p, int phase, int tick) {
-            int limit=Main.this.game.limit;
-            if (BonusOpeningOverlay.clockVisible(phase,tick)) {
-                originalClock(c,BonusOpeningOverlay.clockFrame(phase,tick,limit),
-                        p.clockX(phase,tick),p.clockY(phase,tick),p.clockSize(phase,tick),
-                        BonusOpeningOverlay.clockShade(phase,tick));
-            }
-            int title=BonusOpeningOverlay.titleShade(phase,tick);
-            int time=BonusOpeningOverlay.timeShade(phase,tick);
-            if (title<0 && time<0) return;
-            int save=c.save();
+            if (frame.titleShade < 0 && frame.hintShade < 0 && frame.secondsShade < 0) return;
+            int save = c.save();
             try {
-                c.translate(p.originalLeft,p.originalTop);
-                c.scale(p.scale,p.scale);
-                c.clipRect(0,0,240,320);
-                if (title>=0) {
-                    int top=BonusOpeningOverlay.titleTop(phase);
-                    bonusOpeningLabel(c,t(206),top,title,true);
-                    bonusOpeningLabel(c,t(207),top+20,title,true);
-                }
-                if (time>=0) {
-                    int value=BonusOpeningOverlay.seconds(phase,tick,limit);
-                    int left=BonusOpeningOverlay.digitsLeft(phase);
-                    int top=BonusOpeningOverlay.digitsTop(phase,tick);
-                    for(int n=2;n>=0;n--,value/=10) {
-                        hudVectors.digit(c,value%10,left+n*15,top+OpeningTextSlots.DIGIT_OFFSET,
-                                15,OpeningTextSlots.DIGITS_HEIGHT,0,time);
+                c.translate(p.originalLeft, p.originalTop);
+                c.scale(p.scale, p.scale);
+                c.clipRect(0, 0, 240, 320);
+                if (frame.titleShade >= 0) {
+                    String title = t(frame.titleId);
+                    String subtitle = t(frame.subtitleId);
+                    if (frame.quoteName) {
+                        title = title.replace("%U", Integer.toString(chapter));
+                        if (!subtitle.isEmpty()) subtitle = "\"" + subtitle + "\"";
                     }
-                    bonusOpeningLabel(c,t(210),BonusOpeningOverlay.secondsTop(phase),time,false);
+                    openingLabel(c, title, OpeningTextSlots.TITLE, frame.titleShade);
+                    openingLabel(c, subtitle, OpeningTextSlots.NAME, frame.titleShade);
                 }
-            } finally { c.restoreToCount(save); }
-        }
-
-        private void bonusOpeningLabel(Canvas c,String value,int top,int shade,boolean title) {
-            if (value.isEmpty()) return;
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(0xff000000|(shade*0x111111));
-            paint.setTextAlign(Paint.Align.CENTER);
-            paint.setTypeface(title?titleFace:bodyFace);
-            float size=title?11f:10f;
-            paint.setTextSize(size);
-            paint.setTextSize(size*Math.min(1f,216f/Math.max(1f,paint.measureText(value))));
-            c.drawText(value,120f,top-paint.ascent(),paint);
+                if (frame.hintShade >= 0) {
+                    openingLabel(c, t(OriginalOpeningOverlay.HINT1), OpeningTextSlots.HINT1, frame.hintShade);
+                    openingLabel(c, t(OriginalOpeningOverlay.HINT2), OpeningTextSlots.HINT2, frame.hintShade);
+                }
+                if (frame.secondsShade >= 0) {
+                    int value = frame.seconds;
+                    for (int n = 2; n >= 0; n--, value /= 10) {
+                        hudVectors.digit(c, value % 10, OpeningTextSlots.DIGITS_LEFT + n * 15,
+                                OpeningTextSlots.DIGITS_TOP, 15, OpeningTextSlots.DIGITS_HEIGHT, 0, frame.secondsShade);
+                    }
+                    openingLabel(c, t(OriginalOpeningOverlay.SECONDS), OpeningTextSlots.SECONDS, frame.secondsShade);
+                    if (frame.showLives) drawOpeningLives(c, phase, tick, game.lives);
+                }
+            } finally {
+                c.restoreToCount(save);
+            }
         }
 
         private void drawOpeningLives(Canvas c,int phase,int tick,int lives) {
@@ -2328,11 +2289,11 @@ public class Main extends Activity {
                 drawPlayCamera(canvas);
                 drawPlayPause(canvas);
             }
-            OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement();
-            float f2 = openingHudPlacementOpeningPlacement.playBarY;
-            float fBarWidth = openingHudPlacementOpeningPlacement.barWidth();
-            float fBarHeight = openingHudPlacementOpeningPlacement.barHeight();
-            PlayScorePlacement score = new PlayScorePlacement(openingHudPlacementOpeningPlacement,game.score);
+            OpeningHudPlacement layout = openingPlacement(pad);
+            float f2 = layout.playBarY;
+            float fBarWidth = layout.barWidth();
+            float fBarHeight = layout.barHeight();
+            PlayScorePlacement score = new PlayScorePlacement(layout,game.score);
             numbers(canvas,game.score,score.digitsX,score.top,score.count,score.digitWidth);
             int multiplier=PlayScorePlacement.multiplier(game.multi);
             int saved=canvas.save();
@@ -2348,9 +2309,9 @@ public class Main extends Activity {
                 this.recoveredEffects.overlay(game,canvas,this.hudVectors,this.W,this.H,
                         hasBar ? f2+fBarHeight : score.top+score.digitWidth*.94f,scoreBaseline);
             }
-            if(hasBar) drawEvolver(canvas,openingHudPlacementOpeningPlacement.barX,f2,fBarWidth,fBarHeight,
+            if(hasBar) drawEvolver(canvas,layout.barX,f2,fBarWidth,fBarHeight,
                     Math.max(0f,1f-(float)game.progress/game.target));
-            drawPlayStatus(canvas, playStatus(pad ? H-PAD_HEIGHT-5f : H));
+            drawPlayStatus(canvas, layout.playStatus);
             if (pad) f=H-PAD_HEIGHT-36f;
             if (Main.this.game.wait) {
                 float f3 = this.H * 0.48f;
@@ -2381,7 +2342,7 @@ public class Main extends Activity {
                 if(game.notice==389) {
                     // SIS slot 4, RGB444 0x5f1. The notice stack is centred at H/4 + H/16.
                     float alpha=Math.min(1f,game.toast*Game.HZ/16f);
-                    label(canvas,t(389),H*5f/16f,10f*openingHudPlacementOpeningPlacement.scale,
+                    label(canvas,t(389),H*5f/16f,10f*layout.scale,
                             (Math.round(alpha*255f)<<24) | 0x55ff11);
                 } else {
                     float fNoticeAlpha = VisualMotion.noticeAlpha(game.toast);
@@ -2450,7 +2411,7 @@ public class Main extends Activity {
             if (ordinaryCompletionSequence.phase < Main.PAUSE) {
                 return;
             }
-            OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement();
+            OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement(false);
             int iSave = canvas.save();
             try {
                 canvas.translate(openingHudPlacementOpeningPlacement.originalLeft, openingHudPlacementOpeningPlacement.originalTop);

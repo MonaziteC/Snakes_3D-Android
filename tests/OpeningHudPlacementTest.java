@@ -14,10 +14,27 @@ final class OpeningHudPlacementTest {
     }
     near(p.barY(2,24),(p.barY(1,80)+p.playBarY)/2);
     near(p.clockY(2,24),(p.clockY(1,80)+p.playClockY)/2);
+    PlayStatusPlacement pad=new PlayStatusPlacement(g.width,g.height-203);
+    OpeningHudPlacement buttons=new OpeningHudPlacement(g.width,g.height,pad);
+    check(buttons.playStatus==pad);
+    for(int k=0;k<=32;k++){
+      near(buttons.barY(2,k),p.barY(2,k));
+      near(buttons.clockX(2,k),p.clockX(2,k));
+      near(buttons.clockSize(2,k),p.clockSize(2,k));
+      near(buttons.clockY(2,k),p.clockY(2,k)-203*Math.max(0,k-16)/16f);
+    }
+    near(buttons.clockY(2,32),pad.clockTop);
     near(p.barY(2,32),p.playBarY);
     near(p.clockX(2,32),p.playClockX);
     near(p.clockY(2,32),p.playClockY);
-    check(p.playBarY>0&&p.playClockY+p.clockSize()<g.height&&p.barX+p.barWidth()<g.width);
+    // The opening dial is scaled to fit the scene. The final dial is 28 HUD units.
+    near(p.clockSize(2,32),PlayStatusPlacement.ROW_HEIGHT);
+    check(p.playBarY>0&&p.barX+p.barWidth()<g.width);
+    for(int k=0;k<=32;k++){
+      check(p.clockY(2,k)>=0&&p.clockY(2,k)+p.clockSize(2,k)<g.height);
+      check(buttons.clockY(2,k)>=0&&buttons.clockY(2,k)+buttons.clockSize(2,k)<g.height);
+    }
+    check(buttons.playClockY+buttons.clockSize(2,32)<g.height-203);
     float xl=GameViewport.pauseLeft(g.width),yt=GameViewport.pauseTop(g.height);
     float physicalX=g.left+(xl+GameViewport.PAUSE_WIDTH*.5f)*g.unit;
     float physicalY=g.top+(yt+GameViewport.PAUSE_HEIGHT*.5f)*g.unit;
