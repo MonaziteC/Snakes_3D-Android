@@ -1516,6 +1516,16 @@ final class Scene implements GLSurfaceView.Renderer {
         faceSet(SnakeMesh.TAIL_F, color);
         ridges(TAIL_EDGE, edge);
     }
+    private boolean terminalSleeveHasSpan() {
+        for (int i = 0; i < OriginalSnakeRib.LONGITUDINAL.length; i += 2) {
+            int front = 3 * OriginalSnakeRib.LONGITUDINAL[i];
+            int back = 3 * OriginalSnakeRib.LONGITUDINAL[i + 1];
+            // ridges() builds width in the local XZ plane.
+            if (part[front] != part[back] || part[front + 2] != part[back + 2]) return true;
+        }
+        return false;
+    }
+
     private void liveSnake(Game game, OriginalLiveOpeningBody originalLiveOpeningBody) {
         if (originalLiveOpeningBody.auditedSquareRing() != null) {
             auditedSquareSnake(game, originalLiveOpeningBody);
@@ -1546,12 +1556,16 @@ final class Scene implements GLSurfaceView.Renderer {
         if ((iRetained & 1) != 0) {
             liveSection(game, originalLiveOpeningBody, SnakeMesh.RING, 15, iRetained);
             faceSet(SnakeMesh.BODY_F, iFaceColor);
-            // SIS 3fa1c submits the join's transverse rib before the taper.
-            // Keep the retained tail trajectory and its side silhouette unchanged.
+            // SIS 3fa1c submits the transverse rib before the taper. The
+            // Android terminal sleeve can span distinct rings, so continue its
+            // side outlines here using the same depth-tested ridges as the body.
             if (this.ribStencil) {
                 for (int vertex : OriginalSnakeRib.TRANSVERSE) snakeRibVertex(vertex, iEdgeColor);
             } else {
                 ridges(OriginalSnakeRib.TRANSVERSE, iEdgeColor);
+            }
+            if (terminalSleeveHasSpan()) {
+                ridges(OriginalSnakeRib.LONGITUDINAL, iEdgeColor);
             }
             advanceSnakeSection();
         }
