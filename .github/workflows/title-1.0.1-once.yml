@@ -1,0 +1,28 @@
+name: Normalize release 1.0.1 title once
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/title-1.0.1-once.yml]
+permissions:
+  contents: write
+jobs:
+  title:
+    if: github.repository == 'MonaziteC/Snakes_3D-Android' && github.ref == 'refs/heads/develop' && github.event.before == 'd99c464944cd378ac069dfa894384ae979b3e4f3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Update only the published title
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ep="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$ep/tags/v1.0.1" > "$RUNNER_TEMP/before.json"
+          jq -e '.tag_name=="v1.0.1" and .draft==false' "$RUNNER_TEMP/before.json" >/dev/null
+          id="$(jq -er '.id' "$RUNNER_TEMP/before.json")"
+          gh api -X PATCH "$ep/$id" -f name="1.0.1" --silent
+          gh api "$ep/$id" > "$RUNNER_TEMP/after.json"
+          jq -e '.name=="1.0.1"' "$RUNNER_TEMP/after.json" >/dev/null
+          compare='{tag_name,body,target_commitish,draft,prerelease,assets:[.assets[]|{id,name,digest,size}]}'
+          diff -u <(jq -S "$compare" "$RUNNER_TEMP/before.json") <(jq -S "$compare" "$RUNNER_TEMP/after.json")
+          jq -r .html_url "$RUNNER_TEMP/after.json"
