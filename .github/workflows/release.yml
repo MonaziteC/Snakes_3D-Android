@@ -50,7 +50,9 @@ jobs:
           set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
           export PATH="$JAVA_HOME/bin:$PATH"
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          fi
           sed -i -E "s/package=\"io.monazite.snakes.scenepreview\"/package=\"io.monazite.snakes\"/;s/versionCode=\"[0-9]+\"/versionCode=\"$CODE\"/;s/versionName=\"[^\"]+\"/versionName=\"$VERSION\"/" AndroidManifest.xml
           sed '/^apk="/,$d; /link_flags=(--debug-mode)/d' build.sh > unsigned.sh
           bash unsigned.sh
