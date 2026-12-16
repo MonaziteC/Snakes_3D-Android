@@ -1158,6 +1158,30 @@ final class Game {
         this.repeats = TURN_NONE;
     }
 
+    // Only the current contact owns an unfinished slot. A reused pointer ID
+    // cannot edit a released command or an already-latched native reservation.
+    void editUnfinishedTouchTurn(int owner,int relative) {
+        if (owner<0) return;
+        if (queue!=0 && queueOwner==owner && !queueTouchFinished) {
+            if (relative==0) shiftTurns(); else queue=relative;
+            return;
+        }
+        if (second!=0 && secondOwner==owner && !secondTouchFinished) {
+            if (relative==0) takeRepeatOrClearSecond(); else second=relative;
+            return;
+        }
+        for (int i=0;i<repeats;i++) {
+            if (repeatOwner[i]!=owner || repeatFinished[i]) continue;
+            if (relative!=0) repeatTurn[i]=relative;
+            else {
+                for (int j=i+1;j<repeats;j++)
+                    storeRepeat(j-1,repeatTurn[j],repeatOwner[j],repeatPhysicalTurn[j],repeatFinished[j]);
+                repeats--;
+            }
+            return;
+        }
+    }
+
     void finishTouchPointer(int i) {
         if (i < 0) {
             return;

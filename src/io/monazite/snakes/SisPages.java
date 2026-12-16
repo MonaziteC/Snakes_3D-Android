@@ -256,9 +256,9 @@ final class SisPages {
     }
     String[] instructions(){
         return new String[]{
-            tr("短划或单击屏幕左右内侧：立刻转向","Swipe or tap the inner left or right zone to turn."),
-            tr("双击最外侧：向该侧大角度转向","Double-tap near the outside edges for a sharp turn."),
-            tr("向上长划加速，向下长划减速","Swipe farther up to boost or down to brake."),
+            tr("按屏幕左右侧：立即转向；从中间短划也可转向","Press a side to steer; swipe from the center for a clean turn."),
+            tr("双击左下或右下角：向该侧急转","Double-tap a lower corner for a sharp turn."),
+            tr("从中间向上长划加速，向下长划减速","Swipe farther up or down from the center to boost or brake."),
             tr("双击中间：使用道具","Double-tap the center to use a power-up."),
             tr("视角和暂停使用屏幕按钮","Use the on-screen camera and pause buttons.")};
     }

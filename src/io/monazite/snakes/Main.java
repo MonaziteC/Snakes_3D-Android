@@ -1027,13 +1027,13 @@ public class Main extends Activity {
         } else playPress(owner,action);
     }
 
-    private void playPress(int owner, TouchControls.Action action) {
+    private boolean playPress(int owner, TouchControls.Action action) {
       if (screen != PLAY || game == null
           || (game.done && action!=TouchControls.Action.PAUSE)
           || (game.dying() && action!=TouchControls.Action.PAUSE)
-          || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+          || (game.runtimeCamera != null && game.runtimeCamera.opening())) return false;
       TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
-      boolean accepted=false;
+      boolean accepted=false, enqueued=false;
       switch (action) {
         case BOOST: case SLOW:
           game.wait = false;
@@ -1059,7 +1059,8 @@ public class Main extends Activity {
           // Both input ownership and consumption stay unchanged; don't buzz for
           // a first-slot turn the next native vertical step is forced to ignore.
           boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
-          accepted=game.turnFromControls(relative,owner)&&!nextForced;
+          enqueued=game.turnFromControls(relative,owner);
+          accepted=enqueued&&!nextForced;
           break;
         }
         case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
@@ -1071,6 +1072,7 @@ public class Main extends Activity {
         hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
       syncWorldClock();
       hud.invalidate();
+      return accepted||enqueued;
     }
 
     /* renamed from: io.monazite.snakes.Main$3, reason: invalid class name */
@@ -2449,6 +2451,17 @@ public class Main extends Activity {
             return true;
         }
 
+        private void dispatchSwipe(int owner, TouchControls.Action action, boolean provisional) {
+            if (provisional) {
+                int relative=action==TouchControls.Action.LEFT?1:action==TouchControls.Action.RIGHT?-1:0;
+                Main.this.game.editUnfinishedTouchTurn(owner,relative);
+                // An already-latched side turn must never be followed by a
+                // second turn from this contact, even if the swipe crossed it.
+                if (relative!=0) return;
+            }
+            Main.this.playSwipeRelease(owner,action);
+        }
+
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
@@ -2508,8 +2521,13 @@ public class Main extends Activity {
                             if (stage!=null && !stage.done && !stage.over && !stage.dying()
                                     && (stage.runtimeCamera==null || !stage.runtimeCamera.opening())
                                     && fX>=0 && fX<this.W && fY>=0 && fY<this.H) {
-                                if (stage.wait) Main.this.playPress(pointerId, TouchControls.Action.START);
-                                else this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),motionEvent.getPointerCount()==1);
+                                TouchControls.Action fast=SwipeTouch.fastTap(fX,fY,this.W,this.H,stage.dirs);
+                                if (stage.wait && fast==null) Main.this.playPress(pointerId, TouchControls.Action.START);
+                                else {
+                                    this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),motionEvent.getPointerCount()==1);
+                                    if (fast!=null)
+                                        this.swipeTouch.fastTapAttempted(pointerId,Main.this.playPress(pointerId,fast));
+                                }
                             }
                             invalidate();
                             return Main.NATIVE_OPENING_PREVIEW_BUILD;
@@ -2523,7 +2541,7 @@ public class Main extends Activity {
                         if (useSwipe) {
                             TouchControls.Action swipe=this.swipeTouch.move(id,this.viewport.x(motionEvent.getX(i)),this.viewport.y(motionEvent.getY(i)));
                             if (swipe!=null) {
-                                Main.this.playPress(id,swipe);
+                                dispatchSwipe(id,swipe,this.swipeTouch.provisionalTurn(id));
                                 if (isSwipeSpeed(swipe)) this.swipeTouch.speedStarted(id,Main.this.game.ticks);
                             }
                         }
@@ -2534,15 +2552,16 @@ public class Main extends Activity {
                     }
                 } else if (actionMasked == Main.PLAY || actionMasked == Main.HELP) {
                     int speedTick=useSwipe?this.swipeTouch.speedTick(pointerId):-1;
+                    boolean provisional=useSwipe && this.swipeTouch.provisionalTurn(pointerId);
                     TouchControls.Action swipe=useSwipe?this.swipeTouch.up(pointerId,fX,fY,this.W,this.H,motionEvent.getEventTime()):null;
                     if (isSwipeSpeed(swipe)) {
-                        Main.this.playPress(pointerId,swipe);
+                        dispatchSwipe(pointerId,swipe,provisional);
                         speedTick=Main.this.game.ticks;
                     }
                     if (speedTick>=0 && Main.this.game.ticks<speedTick+MIN_SWIPE_SPEED_TICKS)
                         this.swipeSpeedRelease.put(pointerId,speedTick+MIN_SWIPE_SPEED_TICKS);
                     else Main.this.releaseInput(pointerId);
-                    if (swipe!=null && !isSwipeSpeed(swipe)) Main.this.playSwipeRelease(pointerId,swipe);
+                    if (swipe!=null && !isSwipeSpeed(swipe)) dispatchSwipe(pointerId,swipe,provisional);
                     PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
                     if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
                         playTouchRemove.track(fX, fY);
