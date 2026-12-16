@@ -1056,37 +1056,59 @@ public class Main extends Activity {
             SharedPreferences.Editor edit = this.prefs.edit();
             // The final life stays in the result; retire only the current
             // run's Continue checkpoint, not unlocked stages or the records.
-            writeRecord(edit);
+            int placement = writeRecord(edit, true);
             rememberSelectionProgress(edit, this.index);
             edit.remove("at").remove("chapter").remove("score").remove("lives")
                     .remove("letters").remove("nokia").remove("nokiaVisualMask")
                     .remove(CAMPAIGN_ELAPSED_KEY);
             edit.apply();
-        } else {
-            record();
+            // SIS returns an unranked run to root and opens the very same
+            // High Scores page from root if the new score entered the ten slots.
+            menu();
+            if (placement >= 0) this.screen = HIGH;
+            return;
         }
+        record();
         tune("game_end_1");
     }
 
     void record() {
         if (this.practice) return;
         SharedPreferences.Editor edit = this.prefs.edit();
-        writeRecord(edit);
+        writeRecord(edit, false);
         edit.apply();
     }
 
-    private void writeRecord(SharedPreferences.Editor editorEdit) {
-        int i = this.game.score;
-        int i2 = this.chapter;
-        for (int i3 = MENU; i3 < OPTIONS; i3 += PLAY) {
-            int i4 = this.prefs.getInt("top" + i3, MENU);
-            int i5 = this.prefs.getInt("lv" + i3, MENU);
-            if (i > i4) {
-                editorEdit.putInt("top" + i3, i).putInt("lv" + i3, i2);
-                i = i4;
-                i2 = i5;
-            }
+    CampaignLeaderboard.Entry[] leaderboard() {
+        CampaignLeaderboard.Entry[] board = CampaignLeaderboard.emptyBoard();
+        for (int i = 0; i < board.length; i++) {
+            // Keep the existing one-based level keys. The SIS display and
+            // rank tiebreak both use the zero-based ordinary chapter code.
+            int score = prefs.getInt("top" + i, 0);
+            int level = Math.max(0, prefs.getInt("lv" + i, 0) - 1);
+            int time = prefs.getInt("rankTime" + i, 0);
+            board[i] = new CampaignLeaderboard.Entry(score, level, time);
         }
+        return board;
+    }
+
+    private int writeRecord(SharedPreferences.Editor edit, boolean finalDeath) {
+        CampaignLeaderboard.Entry[] board = leaderboard();
+        // Old saves didn't measure elapsed time; the SIS empty/default field
+        // is zero. Do not invent a historical time for those runs.
+        int elapsed = this.campaignElapsedSeconds < 0 ? 0 : (int)Math.min(Integer.MAX_VALUE,
+                (long)this.campaignElapsedSeconds + (finalDeath ? this.game.campaignAttemptSeconds() : 0));
+        int rank = CampaignLeaderboard.insert(board,
+                new CampaignLeaderboard.Entry(this.game.score, Math.max(0, this.chapter - 1), elapsed));
+        if (rank < 0) return -1;
+        for (int i = rank; i < board.length; i++) {
+            CampaignLeaderboard.Entry row = board[i];
+            if (row.score == 0 && row.level == 0 && row.elapsedSeconds == 0)
+                edit.remove("top" + i).remove("lv" + i).remove("rankTime" + i);
+            else edit.putInt("top" + i, row.score).putInt("lv" + i, row.level + 1)
+                    .putInt("rankTime" + i, row.elapsedSeconds);
+        }
+        return rank;
     }
 
     void pauseGame() {
@@ -1702,6 +1724,8 @@ public class Main extends Activity {
             }
             if (Main.this.screen == Main.SELECT && this.sisMenu != null
                     && this.sisMenu.moveSelectFocus(i, i2)) return;
+            if (this.sisMenu!=null && this.sisMenu.adjustSoundFocus(i,i2))return;
+            if (this.sisMenu!=null && this.sisMenu.moveLanguageFocus(i2))return;
             float[] fArr = new float[this.bounds.size()];
             float[] fArr2 = new float[this.bounds.size()];
             for (int i3 = Main.MENU; i3 < this.bounds.size(); i3 += Main.PLAY) {
@@ -2865,6 +2889,36 @@ public class Main extends Activity {
             return false;
         }
 
+        private boolean languageDragCandidate,languageDragging;
+        private float languageDragY;
+
+        private boolean languageDrag(MotionEvent e,int action) {
+            if (action==MotionEvent.ACTION_DOWN) {
+                languageDragging=false;
+                languageDragCandidate=Main.this.screen==Main.LANG && sisMenu!=null && viewport!=null
+                        && sisMenu.languageListContains(viewport.x(e.getX()),viewport.y(e.getY()));
+                if (languageDragCandidate)languageDragY=viewport.y(e.getY());
+                return false; // keep normal tap activation for language items
+            }
+            if(!languageDragCandidate || viewport==null || sisMenu==null || Main.this.screen!=Main.LANG)return false;
+            if(action==MotionEvent.ACTION_MOVE){
+                float y=viewport.y(e.getY()),height=sisMenu.languageRowHeight();
+                int rows=(int)((languageDragY-y)/height);
+                if(rows!=0){
+                    languageDragging=true;
+                    menuTouches.clear();
+                    sisMenu.shiftLanguage(rows);
+                    languageDragY-=rows*height;
+                }
+            }
+            boolean consume=languageDragging;
+            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
+                languageDragCandidate=false;
+                languageDragging=false;
+            }
+            return consume;
+        }
+
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
@@ -2875,6 +2929,7 @@ public class Main extends Activity {
                     return true;
                 }
                 if (selectTitleTouch(motionEvent,actionMasked)) return true;
+                if (languageDrag(motionEvent,actionMasked)) return true;
                 if (cinematicTouch(motionEvent,actionMasked)) return true;
                 if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
                     if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();
@@ -2999,7 +3054,8 @@ public class Main extends Activity {
                     MenuTouch menuTouchRemove = this.menuTouches.remove(Integer.valueOf(pointerId));
                     if (menuTouchRemove != null && Main.this.screen == menuTouchRemove.screen && menuTouchRemove.bounds.contains(fX, fY)) {
                         Main.this.sound("select2_1");
-                        menuTouchRemove.action.run();
+                        if(this.sisMenu==null || !this.sisMenu.adjustSoundTouch(menuTouchRemove.action,fX))
+                            menuTouchRemove.action.run();
                         performClick();
                     }
                 }

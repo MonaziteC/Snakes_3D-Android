@@ -1,0 +1,3 @@
+- Restore the original five Rules pages, separate Copyright and scrolling Staff pages, and the five-row High Scores layout with chapter and time.
+- Match the original settings hierarchy, sound gauges, continuous language list and End Game confirmation while retaining Android touch options.
+- Qualifying last-life story runs now open High Scores; non-qualifying runs return to the main menu.

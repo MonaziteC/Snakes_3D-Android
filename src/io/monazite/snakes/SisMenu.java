@@ -61,11 +61,15 @@ final class SisMenu {
     private long rootMotionFrame;
     private Runnable rootNext;
     private boolean rootToSubmenu, applyingSubmenu;
+    private int lastSubmenuPage;
     private final SubmenuMotion submenu=new SubmenuMotion();
-    static final int PLAY_LIST=1007, OPTIONS_PAGE=1002, SOUND_PAGE=1005, SELECT_PAGE=1018;
+    static final int PLAY_LIST=1007, OPTIONS_PAGE=1002, SOUND_PAGE=1005, SELECT_PAGE=1018, HIGH_PAGE=1019;
     private int submenuPage(){
         if(m.screen==Main.MENU) return list==START||list==RESUME?PLAY_LIST:0;
         if(m.screen==Main.SELECT) return SELECT_PAGE;
+        if(m.screen==Main.HIGH) return HIGH_PAGE;
+        if(m.screen==Main.HELP) return 1009+Math.floorMod(m.page,5);
+        if(m.screen==Main.CREDITS && m.page==0) return 1025;
         if(m.screen==Main.OPTIONS && m.returnTo==Main.MENU) return pages.optionsMotionPage();
         return 0;
     }
@@ -79,6 +83,12 @@ final class SisMenu {
         submenu.leave(page,action);
         h.menuTouches.clear();
         h.invalidate();
+    }
+    boolean deferHelp(Runnable action){
+        int page=submenuPage();
+        if(page<1009||page>1013||applyingSubmenu)return false;
+        leaveSubmenu(page,action);
+        return true;
     }
     boolean deferSound(Runnable action){
         if(submenuPage()!=OPTIONS_PAGE || applyingSubmenu)return false;
@@ -96,8 +106,11 @@ final class SisMenu {
         return m.hud!=null && m.hud.sisMenu!=null && m.hud.sisMenu.outgoingSubmenu();
     }
     private void advanceSubmenu(long now){
-        submenu.tick(m.running,now,submenuPage());
-        Runnable route=submenu.ready(submenuPage(),m.running);
+        int page=submenuPage();
+        if(page==HIGH_PAGE && lastSubmenuPage!=page && !submenu.moving(page)) submenu.enter(page,now);
+        lastSubmenuPage=page;
+        submenu.tick(m.running,now,page);
+        Runnable route=submenu.ready(page,m.running);
         if(route==null)return;
         h.menuTouches.clear();
         h.layoutScreen=-1;
@@ -163,6 +176,14 @@ final class SisMenu {
         return m.screen==Main.PLAY || m.selectionPreviewUnlocked() || m.screen==Main.INTRO || m.epilogueMapActive();
     }
     boolean moveSelectFocus(int dx, int dy){return pages.moveSelectFocus(dx,dy);}
+    boolean adjustSoundFocus(int dx,int dy){return pages.adjustSoundFocus(dx,dy);}
+    boolean adjustSoundTouch(Runnable action,float x){return pages.adjustSoundTouch(action,x);}
+    boolean languageListContains(float x,float y){return pages.languageListContains(x,y);}
+    float languageRowHeight(){return pages.languageRowHeight();}
+    boolean shiftLanguage(int by){return pages.shiftLanguage(by);}
+    boolean moveLanguageFocus(int dy){return pages.moveLanguageFocus(dy);}
+
+
     boolean selectTitleHit(float x,float y){return pages.selectTitleHit(x,y);}
     void selectionChanged(){pages.dirty=true;}
     void selectBack(){
@@ -200,6 +221,7 @@ final class SisMenu {
         }
         advanceSubmenu(now);
         if(!world(m)) c.drawColor(Color.BLACK);
+        if(pages.staffRollActive())return;
         if(world(m) && m.screen!=Main.INTRO) {c.drawColor(0x26000008);return;}
         final float width=h.getWidth(), tall=h.getHeight();
         boolean next=m.screen==Main.END || m.prefs.getBoolean("master",false);
@@ -313,7 +335,7 @@ final class SisMenu {
     private void activate(int[] owner,int i){
         if(m.screen!=Main.MENU || owner!=list)return;
         if(list==ROOT){
-            if(rootNext==null)rootToSubmenu=list[i]==59||list[i]==62;
+            if(rootNext==null)rootToSubmenu=list[i]==59||list[i]==62||list[i]==63||list[i]==119||list[i]==403;
             leaveRoot(()->activateNow(owner,i));
             return;
         }

@@ -39,8 +39,13 @@ final class Game {
         if (recapCompletedAttemptSeconds>=0) return;
         recapCompletedAttemptSeconds=nativeBonusSettlementEnabled() && bonusClockStart64>=0 ?
                 Math.max(0,(bonusAbsoluteClock64(bonusWorldTicks)-bonusClockStart64)>>6) :
-                (int)Math.min(Integer.MAX_VALUE,recapAttemptElapsedNs/1_000_000_000L);
+                campaignAttemptSeconds();
     }
+
+    int campaignAttemptSeconds() {
+        return (int)Math.min(Integer.MAX_VALUE,recapAttemptElapsedNs/1_000_000_000L);
+    }
+
     OrdinaryCompletionSequence completionScene;
     int currentQ;
     int curvedWallFrom;

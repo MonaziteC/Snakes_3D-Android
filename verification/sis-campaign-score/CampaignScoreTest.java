@@ -38,15 +38,16 @@ public final class CampaignScoreTest {
         check(g.score==8000+earned,"animation holds current attempt's score");
         if(finalLife){
             int writes=m.prefs.writes;
-            until(m,()->m.screen==Main.OVER,"Game Over without HUD");
-            check(m.game==g&&g.over&&g.score==8900,"terminal total without time bonus");
+            until(m,()->m.screen==Main.HIGH,"qualifying Game Over opens High Scores without HUD");
+            check(g.over&&g.score==8900,"terminal total without time bonus");
             check(m.prefs.writes==writes+1,"record and checkpoint retired in one edit");
             check(m.prefs.getInt("top0",0)==9000&&m.prefs.getInt("lv0",0)==31
                     &&m.prefs.getInt("top1",0)==8900,"new score, prior leaderboard untouched");
             check(m.prefs.getInt("touchVibration",0)==1,"settings untouched");
             for(String key:new String[]{"at","chapter","score","lives","letters","nokia","nokiaVisualMask",Main.CAMPAIGN_ELAPSED_KEY})
                 check(!m.prefs.contains(key),"continue payload removed: "+key);
-            m.tick();
+            check(m.prefs.getInt("rankTime1",-1)==60,"elapsed is prior cleared time plus final attempt");
+            m.retryAfterGameOver();
             check(m.prefs.writes==writes+1&&!m.prefs.contains("top2"),"no duplicate rank write");
         }else{
             check(m.prefs.getInt("score",-1)==8000&&m.prefs.getInt("lives",-1)==expectedLives
@@ -75,13 +76,23 @@ public final class CampaignScoreTest {
         if(restarted.screen==Main.INTRO)restarted.open(started); // confirm the authored briefing
         check(restarted.game.score==0&&restarted.game.lives==3,"re-enter reached chapter as a new game");
 
-        // Same persisted result, separate original Game Over instance: hit
-        // the action directly instead of going via the New Game selector.
-        m.retryAfterGameOver();
-        check(m.screen==Main.PLAY&&m.index==started&&m.game.score==0&&m.game.lives==3,
-                "results Retry must start fresh at the current chapter");
-        check(m.prefs.getInt("top0",0)==9000&&m.prefs.getInt("top1",0)==8900
-                &&!m.prefs.contains("top2"),"retry leaves the leaderboard intact");
+    }
+    static void rankedBelowVisibleAndUnranked()throws Exception {
+        for(boolean qualifies:new boolean[]{true,false}){
+            Main m=continued("level-20");
+            SharedPreferences.Editor setup=m.prefs.edit().putInt("lives",1);
+            for(int i=0;i<(qualifies?5:10);i++)setup.putInt("top"+i,10000-i).putInt("lv"+i,19);
+            setup.apply();
+            m.begin(index(m,"level-20"),true,false);
+            ready(m);
+            m.game.units=4;
+            m.game.score+=900;
+            m.game.die();
+            until(m,()->m.screen==(qualifies?Main.HIGH:Main.MENU),"rank admission uses all ten slots");
+            check(!m.prefs.contains("at")&&m.prefs.getInt("top4",0)==9996,"old visible rankings retained");
+            check(qualifies?m.prefs.getInt("top5",0)==8900:m.prefs.getInt("top9",0)==9991,
+                    "sixth place opens the five-row screen; unranked run goes to root");
+        }
     }
     static void practice()throws Exception{
         Main m=continued("level-20");
@@ -108,6 +119,7 @@ public final class CampaignScoreTest {
         for(String level:new String[]{"level-01","level-07","level-20","level-26"})ordinary(level);
         practice();
         bonus();
+        rankedBelowVisibleAndUnranked();
         System.out.println("CAMPAIGN_MAIN_SCORE_PASS ordinary L01/L07/L20/L26; cold Continue, no-HUD Game Over, unlock and restart; practice/bonus excluded");
     }
 }

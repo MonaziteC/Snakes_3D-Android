@@ -22,7 +22,7 @@ methods = [
     'private int selectionWatermark(', 'private void rememberSelectionProgress(',
     'void collectSelectableStages(', 'void enterSelect(', 'void startSelectedStage(',
     'private void startFreshCampaign(', 'void choose(', 'private boolean isOrdinaryCampaign(',
-    'private void finishGameOver(', 'void retryAfterGameOver(', 'void record(', 'private void writeRecord(',
+    'private void finishGameOver(', 'void retryAfterGameOver(', 'void record(', 'private int writeRecord(', 'CampaignLeaderboard.Entry[] leaderboard(', 'void menu(',
 ]
 harness = '''
 package io.monazite.snakes;
@@ -30,7 +30,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 final class Main {
-    static final int MENU=0,PLAY=1,INTRO=2,PAUSE=3,SELECT=4,OPTIONS=5,HELP=6,COMPLETE=8,OVER=9,END=10;
+    static final int MENU=0,PLAY=1,INTRO=2,PAUSE=3,SELECT=4,OPTIONS=5,HELP=6,HIGH=7,COMPLETE=8,OVER=9,END=10;
     static final String CAMPAIGN_ELAPSED_KEY="campaignElapsedSeconds", SELECTION_REACHED_KEY="selectionReached";
     final SharedPreferences prefs;
     String[] order;
