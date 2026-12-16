@@ -1,0 +1,8 @@
+square-contact death True length 15 sound []
+exact-outside death False length 15 sound []
+oldest-tail death False length 15 sound []
+opposite death False length 15 sound []
+post-win death False length 15 sound []
+shield death False length 8 sound [9, 9]
+curved-underside death True length 15 sound []
+wrapped-flat death True length 15 sound []

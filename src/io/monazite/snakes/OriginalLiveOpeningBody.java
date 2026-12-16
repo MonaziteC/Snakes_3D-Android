@@ -556,11 +556,66 @@ final class OriginalLiveOpeningBody {
                 this.apronRing.micro(this.headIndex,this.quarter,this.progress & 4095);
             SignedTurnRenderRing turn=sameFaceTurnRenderRing();
             if (turn!=null) turn.micro(this.headIndex,this.quarter,this.progress & 4095);
+            if (z && !settlement && !this.game.bonus && !this.game.done && !this.game.dying()
+                    && checkSelfContact()) break;
         }
         if (!onFrozenHardWallPose())
             this.pose = this.start.add(this.delta.times(this.quarter))
                     .add(this.delta.scale(this.progress - (this.quarter * 4096)));
         publish();
+    }
+
+    // SIS 26884->454e8 checks the retained quarter ring after each world
+    // microstep. The reserved cell (including face) narrows the candidates,
+    // but only a 3D contact at the head's leading midpoint is a bite.
+    private boolean checkSelfContact() {
+        if (!this.game.onMap(this.reservation)) return false;
+        int count = Math.min(this.retained, this.game.units);
+        Point current = null;
+        int x = 0, y = 0, z = 0;
+        for (int age = 0; age < count - 1; ++age) {
+            Station station = this.trail[(this.headIndex - age) & 63];
+            if (station == null || station.cell != this.reservation) continue;
+            if (current == null) {
+                current = turnPresentationPoint(this.progress);
+                Point latest = this.trail[this.headIndex].point;
+                x = current.x + (contactAxis(latest.x - current.x, this.game.n << 12) >> 1);
+                y = current.y + ((latest.y - current.y) >> 1);
+                z = current.z + (contactAxis(latest.z - current.z, chartZPeriod(this.game)) >> 1);
+            }
+            int dx = contactAxis(station.point.x - x, this.game.n << 12);
+            int dy = station.point.y - y;
+            int dz = contactAxis(station.point.z - z, chartZPeriod(this.game));
+            // 45b8c is float 250.88, truncated to 250; each square is Q12.
+            long squared = (((long)dx * dx) >> 12) + (((long)dy * dy) >> 12)
+                    + (((long)dz * dz) >> 12);
+            if (squared >= 250) continue;
+            if (this.game.shield > 0f) {
+                // SIS 45a84->44c38 cuts behind contact instead of killing.
+                int keep = Math.max(4, age);
+                if (keep < this.game.units) {
+                    this.game.units = this.retained = keep;
+                    this.game.energy = keep;
+                    this.game.goal = (keep + 3) / 4;
+                    this.game.fill = false;
+                    this.game.sound.play("break_wall3_2");
+                    this.game.sound.play("break_wall3_2"); // 45a84 and nested 44c60
+                }
+                return false;
+            }
+            this.game.currentQ = 4096;
+            this.game.die();
+            return true;
+        }
+        return false;
+    }
+
+    private int contactAxis(int distance, int period) {
+        if (!this.game.edgeMode()) {
+            if (distance < -period / 2) return distance + period;
+            if (distance > period / 2) return distance - period;
+        }
+        return distance;
     }
 
     private void advanceSameFaceTurn(boolean playing,boolean settlement) {

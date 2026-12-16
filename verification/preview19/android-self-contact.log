@@ -1,0 +1,16 @@
+PASS last tail leaves
+PASS same XZ opposite face
+PASS native strict radius
+PASS native interior radius
+SELF level-01 continue shield=false cycle=8 start=854 t=54 early=false dying=true units=63/63 lives=3/3
+SELF level-01 continue shield=true cycle=8 start=854 t=54 early=false dying=false units=63/31 lives=3/3
+SELF level-01 select shield=false cycle=8 start=854 t=54 early=false dying=true units=63/63 lives=3/3
+SELF level-01 select shield=true cycle=8 start=854 t=54 early=false dying=false units=63/31 lives=3/3
+SELF level-09 continue shield=false cycle=9 start=1183 t=29 early=false dying=true units=63/63 lives=3/3
+SELF level-09 continue shield=true cycle=9 start=1183 t=29 early=false dying=false units=63/34 lives=3/3
+SELF level-09 select shield=false cycle=9 start=1183 t=29 early=false dying=true units=63/63 lives=3/3
+SELF level-09 select shield=true cycle=9 start=1183 t=29 early=false dying=false units=63/34 lives=3/3
+SELF level-20 continue shield=false cycle=9 start=2000 t=28 early=false dying=true units=63/63 lives=3/3
+SELF level-20 continue shield=true cycle=9 start=2000 t=28 early=false dying=false units=63/34 lives=3/3
+SELF level-20 select shield=false cycle=9 start=2000 t=28 early=false dying=true units=63/63 lives=3/3
+SELF level-20 select shield=true cycle=9 start=2000 t=28 early=false dying=false units=63/34 lives=3/3
