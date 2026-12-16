@@ -1,0 +1,19 @@
+completion false 240 320 settle all phases / single award / appropriate next page PASS
+completion true 240 320 settle all phases / single award / appropriate next page PASS
+bonus 240 320 opening skipped, burst native, settlement skipped/accounted PASS
+opening true 240 320 drag/CANCEL/stale UP and native full pose state PASS
+opening false 240 320 drag/CANCEL/stale UP and native full pose state PASS
+death lives=3 240 320 single debit/reload, preserved NOKIA + total, cleared SNAKES / no cross-segment skip PASS
+death lives=1 240 320 single debit/reload, preserved NOKIA + total, cleared SNAKES / no cross-segment skip PASS
+pause 240 320 real cinematic pause binding precedence PASS
+completion false 1088 2432 settle all phases / single award / appropriate next page PASS
+completion true 1088 2432 settle all phases / single award / appropriate next page PASS
+bonus 1088 2432 opening skipped, burst native, settlement skipped/accounted PASS
+opening true 1088 2432 drag/CANCEL/stale UP and native full pose state PASS
+opening false 1088 2432 drag/CANCEL/stale UP and native full pose state PASS
+death lives=3 1088 2432 single debit/reload, preserved NOKIA + total, cleared SNAKES / no cross-segment skip PASS
+death lives=1 1088 2432 single debit/reload, preserved NOKIA + total, cleared SNAKES / no cross-segment skip PASS
+pause 1088 2432 real cinematic pause binding precedence PASS
+
+Source validation: native S60 ARM original confirm and engine at 16 checkpoints in states 6 and 15.
+Host validation: extracted signed-APK DEX; no device/compositor or audio playback verification.

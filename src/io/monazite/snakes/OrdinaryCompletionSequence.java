@@ -93,6 +93,23 @@ final class OrdinaryCompletionSequence {
         return this.state != NEXT;
     }
 
+    enum ConfirmWindow {
+        NO_REPEAT, STAGE_SCORE, TIME_BONUS, TOTAL_SCORE, EXIT
+    }
+
+    // SIS state 6/15 consumes a confirm by repeating world callbacks until a
+    // checkpoint clears the repeat latch, not by finishing the whole scene.
+    ConfirmWindow confirmWindow() {
+        if (this.phase < 2) return ConfirmWindow.NO_REPEAT;
+        // Native counter 17 at 0x29cdc = 9 callbacks (doubled until 16).
+        if (this.phase == 2 || this.phase == 3 && this.phaseTicks < 9)
+            return ConfirmWindow.STAGE_SCORE;
+        // Phase 4 clears the latch as phase 5 starts (0x29de8).
+        if (this.phase < 5 && this.showTimeBonus) return ConfirmWindow.TIME_BONUS;
+        // 0x29e74 clears at original counter 48, then increments it to 49.
+        return this.phaseTicks < 41 ? ConfirmWindow.TOTAL_SCORE : ConfirmWindow.EXIT;
+    }
+
     boolean scoreCueActive() {
         return this.scoreCue;
     }

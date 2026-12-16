@@ -344,8 +344,13 @@ public class Main extends Activity {
 
     private boolean skippingCinematic;
 
-    private void skipCinematic(Game origin, Cinematic phase) {
+    private void skipCinematic(Game origin, Cinematic phase,
+                               OrdinaryCompletionSequence.ConfirmWindow confirmWindow) {
         if (game != origin || cinematic() != phase) return;
+        // A tap released after its checkpoint cannot consume the next one.
+        if (phase == Cinematic.SETTLEMENT &&
+                (confirmWindow == OrdinaryCompletionSequence.ConfirmWindow.NO_REPEAT ||
+                        origin.completionScene.confirmWindow() != confirmWindow)) return;
         clearInput();
         stopWorldClock();
         // Advance original simulation callbacks, not presentation counters.
@@ -355,6 +360,8 @@ public class Main extends Activity {
         try {
             for (int remaining = 400; remaining > 0 && game == origin && cinematic() == phase; --remaining) {
                 tickWorldAndOpening(0.046874f);
+                if (phase == Cinematic.SETTLEMENT && origin.completionScene.confirmWindow() != confirmWindow)
+                    break;
             }
         } finally {
             skippingCinematic = false;
@@ -2665,6 +2672,7 @@ public class Main extends Activity {
         private boolean cinematicTouchStream;
         private Game cinematicTarget;
         private Cinematic cinematicPhase;
+        private OrdinaryCompletionSequence.ConfirmWindow cinematicConfirmWindow;
         private int cinematicPointer;
         private long cinematicDownMs;
         private float cinematicX, cinematicY;
@@ -2687,6 +2695,8 @@ public class Main extends Activity {
                 cinematicTouchStream = true;
                 cinematicTarget = Main.this.game;
                 cinematicPhase = phase;
+                cinematicConfirmWindow = phase == Cinematic.SETTLEMENT
+                        ? cinematicTarget.completionScene.confirmWindow() : null;
                 cinematicPointer = event.getPointerId(0);
                 cinematicDownMs = event.getEventTime();
                 cinematicX = x;
@@ -2709,7 +2719,7 @@ public class Main extends Activity {
                     cinematicTarget = null;
                     cinematicTouchStream = false;
                     if (target != null && event.getEventTime()-cinematicDownMs <= 300L) {
-                        Main.this.skipCinematic(target,cinematicPhase);
+                        Main.this.skipCinematic(target,cinematicPhase,cinematicConfirmWindow);
                     }
                 }
             }

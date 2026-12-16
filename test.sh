@@ -42,6 +42,7 @@ java -ea -cp build/tests io.monazite.snakes.OriginalEdgePolicyTest
 java -ea -cp build/tests io.monazite.snakes.CombinedRoundTripTest
 java -ea -cp build/tests io.monazite.snakes.OriginalCompletionClockTest
 java -ea -cp build/tests io.monazite.snakes.OrdinaryCompletionSceneTest
+java -ea -cp build/tests io.monazite.snakes.SettlementConfirmTest
 java -ea -cp build/tests io.monazite.snakes.OriginalWhiteActivationTest
 java -ea -cp build/tests io.monazite.snakes.OriginalWhiteGeometryTest
 java -ea -cp build/tests io.monazite.snakes.PreviewMapsTest
