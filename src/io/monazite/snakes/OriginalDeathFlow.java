@@ -14,8 +14,9 @@ final class OriginalDeathFlow {
   boolean active(){return state!=IDLE;}
   boolean bareExplosion(){return state==EXPLODING||state==ENGINE_DEATH;}
 
-  // 0x43f68 family applies once per outer tick (four native substeps).
-  static int shrinkLength(int n) { return n>4?n-4:Math.max(1,n-1); }
+  // 0x43f68 requests four units, but 0x4268c clamps that cut at four.
+  // Only subsequent world ticks remove the last units one at a time.
+  static int shrinkLength(int n) { return n>4 ? Math.max(4,n-4) : Math.max(1,n-1); }
 
   void startExplosion() {
     if(state!=SHRINK)throw new IllegalStateException("death phase");

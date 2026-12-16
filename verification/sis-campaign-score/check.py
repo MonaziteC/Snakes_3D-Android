@@ -34,7 +34,7 @@ final class Main {
     static final String CAMPAIGN_ELAPSED_KEY="campaignElapsedSeconds", SELECTION_REACHED_KEY="selectionReached";
     final SharedPreferences prefs;
     String[] order;
-    int camera,screen,index,chapter,selection;
+    int camera,screen,index,chapter,selection,page;
     int stageScore,stageLives,stageLetters,stageNokia,stageNokiaMask;
     boolean practice,unlockedSelectPreview,selectFromPracticeMenu;
     private int campaignElapsedSeconds=-1,campaignSelectAnchor=-1;

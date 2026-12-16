@@ -105,6 +105,10 @@ public final class OriginalView {
     }
 
     private static int[] betweenRotations(int from,int to,double u,boolean yaw) {
+        return betweenRotations(from,to,u,yaw?1:2);
+    }
+
+    private static int[] betweenRotations(int from,int to,double u,int axis) {
         int c0=OriginalIntro.trig(from,true),s0=OriginalIntro.trig(from,false);
         int c1=OriginalIntro.trig(to,true),s1=OriginalIntro.trig(to,false);
         int c=c0,s=s0;
@@ -119,7 +123,8 @@ public final class OriginalView {
             double norm=d==0?1:(a+(b-a)*u)/d;
             c=(int)Math.round(cs*norm);s=(int)Math.round(ss*norm);
         }
-        if(yaw)return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};
+        if(axis==0)return new int[]{4096,0,0,0,0,c,-s,0,0,s,c,0,0,0,0,4096};
+        if(axis==1)return new int[]{c,0,s,0,0,4096,0,0,-s,0,c,0,0,0,0,4096};
         return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};
     }
 
@@ -138,6 +143,31 @@ public final class OriginalView {
         int[] m=betweenRotations(a[5]+f.f1b8,b[5]+f.f1b8,(double)sub/span,false);
         if(a[4]!=0||f.f1b4!=0) m=compose(m,ry(a[4]+f.f1b4));
         if(a[3]!=0||f.f1b0!=0) m=compose(m,rx(a[3]+f.f1b0));
+        return viewWithRotation(f,m,x,y,z);
+    }
+
+    static int[] straightTerrainView(Fields f,int[] a,int[] b,long sub,long span,int x,int y,int z) {
+        if(sub<=0) return view108(f,a[3],a[4],a[5],x,y,z);
+        if(sub>=span) return view108(f,b[3],b[4],b[5],x,y,z);
+        double u=(double)sub/span;
+        int[] m=betweenRotations(a[5]+f.f1b8,b[5]+f.f1b8,u,2);
+        m=compose(m,betweenRotations(a[4]+f.f1b4,b[4]+f.f1b4,u,1));
+        m=compose(m,betweenRotations(a[3]+f.f1b0,b[3]+f.f1b0,u,0));
+        return viewWithRotation(f,m,x,y,z);
+    }
+
+    private static int[] idealRotation(double q) {
+        double rad=q*Math.PI/2048.0;
+        int c=(int)Math.round(4096.0*Math.cos(rad)),s=(int)Math.round(4096.0*Math.sin(rad));
+        return new int[]{c,-s,0,0,s,c,0,0,0,0,4096,0,0,0,0,4096};
+    }
+
+    // Render-only reference: preserve native pitch/yaw and evaluate the
+    // already sampled fractional bank directly, avoiding the uneven LUT.
+    static int[] idealDisplayView(Fields f,int pitch,int yaw,double roll,int x,int y,int z) {
+        int[] m=idealRotation(roll+f.f1b8);
+        if(yaw!=0||f.f1b4!=0)m=compose(m,ry(yaw+f.f1b4));
+        if(pitch!=0||f.f1b0!=0)m=compose(m,rx(pitch+f.f1b0));
         return viewWithRotation(f,m,x,y,z);
     }
 

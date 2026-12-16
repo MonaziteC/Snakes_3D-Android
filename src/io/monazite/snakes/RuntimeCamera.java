@@ -271,7 +271,17 @@ final class RuntimeCamera {
             this.accumulator += Math.max(0.0f, f) * 21.333788f;
             while (this.accumulator >= 1.0f) {
                 this.accumulator -= 1.0f;
+                OriginalView.Fields view=this.chain.camera.view;
+                int oldMode=this.chain.camera.mode;
+                hudAnglesBefore[3]=view.f17c;
+                hudAnglesBefore[4]=view.f180;
+                hudAnglesBefore[5]=view.f184;
                 advanceWorldCamera(game, i);
+                hudAnglesAfter[3]=view.f17c;
+                hudAnglesAfter[4]=view.f180;
+                hudAnglesAfter[5]=view.f184;
+                hudAngleMode=oldMode==this.chain.camera.mode ? oldMode : -1;
+                hudAngleHeading=game.heading;
             }
             int iMode = mode(i);
             if (z && canPresentYaw(game, iMode)) {
@@ -391,10 +401,20 @@ final class RuntimeCamera {
     private static final long CURVED_FRAME_NS=OriginalWorldClock.PERIOD_NS;
     private final int[] curvedFrom=new int[6], curvedTo=new int[6];
     private int curvedFrameTick=Integer.MIN_VALUE,curveFrameHeading,curveFrameMode;
-    private boolean curvedFrameEase,curvedSteadyRoll;
+    private boolean curvedFrameEase,curvedSteadyRoll,curvedStraightAngles;
+    private final int[] hudAnglesBefore=new int[6],hudAnglesAfter=new int[6];
+    private int hudAngleMode=-1;
+    private int hudAngleHeading;
+    private OriginalLiveOpeningBody curvedPoseOwner;
+    private OriginalLiveOpeningBody.Point previousCurvedPose;
     private float bodyOffsetX,bodyOffsetY,bodyOffsetZ;
+    private float fadeFromX,fadeToX,fadeFromZ,fadeToZ;
+    private boolean fadeEaseX,fadeEaseHex,fadeHexStraight,fadeEaseSquareZ;
+    float curvedFadeOffsetX,curvedFadeOffsetZ;
     final SectionFrames sections=new SectionFrames();
     private int pitchSettle;
+    private int lastHexCrossingTick=Integer.MIN_VALUE/2;
+    private int lastHexFace=-1;
     private int pitchTarget(Game game,int mode,int previous,int nativePitch,boolean crossing,boolean continuous) {
         if(!continuous || mode==0) { pitchSettle=0; return nativePitch; }
         int target=bodyPitch(game)-(mode==10?327:0);
@@ -480,6 +500,7 @@ final class RuntimeCamera {
         OriginalView.Fields f=this.chain.camera.view;
         int mode=this.chain.camera.mode;
         bodyOffsetX=bodyOffsetY=bodyOffsetZ=0f;
+        curvedFadeOffsetX=curvedFadeOffsetZ=0f;
 
         flatTurns.active=false;
         flatViewShiftX=flatViewShiftZ=0f;
@@ -490,6 +511,12 @@ final class RuntimeCamera {
         OriginalLiveOpeningBody owner=game.nativeOpeningBody();
         SignedApronRenderRing apron=owner==null?null:owner.apronRenderRing();
         boolean crossing=precedingFace(game)!=face(game) || (apron!=null && apron.active());
+        if (game.dirs==6 && owner!=null) {
+            int sourceFace=owner.sourceFace();
+            if (crossing || lastHexFace!=-1 && lastHexFace!=sourceFace)
+                lastHexCrossingTick=game.ticks;
+            lastHexFace=sourceFace;
+        }
         if(!anotherPresentationOwner && ordinaryRoute && !opening() && !game.wait &&
                 !game.launching && !game.ending && !game.dying() && !game.done && !game.over &&
                 game.respawn==null && !game.training && !awaitingFirstPlayableWorld()) {
@@ -508,17 +535,78 @@ final class RuntimeCamera {
                 || game.ticks-game.presentationHardWallTick<=2) {
             sections.reset();
             curvedFrameTick=Integer.MIN_VALUE;
+            curvedPoseOwner=null;
+            fadeHexStraight=false;
+            previousCurvedPose=null;
             curvedFrameEase=false;
             return;
         }
         int tick=game.ticks,heading=game.heading;
         if (tick!=curvedFrameTick || heading!=curveFrameHeading
                 || mode!=curveFrameMode) {
+            OriginalLiveOpeningBody.Point pose=owner==null ? null : owner.pose();
+            int limit=8192;
+            // The old guard assumes at most one square per tick. Speed
+            // terrain can legitimately exceed it. Widen only for a proven
+            // inside, same-face straight segment with a continuous Q12 pose.
+            int step=game.currentQ >> 2;
+            if(step>4096 && ordinaryRoute && terrain.mode==7 && game.dirs==4
+                    && !crossing && owner!=null && owner==curvedPoseOwner
+                    && previousCurvedPose!=null && heading==curveFrameHeading
+                    && !owner.inputPending() && owner.headingRaw()==owner.pendingRaw()
+                    && game.onMap(owner.committedCell()) && game.onMap(owner.reservedCell())
+                    && !game.gap(owner.committedCell()) && !game.gap(owner.reservedCell())
+                    && owner.sourceFace()==owner.reservedFace()
+                    && pose.y==previousCurvedPose.y
+                    && (pose.x==previousCurvedPose.x || pose.z==previousCurvedPose.z)
+                    && Math.abs(pose.x-previousCurvedPose.x)+Math.abs(pose.z-previousCurvedPose.z)<=step+2) {
+                // Terrain-column sampling can slightly stretch the view-space
+                // chord. Allow a 1/16 margin after verifying the native leg.
+                limit=Math.min(12288,step*2+(step>>3)+4);
+            }
             curvedFrameEase=curvedFrameTick!=Integer.MIN_VALUE && tick==curvedFrameTick+1
                     && mode==curveFrameMode
-                    && Math.abs(curvedAnchorX-curvedTo[0])<=8192
-                    && Math.abs(curvedAnchorY-curvedTo[1])<=8192
-                    && Math.abs(curvedAnchorZ-curvedTo[2])<=8192;
+                    && Math.abs(curvedAnchorX-curvedTo[0])<=limit
+                    && Math.abs(curvedAnchorY-curvedTo[1])<=limit
+                    && Math.abs(curvedAnchorZ-curvedTo[2])<=limit;
+            boolean bentAxis=pose!=null && previousCurvedPose!=null && owner==curvedPoseOwner
+                    && pose.x!=previousCurvedPose.x && pose.y==previousCurvedPose.y
+                    && pose.z==previousCurvedPose.z;
+            // Use the same interpolated chart origin for the terrain fade.
+            fadeFromX=fadeToX;
+            fadeToX=geometryX;
+            fadeFromZ=fadeToZ;
+            fadeToZ=geometryZ;
+            fadeEaseX=curvedFrameEase && !crossing && terrain.mode==7 && game.dirs==4
+                    && bentAxis && heading==curveFrameHeading
+                    && !owner.inputPending() && owner.headingRaw()==owner.pendingRaw()
+                    && Math.abs(fadeToX-fadeFromX)<=1.5f;
+            boolean verifiedHexLeg=game.dirs==6 && previousCurvedPose!=null
+                    && owner!=null && owner==curvedPoseOwner
+                    && owner.continuousRenderedLeg(previousCurvedPose,step);
+            boolean boundedFade=curvedFrameEase && !crossing && terrain.mode==7
+                    && ordinaryRoute && owner!=null && owner==curvedPoseOwner
+                    && previousCurvedPose!=null && pose.y==previousCurvedPose.y
+                    && owner.sourceFace()==owner.reservedFace()
+                    && game.onMap(owner.committedCell()) && game.onMap(owner.reservedCell());
+            boolean steadyFade=boundedFade && heading==curveFrameHeading
+                    && !owner.inputPending() && owner.headingRaw()==owner.pendingRaw();
+            boolean hexStraight=steadyFade && verifiedHexLeg
+                    && Math.abs(fadeToX-fadeFromX)+Math.abs(fadeToZ-fadeFromZ)<=1.5f;
+            float fadeDx=fadeToX-fadeFromX, fadeDz=fadeToZ-fadeFromZ;
+            float fadeSpan=(step+4)/4096f;
+            // One handoff from steady travel into a known same-face turn.
+            // Do not keep bridging through continued changes or crossing.
+            boolean hexHandoff=game.dirs==6 && fadeHexStraight && boundedFade
+                    && fadeDx*fadeDx+fadeDz*fadeDz<=fadeSpan*fadeSpan;
+            fadeHexStraight=hexStraight;
+            fadeEaseHex=hexStraight || hexHandoff;
+            fadeEaseSquareZ=game.dirs==4 && steadyFade && pose.x==previousCurvedPose.x
+                    && pose.z!=previousCurvedPose.z && Math.abs(fadeDz)<=1.5f
+                    && Math.abs(pose.z-previousCurvedPose.z)<=step+2;
+
+            curvedPoseOwner=owner;
+            previousCurvedPose=pose;
             System.arraycopy(curvedTo,0,curvedFrom,0,6);
             curvedTo[0]=curvedAnchorX;curvedTo[1]=curvedAnchorY;curvedTo[2]=curvedAnchorZ;
             curvedTo[3]=f.f17c;curvedTo[4]=f.f180;curvedTo[5]=f.f184;
@@ -526,12 +614,18 @@ final class RuntimeCamera {
             // Only the slowly changing terrain tilt of an already straight,
             // same-face native leg participates. Keep turn and signed-apron
             // phase/admission unmodified.
-            curvedSteadyRoll=!crossing && ordinaryRoute && terrain.mode==7 && curvedFrameEase
-                    && owner!=null && !owner.inputPending() && heading==curveFrameHeading
-                    && curvedFrom[3]==curvedTo[3] && curvedFrom[4]==curvedTo[4];
-            if(curvedSteadyRoll) {
+            boolean straight=!crossing && ordinaryRoute && terrain.mode==7 && curvedFrameEase
+                    && owner!=null && !owner.inputPending() && heading==curveFrameHeading;
+            curvedStraightAngles=straight && (game.dirs==4 ? bentAxis : verifiedHexLeg) &&
+                    owner.headingRaw()==owner.pendingRaw() && owner.sourceFace()==owner.reservedFace()
+                    && game.onMap(owner.committedCell()) && game.onMap(owner.reservedCell());
+            curvedSteadyRoll=straight && curvedFrom[3]==curvedTo[3] && curvedFrom[4]==curvedTo[4];
+            if(curvedSteadyRoll || curvedStraightAngles) {
                 SignedTurnRenderRing ring=owner.sameFaceTurnRenderRing();
-                if(ring!=null && ring.headAngles(owner.progressQ14())!=null)curvedSteadyRoll=false;
+                if(ring!=null && ring.headAngles(owner.progressQ14())!=null) {
+                    curvedSteadyRoll=false;
+                    curvedStraightAngles=false;
+                }
             }
             curvedSteadyRoll&=Math.abs(OriginalView.angleDelta(curvedFrom[5],curvedTo[5]))<=24;
             curvedFrameTick=tick;curveFrameHeading=heading;curveFrameMode=mode;
@@ -539,8 +633,27 @@ final class RuntimeCamera {
         long age=Math.min(ageNs,CURVED_FRAME_NS);
         sections.begin(owner,tick,age,curvedFrameEase);
         if (!curvedFrameEase) return;
+        if (fadeEaseX || fadeEaseHex)
+            curvedFadeOffsetX=(fadeToX-fadeFromX)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS;
+        if (fadeEaseHex || fadeEaseSquareZ)
+            curvedFadeOffsetZ=(fadeToZ-fadeFromZ)*(CURVED_FRAME_NS-age)/CURVED_FRAME_NS;
         int x=curveLerp(0,age,false),y=curveLerp(1,age,false),z=curveLerp(2,age,false);
-        if(curvedSteadyRoll)
+        // Do not switch angle clocks while the native camera and rendered
+        // pitch are still settling after a signed hex apron. Leave the
+        // original route intact until both the hold and convergence pass.
+        boolean hexSettled=game.dirs!=6 ||
+                (game.ticks-lastHexCrossingTick>30 &&
+                 Math.abs(OriginalView.angleDelta(hudAnglesBefore[3],hudAnglesAfter[3]))<=24 &&
+                 Math.abs(OriginalView.angleDelta(hudAnglesBefore[4],hudAnglesAfter[4]))<=48 &&
+                 Math.abs(OriginalView.angleDelta(hudAnglesAfter[3],curvedTo[3]))<=24);
+        if(curvedStraightAngles && hexSettled && hudAngleMode==mode && hudAngleHeading==heading
+                && Math.abs(OriginalView.angleDelta(hudAnglesBefore[3],hudAnglesAfter[3]))<=256
+                && Math.abs(OriginalView.angleDelta(hudAnglesBefore[4],hudAnglesAfter[4]))<=384
+                && Math.abs(OriginalView.angleDelta(hudAnglesBefore[5],hudAnglesAfter[5]))<=256) {
+            curvedView=OriginalView.straightTerrainView(f,hudAnglesBefore,hudAnglesAfter,
+                    (long)(CURVED_FRAME_NS*accumulator),CURVED_FRAME_NS,x,y,z);
+        }
+        else if(curvedSteadyRoll)
             curvedView=OriginalView.steadyTerrainRoll(f,curvedFrom,curvedTo,age,CURVED_FRAME_NS,x,y,z);
         else curvedView=OriginalView.view108(f,curveLerp(3,age,true),curveLerp(4,age,true),
                 curveLerp(5,age,true),x,y,z);
@@ -571,6 +684,7 @@ final class RuntimeCamera {
     private final int[] displayAngleFrom=new int[3],displayAngleTo=new int[3],displayAngles=new int[3];
     private int displayAngleMode,displayAngleSelection;
     private long displayAngleStart,displayAngleStamp;
+    private double displayIdealRoll;
     private static final long DISPLAY_EASE_NS=OriginalWorldClock.PERIOD_NS;
 
     private void sampleDisplayAngles(OriginalLiveOpeningBody.DisplaySample frame,OriginalView.Fields f) {
@@ -587,6 +701,7 @@ final class RuntimeCamera {
             displayAngleFrom[2]=displayAngleTo[2]=c;
         }
         long age=Math.min(DISPLAY_EASE_NS,Math.max(0L,stamp-displayAngleStart));
+        displayIdealRoll=displayAngleFrom[2]+(double)OriginalView.angleDelta(displayAngleFrom[2],displayAngleTo[2])*age/DISPLAY_EASE_NS;
         for(int i=0;i<3;i++)displayAngles[i]=displayAngleFrom[i]+
                 (int)(OriginalView.angleDelta(displayAngleFrom[i],displayAngleTo[i])*age/DISPLAY_EASE_NS);
         if(a!=displayAngleTo[0] || b!=displayAngleTo[1] || c!=displayAngleTo[2]) {
@@ -781,7 +896,15 @@ final class RuntimeCamera {
         if(display!=null&&display.owner!=null){
             sampleDisplayAngles(display,fields);
             int pitch=displayAngles[0],yaw=displayAngles[1],roll=displayAngles[2];
-            if(pitch!=fields.f17c||yaw!=fields.f180||roll!=fields.f184){
+            if(sampledCurvedHead && display.owner.auditedDisplayBentLeg() &&
+                    gameplayView(chain.camera.mode) && fields.f1b4==0 &&
+                    displayAngleFrom[0]==displayAngleTo[0] && displayAngleFrom[1]==displayAngleTo[1] &&
+                    pitch==fields.f17c && yaw==fields.f180 &&
+                    Math.abs(OriginalView.angleDelta(displayAngleFrom[2],displayAngleTo[2]))<=48){
+                v=OriginalView.idealDisplayView(fields,pitch,yaw,displayIdealRoll,
+                        curvedAnchorX,curvedAnchorY,curvedAnchorZ);
+                synthesized=true;
+            } else if(pitch!=fields.f17c||yaw!=fields.f180||roll!=fields.f184){
                 int x=sampledCurvedHead?curvedAnchorX:fields.f168;
                 int y=sampledCurvedHead?curvedAnchorY:fields.f16c;
                 int z=sampledCurvedHead?curvedAnchorZ:fields.f170;

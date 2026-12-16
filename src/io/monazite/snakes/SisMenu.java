@@ -343,7 +343,7 @@ final class SisMenu {
         h.focusScreen=Main.MENU;
         switch(list[i]){
         case 59: show(m.prefs.contains("at")?RESUME:START,0); return;
-        case 63: m.screen=Main.HIGH; break;
+        case 63: m.page=0; m.screen=Main.HIGH; break;
         case 62: m.returnTo=Main.MENU; m.screen=Main.OPTIONS; break;
         case 119: m.page=0; m.returnTo=Main.MENU; m.screen=Main.HELP; break;
         case 403: m.page=0; m.returnTo=Main.MENU; m.screen=Main.CREDITS; break;

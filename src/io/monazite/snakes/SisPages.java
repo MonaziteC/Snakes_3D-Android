@@ -413,15 +413,17 @@ final class SisPages {
             label(tr("排名","Rank"),x-56*u,cy-51*u,8,35*u,DIM,true);
             label(t(216),x-6*u,cy-51*u,8,54*u,DIM,true);
             label(t(214),x+49*u,cy-51*u,8,46*u,DIM,true);
-            for(int i=0;i<5;i++){
+            for(int i=0;i<CampaignLeaderboard.VISIBLE_ROWS;i++){
+                int rank=page*CampaignLeaderboard.VISIBLE_ROWS+i;
                 float y=cy+(i*21-29)*u;
-                int points=m.prefs.getInt("top"+i,0);
-                int color=i==0?0xffffffff:DIM;
-                label(m.pad(i+1),x-56*u,y,10,34*u,color,true);
-                label(points==0?"—":m.pad(m.prefs.getInt("lv"+i,0)),x-6*u,y,10,45*u,color,true);
+                int points=m.prefs.getInt("top"+rank,0);
+                int color=rank==0?0xffffffff:DIM;
+                label(m.pad(rank+1),x-56*u,y,10,34*u,color,true);
+                label(points==0?"—":m.pad(m.prefs.getInt("lv"+rank,0)),x-6*u,y,10,45*u,color,true);
                 label(points==0?"0":Integer.toString(points),x+49*u,y,10,49*u,color,true);
             }
-            add(202,t(202),btm,50,false);break;
+            pager((CampaignLeaderboard.CAPACITY+CampaignLeaderboard.VISIBLE_ROWS-1)
+                    /CampaignLeaderboard.VISIBLE_ROWS);break;
         case LANG:
             title(t(88),top);
             for(int i=0;i<6 && page*6+i<m.languages.length;i++){

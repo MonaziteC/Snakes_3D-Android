@@ -1065,7 +1065,7 @@ public class Main extends Activity {
             // SIS returns an unranked run to root and opens the very same
             // High Scores page from root if the new score entered the ten slots.
             menu();
-            if (placement >= 0) this.screen = HIGH;
+            if (placement >= 0) { this.page = 0; this.screen = HIGH; }
             return;
         }
         record();
