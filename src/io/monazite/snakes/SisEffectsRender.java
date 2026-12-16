@@ -4,7 +4,6 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
-import java.io.IOException;
 
 /* loaded from: classes.dex */
 final class SisEffectsRender {

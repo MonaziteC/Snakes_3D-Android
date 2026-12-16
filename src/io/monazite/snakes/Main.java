@@ -1414,10 +1414,6 @@ public class Main extends Activity {
             weightedText(canvas, str, this.C, f, f2, i, 316.0f, this.titleFace);
         }
 
-        private void hudText(Canvas canvas, String str, float f, float f2, float f3, int i, float f4) {
-            weightedText(canvas, str, f, f2, f3, i, f4, this.actionFace);
-        }
-
         void sprite(Canvas canvas, String str, int i, int i2, float f, float f2, float f3, float f4) {
             Picture pictureFrame = SisVectorHud.frame(str, i, i2);
             if (pictureFrame != null) {
