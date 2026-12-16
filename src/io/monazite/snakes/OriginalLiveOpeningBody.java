@@ -558,6 +558,10 @@ final class OriginalLiveOpeningBody {
             if (turn!=null) turn.micro(this.headIndex,this.quarter,this.progress & 4095);
             if (z && !settlement && !this.game.bonus && !this.game.done && !this.game.dying()
                     && checkSelfContact()) break;
+            if (z && !settlement && !this.game.foes.isEmpty()) {
+                this.game.checkSnakeSeekerBodies(this,turnPresentationPoint(this.progress));
+                if (this.game.dying()) break;
+            }
         }
         if (!onFrozenHardWallPose())
             this.pose = this.start.add(this.delta.times(this.quarter))
@@ -608,6 +612,28 @@ final class OriginalLiveOpeningBody {
             return true;
         }
         return false;
+    }
+
+    int seekerBodyAge(int cell,Point lead) {
+        Point hunter=chart(cell);
+        // The separate head path takes priority over the quarter-ring scan.
+        if (Game.seekerDistance(game,hunter.x-lead.x,hunter.y-lead.y,hunter.z-lead.z)<454) return -1;
+        int count=Math.min(retained,game.units);
+        for (int age=0;age<count-1;age++) {
+            Station station=station(age);
+            if (station==null) continue;
+            Point point=station.point;
+            if (Game.seekerDistance(game,hunter.x-point.x,hunter.y-point.y,hunter.z-point.z)<=250)
+                return age;
+        }
+        return -1;
+    }
+
+    void seekerCut(int units) {
+        retained=Math.min(retained,units);
+        // Presentation-only tail interpolation must not keep discarded stations.
+        apronRing=null;
+        sameFaceTurnRing=null;
     }
 
     private int contactAxis(int distance, int period) {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview" android:versionCode="51" android:versionName="0.13-recovery-preview29">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview" android:versionCode="52" android:versionName="0.13-recovery-preview30">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
     <application android:label="Snakes 3D" android:icon="@mipmap/launcher_icon" android:roundIcon="@mipmap/launcher_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:enableOnBackInvokedCallback="false">

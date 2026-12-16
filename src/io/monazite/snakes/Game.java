@@ -847,6 +847,7 @@ final class Game {
     }
 
     void reset() {
+        seekerBodyHitTick=-1;
         recapAttemptElapsedNs=0;
         recapCompletedAttemptSeconds=-1;
         SisEffects.reset(this);
@@ -1711,6 +1712,74 @@ final class Game {
                 this.completionCampaignEntryScore,this.runtimeCamera.chain.camera.view.f1b4,this.limit);
     }
 
+    private int seekerBodyHitTick = -1;
+
+    // SIS 45ca8: body contact is a separate Snake Seeker capability.
+    // Keep the current head collision, food-stealing and movement routes.
+    void checkSnakeSeekerBodies(OriginalLiveOpeningBody motion, OriginalLiveOpeningBody.Point headPose) {
+        if (foes.isEmpty() || wait || training || ending || done || over || respawn!=null
+                || dying() || invulnerable>0f || seekerBodyHitTick==ticks) return;
+        int sourceFace=motion==null?RuntimeCamera.precedingFace(this):motion.sourceFace();
+        for (int i=0;i<foes.size();i++) {
+            int cell=foes.get(i);
+            if (!onMap(cell) || cell==head || face(cell)!=sourceFace || isThief(i)) continue;
+            int age=motion==null?legacySeekerBodyAge(cell):motion.seekerBodyAge(cell,headPose);
+            if (age<0) continue;
+            if (shield>0f) {
+                encounter(i); // same +200, removal and soft impact cue
+                continue;
+            }
+            seekerBodyHitTick=ticks;
+            sound.play("break_wall3_2"); // SIS audio slot 9
+            if (units<=4) {
+                die();
+                return;
+            }
+            // 44c38 preserves the head-side portion, with a four-unit floor.
+            units=Math.max(4,age);
+            energy=units;
+            goal=(units+3)/4;
+            length=Math.min(length,goal);
+            fill=false;
+            grow=0;
+            flash=8;
+            hitTint=8f/60;
+            if (motion!=null) motion.seekerCut(units);
+            return;
+        }
+    }
+
+    private int legacySeekerBodyAge(int cell) {
+        if (length<2) return -1;
+        int x=Math.round(x(cell)*4096f), z=Math.round(z(cell)*4096f), y=face(cell)==0?-4096:4096;
+        int hx=Math.round(RuntimeCamera.headX(this)*4096f), hz=Math.round(RuntimeCamera.headZ(this)*4096f);
+        if (seekerDistance(this,x-hx,0,z-hz)<454) return -1;
+        int cursor=Math.max(0,Math.min(3,(int)(frac*4f)));
+        // The legacy mover stores committed cell legs, not the native
+        // micro-ring. Sample those legs at the same quarter-cell spacing.
+        for (int age=0;age<units-1;age++) {
+            int q=cursor-age, leg=-Math.floorDiv(q,4), phase=Math.floorMod(q,4);
+            if (leg+1>=length) break;
+            int to=body[leg], from=body[leg+1];
+            int px=Math.round((x(from)+dx(to,from)*phase*.25f)*4096f);
+            int pz=Math.round((z(from)+dz(to,from)*phase*.25f)*4096f);
+            int py=(face(from)==0?-4096:4096)
+                    + (face(to)-face(from))*2048*phase;
+            if (seekerDistance(this,x-px,y-py,z-pz)<=250) return age;
+        }
+        return -1;
+    }
+
+    // SIS topology difference 3957c + integer Q12 squares in 45bfc.
+    static long seekerDistance(Game game,int dx,int dy,int dz) {
+        if (!game.edgeMode()) {
+            int px=game.n<<12, pz=OriginalLiveOpeningBody.chartZPeriod(game);
+            dx=Math.floorMod(dx+px/2,px)-px/2;
+            dz=Math.floorMod(dz+pz/2,pz)-pz/2;
+        }
+        return (((long)dx*dx)>>12)+(((long)dy*dy)>>12)+(((long)dz*dz)>>12);
+    }
+
     void encounter(int i) {
         if (this.invulnerable > 0.0f || dying() || this.over) {
             return;
@@ -2393,6 +2462,7 @@ final class Game {
                     z = false;
                 }
             }
+            checkSnakeSeekerBodies(null,null);
         }
         if (ordinaryCompletionEnabled)
             finishTurns.active(beforeTurns==turnEvents ? 0 : lastRelativeTurn<0 ? 2 : 1);
