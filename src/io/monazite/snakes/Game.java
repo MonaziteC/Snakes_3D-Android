@@ -345,6 +345,19 @@ final class Game {
         this.launching = false;
     }
 
+    void breakSettlementSoftWall(int i) {
+        // SIS 26bf8 disables length loss, not the 42e68 wall effect.
+        this.sound.play("break_wall3_2");
+        if (this.shield <= 0.0f) {
+            // The original still flinches and slows on an unshielded impact.
+            this.currentQ=2048;
+            this.flash=8;
+            this.hitTint=8f/60;
+        }
+        effect(i,TURN_HOLE);
+        this.map[i]=0;
+    }
+
     void nativeOpeningTrialWall(int i, boolean z) {
         this.sound.play(z ? "solid_wall4_2" : "break_wall3_2");
         if(this.l07CompletionTrial!=null && completionActive()) {
@@ -1692,7 +1705,8 @@ final class Game {
             candidate=coordinate(gridX(this.head),gridZ(this.head),1-face(this.head));
         }
         boolean across=face(candidate)!=face(this.head), curveWall=false;
-        if (wall(candidate)) {
+        if (finishing && !this.bonus && tile(candidate)==0) breakSettlementSoftWall(candidate);
+        else if (wall(candidate)) {
             boolean hard=solid(candidate);
             if (!finishing) this.sound.play(hard?"solid_wall4_2":"break_wall3_2");
             if (hard) {

@@ -623,7 +623,10 @@ final class OriginalLiveOpeningBody {
         int iCoordinate = (zGap && this.game.face(this.lastConfirmed) == iFace) ? this.game.coordinate(this.game.gridX(this.confirmed), this.game.gridZ(this.confirmed), 1 - iFace) : next(this.confirmed, i2);
         if (this.game.wall(iCoordinate)) {
             boolean zSolid = this.game.solid(iCoordinate);
-            if (z) {
+            if (!zSolid && this.game.completionActive() && !this.game.bonus) {
+                // Post-win collision is independent of pickup/score collection.
+                this.game.breakSettlementSoftWall(iCoordinate);
+            } else if (z) {
                 final boolean alreadyDying = this.game.dying();
                 this.game.nativeOpeningTrialWall(iCoordinate, zSolid);
                 lethalHardWall = !this.game.nativeBonusSettlementEnabled()
