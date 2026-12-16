@@ -84,11 +84,11 @@ The locally signed debug APK appears in `build/`. See [src](src/) for game code,
 
 Open an [issue](https://github.com/MonaziteC/Snakes_3D-Android/issues) with the game version, device model, Android version, level, camera view and steps to reproduce. For frame drops, mention whether you were moving straight, turning or crossing to the reverse side of a map. A short recording helps.
 
-## Author and acknowledgments
+## Project credits
 
-**[MonaziteC](https://github.com/MonaziteC)** is the sole developer of this Android port of *Snakes*.
+**ChatGPT 6.3 Astra** handled most of the development work for the Android port of *Snakes*.
 
-Special thanks to **ChatGPT 6.3 Astra** for help with code analysis, debugging and performance optimization.
+**[MonaziteC](https://github.com/MonaziteC)** coordinated the project and tested the game.
 
 ## Rights
 
