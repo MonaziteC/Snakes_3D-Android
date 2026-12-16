@@ -19,7 +19,12 @@
 
 这是诺基亚 Symbian 游戏《Snakes》的非官方原生 Android 移植版，无需模拟器。项目保留了原版的关卡设计、音乐和音效，并为现代手机适配了高清画面、矢量界面和单手触控。
 
-<!-- 实机截图 -->
+<p align="center">
+  <a href="docs/screenshots/menu.webp"><img src="docs/screenshots/menu.webp" width="24%" alt="主菜单"></a>
+  <a href="docs/screenshots/level-select.webp"><img src="docs/screenshots/level-select.webp" width="24%" alt="选关 · 第 36 关「终极挑战」"></a>
+  <a href="docs/screenshots/level-opening.webp"><img src="docs/screenshots/level-opening.webp" width="24%" alt="开场 · 第 22 关「环形」"></a>
+  <a href="docs/screenshots/gameplay.webp"><img src="docs/screenshots/gameplay.webp" width="24%" alt="实机游玩 · 三倍得分"></a>
+</p>
 
 ## 游戏玩法
 

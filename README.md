@@ -19,7 +19,12 @@
 
 This unofficial native Android port brings *Snakes* from Symbian to modern phones. It pairs the original level designs, music and sound effects with high-resolution rendering, a vector interface and one-handed touch controls. No emulator is required.
 
-<!-- Gameplay screenshots -->
+<p align="center">
+  <a href="docs/screenshots/menu.webp"><img src="docs/screenshots/menu.webp" width="24%" alt="Main menu"></a>
+  <a href="docs/screenshots/level-select.webp"><img src="docs/screenshots/level-select.webp" width="24%" alt="Level select · Level 36"></a>
+  <a href="docs/screenshots/level-opening.webp"><img src="docs/screenshots/level-opening.webp" width="24%" alt="Opening · Level 22"></a>
+  <a href="docs/screenshots/gameplay.webp"><img src="docs/screenshots/gameplay.webp" width="24%" alt="Gameplay · 3× multiplier"></a>
+</p>
 
 ## How to play
 
