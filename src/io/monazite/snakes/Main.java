@@ -301,6 +301,7 @@ public class Main extends Activity {
             return;
         }
         boolean zDying = game.dying();
+        int livesBefore = game.lives;
         boolean z = game.done;
         OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
         boolean z3 = originalRespawnTimeline != null && game.respawn.state == PAUSE;
@@ -308,6 +309,20 @@ public class Main extends Activity {
         if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
         game.stepRound(f, i, true);
         if (hud != null) hud.expireSwipeSpeeds(game.ticks);
+        if (game.over && this.screen == PLAY) {
+            finishGameOver();
+            return;
+        }
+        if (game.lives < livesBefore && game.lives > 0 && isOrdinaryCampaign(game)) {
+            // SIS writes the checkpoint after a life debit, not the failed
+            // attempt's score. A restarted process must not restore that life.
+            stageLives = game.lives;
+            stageScore = game.completionCampaignEntryScore;
+            stageLetters = 0;
+            stageNokia = game.nokia;
+            stageNokiaMask = game.wordHud.nokia.collected;
+            save();
+        }
         if (showingSisEpilogue() && game.epilogue.finished()) {
             if (!this.practice) {
                 // SIS records completion after the epilogue, not upon opening it.
@@ -804,6 +819,7 @@ public class Main extends Activity {
         stopWorldClock();
         this.completionScoreAudio.clear(this.completionScoreStreams);
         this.game = load(str2);
+        this.game.campaignScoring = !this.practice;
         this.epiloguePostlude = null;
         this.hud.last = 0L;
         this.game.score = this.stageScore;
@@ -1016,13 +1032,41 @@ public class Main extends Activity {
         tune("menu_1");
     }
 
-    void record() {
-        if (this.practice) {
-            return;
+    private boolean isOrdinaryCampaign(Game attempt) {
+        return !this.practice && attempt.campaignScoring
+                && !attempt.bonus && !attempt.training && !attempt.ending;
+    }
+
+    private void finishGameOver() {
+        if (this.screen != PLAY || this.game == null || !this.game.over) return;
+        clearInput();
+        this.screen = OVER;
+        if (isOrdinaryCampaign(this.game)) {
+            SharedPreferences.Editor edit = this.prefs.edit();
+            // The final life stays in the result; retire only the current
+            // run's Continue checkpoint, not unlocked stages or the records.
+            writeRecord(edit);
+            rememberSelectionProgress(edit, this.index);
+            edit.remove("at").remove("chapter").remove("score").remove("lives")
+                    .remove("letters").remove("nokia").remove("nokiaVisualMask")
+                    .remove(CAMPAIGN_ELAPSED_KEY);
+            edit.apply();
+        } else {
+            record();
         }
+        tune("game_end_1");
+    }
+
+    void record() {
+        if (this.practice) return;
+        SharedPreferences.Editor edit = this.prefs.edit();
+        writeRecord(edit);
+        edit.apply();
+    }
+
+    private void writeRecord(SharedPreferences.Editor editorEdit) {
         int i = this.game.score;
         int i2 = this.chapter;
-        SharedPreferences.Editor editorEdit = this.prefs.edit();
         for (int i3 = MENU; i3 < OPTIONS; i3 += PLAY) {
             int i4 = this.prefs.getInt("top" + i3, MENU);
             int i5 = this.prefs.getInt("lv" + i3, MENU);
@@ -1032,7 +1076,6 @@ public class Main extends Activity {
                 i2 = i5;
             }
         }
-        editorEdit.apply();
     }
 
     void pauseGame() {
@@ -2607,12 +2650,9 @@ public class Main extends Activity {
                         }
                     }
                     if (Main.this.game.over) {
-                        Main.this.clearInput();
-                        Main.this.screen = Main.OVER;
-                        Main.this.record();
-                        Main.this.tune("game_end_1");
+                        Main.this.finishGameOver();
                     }
-                    if (Main.this.game.done && !Main.this.game.completionActive()) {
+                    if (Main.this.screen == Main.PLAY && Main.this.game.done && !Main.this.game.completionActive()) {
                         Main.this.clearInput();
                         Main.this.screen = Main.COMPLETE;
                     }

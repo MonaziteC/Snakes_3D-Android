@@ -30,6 +30,7 @@ final class Game {
     float clock;
     int[] colors;
     int completionCampaignEntryScore;
+    boolean campaignScoring;
     // Only time while the playable attempt is running; not UI/settlement time.
     private long recapAttemptElapsedNs;
     int recapCompletedAttemptSeconds=-1;
@@ -1441,12 +1442,20 @@ final class Game {
         }
     }
 
+    // SIS state 3 -> 5 -> 2 reloads the attempt and clears the body score
+    // (0x2952c -> 0x461a4 -> 0x3d770), not the completed-stage total.
+    private int scoreOnCampaignRetry() {
+        return this.campaignScoring && !this.bonus && !this.training && !this.ending
+                ? this.completionCampaignEntryScore : this.score;
+    }
+
     void continueRespawnAfterLevelLoad(Game game) {
         OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
         if (originalRespawnTimeline == null || originalRespawnTimeline.state != 5 || originalRespawnTimeline.phase != 0 || game.lives <= 0 || this.rng != game.rng) {
             throw new IllegalStateException("not the native same-level reload boundary");
         }
-        this.score = game.score;
+        this.score = game.scoreOnCampaignRetry();
+        this.campaignScoring = game.campaignScoring;
         this.lives = game.lives;
         // SIS state 3 clears the SNAKES word on retry, but leaves NOKIA intact.
         this.letters = 0;
@@ -1479,6 +1488,7 @@ final class Game {
             return;
         }
         if (this.respawn.resetSnake) {
+            this.score = scoreOnCampaignRetry();
             reset();
             this.time = this.limit;
             this.timedOut = false;
