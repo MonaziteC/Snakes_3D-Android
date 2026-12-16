@@ -114,6 +114,8 @@ public class Main extends Activity {
     private int campaignElapsedSeconds=-1;
     String[] strings;
     int volume;
+    TouchVibration touchVibration;
+    private PlayHaptics playHaptics;
     private final int[] hudScreenOrigin = new int[INTRO];
     private final OriginalWorldClock worldClock = new OriginalWorldClock(new LongSupplier() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda3
         @Override // java.util.function.LongSupplier
@@ -545,6 +547,9 @@ public class Main extends Activity {
         this.music = this.prefs.getBoolean("music", NATIVE_OPENING_PREVIEW_BUILD);
         this.sfx = this.prefs.getBoolean("fx", NATIVE_OPENING_PREVIEW_BUILD);
         this.volume = this.prefs.getInt("vol", HIGH);
+        this.touchVibration = TouchVibration.fromStored(this.prefs.getInt(
+                TouchVibration.KEY, TouchVibration.NORMAL.stored));
+        this.playHaptics = new PlayHaptics(this);
         this.camera = this.prefs.getInt("cam", MENU);
         this.order = read("order");
         collectSelectableStages();
@@ -1102,6 +1107,16 @@ public class Main extends Activity {
         return prefs == null ? TouchMode.TAP : TouchMode.fromStored(prefs.getInt(TouchMode.KEY, 0));
     }
 
+    void cycleTouchVibration() {
+        touchVibration = touchVibration.next();
+        prefs.edit().putInt(TouchVibration.KEY, touchVibration.stored).apply();
+        tickTouchVibration();
+    }
+
+    private void tickTouchVibration() {
+        if (hud != null && playHaptics != null) playHaptics.tick(hud, touchVibration);
+    }
+
     void setTouchMode(TouchMode mode) {
         if (prefs == null || touchMode() == mode) return;
         clearInput();
@@ -1156,7 +1171,7 @@ public class Main extends Activity {
             if (game.over || game.done || game.dying() || game.wait
                     || (game.runtimeCamera!=null && game.runtimeCamera.opening())) return;
             if (game.largeSwipeTurn(action==TouchControls.Action.HARD_LEFT?1:-1,owner))
-                hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                tickTouchVibration();
             syncWorldClock();
             hud.invalidate();
         } else playPress(owner,action);
@@ -1204,7 +1219,7 @@ public class Main extends Activity {
         case PAUSE: pauseGame(); accepted=true; break;
       }
       if(accepted && owner>=0 && !game.over && !game.done)
-        hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        tickTouchVibration();
       syncWorldClock();
       hud.invalidate();
       return accepted||enqueued;

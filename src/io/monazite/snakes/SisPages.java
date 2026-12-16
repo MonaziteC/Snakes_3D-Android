@@ -10,6 +10,7 @@ final class SisPages {
     private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6;
     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
     private static final int TOUCH_PICKER=902, SET_SWIPE=903, SET_TAP=904, SET_BUTTONS=905;
+    private static final int TOUCH_VIBRATION=906;
     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
     final Main m;
     final Main.Hud h;
@@ -137,6 +138,7 @@ final class SisPages {
         case 94:m.volume=(m.volume+1)%11;m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);break;
         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
         case CHANGE_VIEW:m.camera();break;
+        case TOUCH_VIBRATION:m.cycleTouchVibration();break;
         case TOUCH_PICKER:
             show(OPTIONS,TOUCH,m.touchMode()==TouchMode.SWIPE?0:m.touchMode()==TouchMode.TAP?1:2);
             break;
@@ -293,6 +295,14 @@ final class SisPages {
             tr("中间双击使用道具","Double-tap the center to use an item.")};
         }
     }
+    String touchVibrationName(){
+        switch(m.touchVibration){
+            case OFF:return tr("关闭","Off");
+            case LIGHT:return tr("轻","Light");
+            case STRONG:return tr("强","Strong");
+            default:return tr("标准","Normal");
+        }
+    }
     void options(){
         float gap=24*u;
         if(sub==NORMAL){
@@ -305,8 +315,9 @@ final class SisPages {
                 (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
             row(202,start+(paused?3:6)*gap);
         }else if(sub==CONTROL){
-            title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
-            row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-48*u);
+            title(t(72),top);prose(instructions(),top+18*u,btm-92*u,8.2f,false);
+            row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-72*u);
+            row(TOUCH_VIBRATION,tr("震动强度","Vibration strength")+"    "+touchVibrationName(),btm-48*u);
             row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
             row(202,btm);
         }else if(sub==TOUCH){
