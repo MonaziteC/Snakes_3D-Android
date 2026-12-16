@@ -1312,7 +1312,8 @@ final class Game {
         }
         this.score = game.score;
         this.lives = game.lives;
-        this.letters = game.letters;
+        // SIS state 3 clears the SNAKES word on retry, but leaves NOKIA intact.
+        this.letters = 0;
         this.nokia = game.nokia;
         this.gotNokia = game.gotNokia;
         this.wordHud.nokia.collected = game.wordHud.nokia.collected;
