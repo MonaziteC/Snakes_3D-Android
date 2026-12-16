@@ -1,0 +1,32 @@
+26bdb90b8137f3907a3dfaecdb801e2f797034aa15c8ffdf3dbf7a2d8b058af2  Snakes-0.13-recovery-preview34.apk
+d853e3a2c4d99296ce05c1a8930457fc39d9bb1ff3db6493999ef6a478900f7a  dex/classes.dex
+
+FRESH 240x320 intro1
+REACHED/PREVIEW 240x320 capped=9 map=false; short/slide/cancel rejected; hold 43 incl bonus=6, map=true; bonus practice save intact
+EXPLICIT_SELECT 240x320 checkpoint=null normal cap/no map, title 43, no save changes
+EXPLICIT_SELECT 240x320 checkpoint=level-08 normal cap/no map, title 43, no save changes
+FRESH 1088x2432 intro1
+REACHED/PREVIEW 1088x2432 capped=9 map=false; short/slide/cancel rejected; hold 43 incl bonus=6, map=true; bonus practice save intact
+EXPLICIT_SELECT 1088x2432 checkpoint=null normal cap/no map, title 43, no save changes
+EXPLICIT_SELECT 1088x2432 checkpoint=level-08 normal cap/no map, title 43, no save changes
+CAMPAIGN Start New->Confirm->Selector->prior briefing->reset stats/checkpoint; Continue retains seeded stats
+TAIL active Save until ending, Master/score then Clear Continue; current defaults L37 and cold defaults L01
+MIGRATED briefing bounded; master 37 no bonus/map; epilogue roundtrip+Back preserves save
+PASS three-mode HUD isolation level-01 false
+PASS three-mode HUD isolation level-01 true
+PASS three-mode HUD isolation level-09 false
+PASS three-mode HUD isolation level-09 true
+PASS three-mode HUD isolation level-20 false
+PASS three-mode HUD isolation level-20 true
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-03 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-03 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-17 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-17 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+
+Signed-DEX host regression; no physical handset run.

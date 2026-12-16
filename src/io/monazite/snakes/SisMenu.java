@@ -17,8 +17,8 @@ final class SisMenu {
         p.setFakeBoldText(false);
     }
     private static final int[] ROOT={59,63,62,119,403,64};
-    private static final int[] START={60,202};
-    private static final int[] RESUME={68,60,202};
+    private static final int[] START={60,195,202};
+    private static final int[] RESUME={68,60,195,202};
     private static final int[] RESTART={204,203}, QUIT={204,203};
     private final SisPages pages;
     private final Main m;
@@ -167,7 +167,8 @@ final class SisMenu {
     void selectionChanged(){pages.dirty=true;}
     void selectBack(){
         boolean progress=m.prefs.contains("at");
-        list=ROOT; m.menu();show(progress?RESUME:START,progress?1:0);
+        int focus=(progress?1:0)+(m.selectFromPracticeMenu()?1:0);
+        list=ROOT; m.menu();show(progress?RESUME:START,focus);
     }
     void exitConfirm(){show(QUIT,0);}
     void home(int i){rootFocus=i;m.screen=Main.MENU;show(ROOT,i);}
@@ -316,7 +317,7 @@ final class SisMenu {
             leaveRoot(()->activateNow(owner,i));
             return;
         }
-        if(list==START && list[i]==60){
+        if((list==START && list[i]==60) || ((list==START||list==RESUME) && list[i]==195)){
             if(!applyingSubmenu){leaveSubmenu(PLAY_LIST,()->activateNow(owner,i));return;}
         }
         activateNow(owner,i);
@@ -340,6 +341,7 @@ final class SisMenu {
             show(ROOT,0); m.enterSelect(); break;
         case 203: if(list==QUIT){m.finish();return;} show(ROOT,0); m.enterSelect(); break;
         case 204: back(m); return;
+        case 195: show(ROOT,0); m.enterPracticeSelect(); break;
         case 202: back(m); return;
         default: throw new AssertionError();
         }

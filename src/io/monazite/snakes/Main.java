@@ -101,6 +101,7 @@ public class Main extends Activity {
     int selection;
     static final String SELECTION_REACHED_KEY="selectionReached";
     private boolean unlockedSelectPreview;
+    private boolean selectFromPracticeMenu;
     private int campaignSelectAnchor=-1;
     boolean sfx;
     SoundPool sound;
@@ -897,6 +898,7 @@ public class Main extends Activity {
     }
 
     void enterSelect() {
+        this.selectFromPracticeMenu=false;
         this.unlockedSelectPreview=false;
         collectSelectableStages();
         if (this.levels.isEmpty()) { startFreshCampaign(0); return; }
@@ -905,10 +907,31 @@ public class Main extends Activity {
         choose(current>=0?current:this.selection);
     }
 
+    void enterPracticeSelect() {
+        this.selectFromPracticeMenu=true;
+        this.unlockedSelectPreview=false;
+        collectSelectableStages();
+        // Keep the explicit browser accessible even before the first proper
+        // campaign stage has been reached. This never writes the watermark.
+        if (this.levels.isEmpty()) {
+            for (int i=0;i<this.order.length;i++) {
+                if (this.order[i].startsWith("level-")) {
+                    this.levels.add(i);
+                    break;
+                }
+            }
+        }
+        choose(this.selection);
+    }
+
+    boolean selectFromPracticeMenu() {
+        return this.selectFromPracticeMenu;
+    }
+
     void startSelectedStage() {
         if (this.screen!=SELECT || this.levels.isEmpty()) return;
         int selected=this.levels.get(this.selection);
-        if (this.unlockedSelectPreview) {
+        if (this.selectFromPracticeMenu || this.unlockedSelectPreview) {
             begin(selected,false,true);
         } else {
             // SIS 51f18: enter the selected chapter through its adjoining briefing.
@@ -975,6 +998,7 @@ public class Main extends Activity {
     void menu() {
         this.completionScoreAudio.clear(this.completionScoreStreams);
         this.unlockedSelectPreview=false;
+        this.selectFromPracticeMenu=false;
         this.screen = MENU;
         this.game = load("level-01");
         tune("menu_1");
