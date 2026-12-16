@@ -32,13 +32,14 @@ Your snake keeps moving. Collect energy before the clock runs out, dodge hunters
 
 Play through the story or revisit a favorite map in level select. Across the 37 original levels, flat boards give way to waves, rings and honeycomb patterns. What looks like the edge of the board may wrap around to the other side. Switch cameras to see where your next turn will take you.
 
+> [!TIP]
+> **Unlock all levels** — On the level selection screen, press and hold the **Select Level** title at the top for **0.6 seconds**. This temporarily unlocks every level, including bonus stages, and reveals map previews without changing your story progress.
+
 ## Installation
 
 Check [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) for available APKs and release notes. The game runs in portrait orientation and requires Android 8.0 (API 26) or later, OpenGL ES 2.0 and a touchscreen.
 
 ## Controls
-
-> **Play any level:** On the level selection screen, press and hold the **Select Level** title at the top for 0.6 seconds. This temporarily unlocks every level, including bonus stages, and shows map previews without changing your story progress.
 
 Use the on-screen buttons or play directly on the game surface.
 
