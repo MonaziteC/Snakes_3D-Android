@@ -570,7 +570,7 @@ public class Main extends Activity {
         collectSelectableStages();
         this.sound = new SoundPool.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(14).build()).setMaxStreams(COMPLETE).build();
         try {
-            this.languages = getAssets().list("lang");
+            this.languages = MenuLanguages.named(getAssets().list("lang"), this.english);
             String[] list = getAssets().list("sound");
             int length = list.length;
             for (int i4 = MENU; i4 < length; i4 += PLAY) {
