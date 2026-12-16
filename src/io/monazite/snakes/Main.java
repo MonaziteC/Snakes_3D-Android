@@ -2490,7 +2490,7 @@ public class Main extends Activity {
                             RectF rectF = this.bounds.get(size);
                             if (rectF.contains(fX, fY)) {
                                 if (Main.this.screen == Main.PLAY) {
-                                    if (useSwipe) this.swipeTouch.multitouch();
+                                    if (useSwipe) this.swipeTouch.cancelTapsForButton();
                                     TouchControls.Action action = this.playBindings.get(size);
                                     if (action != null) {
                                         startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());

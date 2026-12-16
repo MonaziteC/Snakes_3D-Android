@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.monazite.snakes.scenepreview" android:versionCode="45" android:versionName="0.13-recovery-preview23">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
+    <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+    <application android:label="Snakes 3D" android:icon="@mipmap/launcher_icon" android:roundIcon="@mipmap/launcher_icon" android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" android:allowBackup="false" android:enableOnBackInvokedCallback="false">
+        <activity android:name="io.monazite.snakes.GameLauncher" android:exported="true" android:screenOrientation="portrait">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:name="io.monazite.snakes.Main" android:exported="false" android:screenOrientation="portrait" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"/>
+    </application>
+</manifest>

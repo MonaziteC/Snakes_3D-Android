@@ -16,10 +16,10 @@ final class SwipeTouch {
     private static final class Finger {
         final float x, y;
         final long down;
-        boolean tap, used;
+        boolean tap=true, canDoubleTap, used;
         int speedTick = -1;
-        Finger(float x, float y, long down, boolean tap) {
-            this.x=x; this.y=y; this.down=down; this.tap=tap;
+        Finger(float x, float y, long down, boolean canDoubleTap) {
+            this.x=x; this.y=y; this.down=down; this.canDoubleTap=canDoubleTap;
         }
     }
 
@@ -27,6 +27,13 @@ final class SwipeTouch {
 
     void multitouch() {
         pendingZone=-1;
+        // Two thumbs can overlap during ordinary steering. Only the paired
+        // gestures are single-pointer, so the overlap cannot become a double.
+        for (Finger finger : fingers.values()) finger.canDoubleTap=false;
+    }
+
+    void cancelTapsForButton() {
+        multitouch();
         for (Finger finger : fingers.values()) finger.tap=false;
     }
 
@@ -84,6 +91,7 @@ final class SwipeTouch {
             pendingZone=-1;
             return z==LEFT?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
         }
+        if (!f.canDoubleTap) { pendingZone=-1; return null; }
         if (pendingZone==z && f.down>=pendingUp && now-pendingUp<=DOUBLE_MS
                 && Math.abs(f.x-pendingX)<=36 && Math.abs(f.y-pendingY)<=36) {
             pendingZone=-1;

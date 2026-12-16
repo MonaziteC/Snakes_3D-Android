@@ -245,6 +245,8 @@ final class Game {
     final int rawMode;
     private final boolean[] repeatFinished;
     private final int[] repeatOwner;
+    private final int[] repeatTurn;
+    private final boolean[] repeatPhysicalTurn;
     private int repeats;
     OriginalRespawnTimeline respawn;
     final Random rng;
@@ -471,6 +473,8 @@ final class Game {
         this.secondOwner = -1;
         this.repeatOwner = new int[TURN_OUTSIDE];
         this.repeatFinished = new boolean[this.repeatOwner.length];
+        this.repeatTurn = new int[this.repeatOwner.length];
+        this.repeatPhysicalTurn = new boolean[this.repeatOwner.length];
         this.death = new OriginalDeathFlow();
         this.energy = 100.0f;
         this.fuel = 100.0f;
@@ -1067,18 +1071,45 @@ final class Game {
     boolean turnFromControls(int relative, int owner) {
         // In the native owner a delayed turn belongs to the face on which it
         // is consumed, not the face on which it was entered to the queue.
-        return enqueueTurn(relative, owner, this.nativeOpeningTrial != null);
+        boolean physical = this.nativeOpeningTrial != null;
+        return owner >= 0 ? enqueueTouchTurns(relative, owner, physical, 1)
+                : enqueueTurn(relative, owner, physical);
     }
 
     boolean largeSwipeTurn(int relative, int owner) {
+        return enqueueTouchTurns(relative, owner, this.nativeOpeningTrial != null, 2);
+    }
+
+    private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count) {
         if (dying()) return false;
-        boolean physical=nativeOpeningTrial!=null;
-        // Never discard an already scheduled turn to make room for the pair.
-        if (queue!=0 && (queue!=relative || queuePhysicalTurn!=physical
-                || (second!=0 && (second!=relative || secondPhysicalTurn!=physical))
-                || repeats+(second==0?1:2)>repeatOwner.length
-                || queueOwner<0 || (second!=0 && secondOwner<0))) return false;
-        return enqueueTurn(relative,owner,physical) && enqueueTurn(relative,owner,physical);
+        int free=(queue==0?1:0)+(second==0?1:0)+repeatOwner.length-repeats;
+        // Bound latency and never replace an accepted turn. A square hard
+        // turn needs two contiguous slots or it would degrade to a soft one.
+        if (count>free) return false;
+        for (int j=0;j<count;j++) {
+            if (queue==0) {
+                queue=relative;
+                queueOwner=owner;
+                queuePhysicalTurn=physical;
+                queueTouchFinished=false;
+            } else if (second==0) {
+                second=relative;
+                secondOwner=owner;
+                secondPhysicalTurn=physical;
+                secondTouchFinished=false;
+            } else {
+                storeRepeat(repeats++,relative,owner,physical,false);
+            }
+        }
+        wait=false;
+        return true;
+    }
+
+    private void storeRepeat(int i,int turn,int owner,boolean physical,boolean finished) {
+        repeatTurn[i]=turn;
+        repeatOwner[i]=owner;
+        repeatPhysicalTurn[i]=physical;
+        repeatFinished[i]=finished;
     }
 
     private boolean queuePhysicalTurn, secondPhysicalTurn;
@@ -1103,11 +1134,7 @@ final class Game {
             if (this.repeats == this.repeatOwner.length) {
                 return false;
             }
-            this.repeatOwner[this.repeats] = i2;
-            boolean[] zArr = this.repeatFinished;
-            int i3 = this.repeats;
-            this.repeats = i3 + TURN_HOLE;
-            zArr[i3] = false;
+            storeRepeat(this.repeats++,i,i2,physical,false);
         } else {
             this.second = i;
             this.secondPhysicalTurn = physical;
@@ -1164,11 +1191,7 @@ final class Game {
         int i = TURN_NONE;
         for (int i2 = TURN_NONE; i2 < this.repeats; i2 += TURN_HOLE) {
             if (this.repeatFinished[i2]) {
-                this.repeatOwner[i] = this.repeatOwner[i2];
-                boolean[] zArr = this.repeatFinished;
-                int i3 = i + TURN_HOLE;
-                zArr[i] = true;
-                i = i3;
+                storeRepeat(i++,repeatTurn[i2],repeatOwner[i2],repeatPhysicalTurn[i2],true);
             }
         }
         this.repeats = i;
@@ -1189,13 +1212,15 @@ final class Game {
             this.secondTouchFinished = false;
             return;
         }
+        this.second = this.repeatTurn[TURN_NONE];
+        this.secondPhysicalTurn = this.repeatPhysicalTurn[TURN_NONE];
         this.secondOwner = this.repeatOwner[TURN_NONE];
         this.secondTouchFinished = this.repeatFinished[TURN_NONE];
         int i = this.repeats - TURN_HOLE;
         this.repeats = i;
         if (i != 0) {
-            this.repeatOwner[TURN_NONE] = this.repeatOwner[TURN_HOLE];
-            this.repeatFinished[TURN_NONE] = this.repeatFinished[TURN_HOLE];
+            storeRepeat(TURN_NONE,repeatTurn[TURN_HOLE],repeatOwner[TURN_HOLE],
+                    repeatPhysicalTurn[TURN_HOLE],repeatFinished[TURN_HOLE]);
         }
     }
 

@@ -1,0 +1,24 @@
+OVERLAP level-01 Continue BEFORE first=0 second=0
+TURN_BURST level-01 Continue BEFORE executed=[1, -1]
+OVERLAP level-01 Select BEFORE first=0 second=0
+TURN_BURST level-01 Select BEFORE executed=[1, -1]
+OVERLAP level-09 Continue BEFORE first=0 second=0
+TURN_BURST level-09 Continue BEFORE executed=[1, -1]
+OVERLAP level-09 Select BEFORE first=0 second=0
+TURN_BURST level-09 Select BEFORE executed=[1, -1]
+OVERLAP level-20 Continue BEFORE first=0 second=0
+TURN_BURST level-20 Continue BEFORE executed=[1, -1]
+OVERLAP level-20 Select BEFORE first=0 second=0
+TURN_BURST level-20 Select BEFORE executed=[1, -1]
+OVERLAP level-01 Continue AFTER first=1 second=-1
+TURN_BURST level-01 Continue AFTER executed=[1, -1, 1, -1]
+OVERLAP level-01 Select AFTER first=1 second=-1
+TURN_BURST level-01 Select AFTER executed=[1, -1, 1, -1]
+OVERLAP level-09 Continue AFTER first=1 second=-1
+TURN_BURST level-09 Continue AFTER executed=[1, -1, 1, -1]
+OVERLAP level-09 Select AFTER first=1 second=-1
+TURN_BURST level-09 Select AFTER executed=[1, -1, 1, -1]
+OVERLAP level-20 Continue AFTER first=1 second=-1
+TURN_BURST level-20 Continue AFTER executed=[1, -1, 1, terrain-forced]
+OVERLAP level-20 Select AFTER first=1 second=-1
+TURN_BURST level-20 Select AFTER executed=[1, -1, 1, terrain-forced]

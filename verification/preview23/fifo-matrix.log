@@ -1,0 +1,12 @@
+PASS real movement alternating FIFO level-01 Continue dirs=4
+PASS cancel/keyboard/script/hard-pair level-01 Continue
+PASS real movement alternating FIFO level-01 Select dirs=4
+PASS cancel/keyboard/script/hard-pair level-01 Select
+PASS real movement alternating FIFO level-09 Continue dirs=6
+PASS cancel/keyboard/script/hard-pair level-09 Continue
+PASS real movement alternating FIFO level-09 Select dirs=6
+PASS cancel/keyboard/script/hard-pair level-09 Select
+PASS real movement alternating FIFO level-20 Continue dirs=6
+PASS cancel/keyboard/script/hard-pair level-20 Continue
+PASS real movement alternating FIFO level-20 Select dirs=6
+PASS cancel/keyboard/script/hard-pair level-20 Select
