@@ -17,6 +17,7 @@ final class SwipeTouch {
         final float x, y;
         final long down;
         final boolean swipeTurns;
+        boolean hex, centerModifier, leftHalf;
         boolean tap=true, canDoubleTap, used, provisionalTurn;
         int speedTick = -1;
         Finger(float x, float y, long down, boolean canDoubleTap, boolean swipeTurns) {
@@ -35,12 +36,33 @@ final class SwipeTouch {
 
     void cancelTapsForButton() {
         multitouch();
-        for (Finger finger : fingers.values()) finger.tap=false;
+        for (Finger finger : fingers.values()) { finger.tap=false; finger.centerModifier=false; }
     }
 
     void down(int id, float x, float y, long now, boolean single, boolean swipeTurns) {
         if (!single || !fingers.isEmpty()) multitouch();
         fingers.put(id,new Finger(x,y,now,single && fingers.isEmpty(),swipeTurns));
+    }
+
+    TouchControls.Action downGameplay(int id, float x, float y, long now, boolean single,
+                                      boolean swipeTurns, int dirs, float width) {
+        int z=zone(x,width,swipeTurns);
+        Finger center=null;
+        if (dirs==6 && !swipeTurns && z!=ITEM && fingers.size()==1) {
+            Finger only=fingers.values().iterator().next();
+            if (only.centerModifier && !only.used) center=only;
+        }
+        down(id,x,y,now,single,swipeTurns);
+        Finger f=fingers.get(id);
+        f.hex=dirs==6;
+        f.leftHalf=x<width*.5f;
+        f.centerModifier=f.hex && !swipeTurns && z==ITEM && single && fingers.size()==1;
+        if (center!=null) {
+            center.tap=false; // The held finger must not seed an item double tap.
+            f.used=true; f.tap=false;
+            return z==LEFT?TouchControls.Action.Z_LEFT:TouchControls.Action.Z_RIGHT;
+        }
+        return null;
     }
 
     TouchControls.Action move(int id, float x, float y) { return motion(id,x,y); }
@@ -51,11 +73,17 @@ final class SwipeTouch {
         float dx=x-f.x, dy=y-f.y, ax=Math.abs(dx), ay=Math.abs(dy);
         if (ax>DOUBLE_TAP_SLOP || ay>DOUBLE_TAP_SLOP) {
             f.canDoubleTap=false;
+            f.centerModifier=false;
             pendingZone=-1;
         }
         if (dx*dx+dy*dy>LEGACY_TAP_RADIUS_SQ) f.tap=false;
         TouchControls.Action action=null;
-        if (ax>=TURN_DISTANCE && ax>=ay*1.35f) {
+        // The existing horizontal and vertical sectors are unchanged.
+        // Z occupies only the gap between them, and only downwards on hex.
+        if (f.hex && f.swipeTurns && dy>=TURN_DISTANCE && ax>=TURN_DISTANCE
+                && ax<ay*1.35f && ay<ax*1.35f) {
+            action=f.leftHalf?TouchControls.Action.Z_LEFT:TouchControls.Action.Z_RIGHT;
+        } else if (ax>=TURN_DISTANCE && ax>=ay*1.35f) {
             if (f.swipeTurns) action=dx<0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
             else f.tap=false; // A horizontal drag must not masquerade as a fallback tap.
         } else if (ay>=SPEED_DISTANCE && ay>=ax*1.35f)

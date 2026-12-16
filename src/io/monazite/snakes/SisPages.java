@@ -275,7 +275,8 @@ final class SisPages {
         case SWIPE:return new String[]{
             tr("左右短划转向；屏幕左右侧双击急转","Swipe left or right to steer. Double-tap a side for a sharp turn."),
             tr("向上长划加速，向下长划减速","Long swipe up to accelerate or down to brake."),
-            tr("中间双击使用道具","Double-tap the center to use an item.")};
+            tr("中间双击使用道具","Double-tap the center to use an item."),
+            tr("六边形：斜向下划，按起手侧做 Z 转向","Hex: swipe diagonally down for a Z-turn toward the starting side.")};
         case BUTTONS:return new String[]{
             tr("使用屏幕下方的半透明按键","Use the translucent controls at the bottom."),
             tr("点按转向；按住加减速或观察，松手恢复","Tap to turn. Hold speed or look controls and release to stop."),
@@ -283,7 +284,8 @@ final class SisPages {
         default:return new String[]{
             tr("左右侧按下转向；同侧连点两次连续转向","Press a side to turn immediately. Tap twice to turn twice."),
             tr("从中间向上长划加速、向下长划减速","Long swipe up or down from the center to change speed."),
-            tr("中间双击使用道具","Double-tap the center to use an item.")};
+            tr("中间双击使用道具","Double-tap the center to use an item."),
+            tr("六边形：按住中间，另一指点左或右做 Z 转向","Hex: hold the center and tap a side for a Z-turn.")};
         }
     }
     void options(){

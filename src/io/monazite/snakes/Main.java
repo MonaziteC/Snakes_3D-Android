@@ -1065,6 +1065,13 @@ public class Main extends Activity {
           }
           break;
         }
+        case Z_LEFT: case Z_RIGHT: {
+          if (owner<0 || game.dirs!=6 || game.over || game.wait) break;
+          boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
+          enqueued=game.zigzagTouchTurn(action==TouchControls.Action.Z_LEFT?1:-1,owner);
+          accepted=enqueued&&!nextForced;
+          break;
+        }
         case LEFT: case RIGHT: case HARD_LEFT: case HARD_RIGHT: {
           int magnitude=game.dirs==6&&(action==TouchControls.Action.HARD_LEFT
               ||action==TouchControls.Action.HARD_RIGHT)?2:1;
@@ -2622,9 +2629,11 @@ public class Main extends Activity {
                                         ?SwipeTouch.fastTap(fX,fY,this.W,this.H,stage.dirs):null;
                                 if (stage.wait && fast==null) Main.this.playPress(pointerId, TouchControls.Action.START);
                                 else {
-                                    this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),
-                                            motionEvent.getPointerCount()==1,touchMode==TouchMode.SWIPE);
-                                    if (fast!=null)
+                                    TouchControls.Action chord=this.swipeTouch.downGameplay(
+                                            pointerId,fX,fY,motionEvent.getEventTime(),
+                                            motionEvent.getPointerCount()==1,touchMode==TouchMode.SWIPE,stage.dirs,this.W);
+                                    if (chord!=null) Main.this.playPress(pointerId,chord);
+                                    else if (fast!=null)
                                         this.swipeTouch.fastTapAttempted(pointerId,Main.this.playPress(pointerId,fast));
                                 }
                             }
