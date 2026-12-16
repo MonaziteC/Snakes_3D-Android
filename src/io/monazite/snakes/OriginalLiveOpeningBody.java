@@ -415,6 +415,14 @@ final class OriginalLiveOpeningBody {
         return this.game.edgeMode() ? this.game.edgeProjectedNext(i, iWorld, iWorld) : this.game.next(i, iWorld);
     }
 
+    boolean reservationCanSteer() {
+        return !this.game.gap(this.reservation) && this.game.onMap(this.reservation);
+    }
+
+    int reservationFace() {
+        return this.game.face(this.reservation);
+    }
+
     void latch(int i) {
         if (i == 0 || this.input != 0) {
             throw new IllegalStateException("latch once per reservation");

@@ -1181,8 +1181,17 @@ final class Game {
     private boolean queuePhysicalTurn, secondPhysicalTurn;
 
     int nativeQueuedTurn() {
-        return this.queuePhysicalTurn && this.nativeOpeningTrial != null
-                && this.nativeOpeningTrial.sourceFace() == 0 ? -this.queue : this.queue;
+        if (!this.queuePhysicalTurn || this.nativeOpeningTrial == null) return this.queue;
+        int face = bufferedTouchTurn() ? this.nativeOpeningTrial.reservationFace()
+                : this.nativeOpeningTrial.sourceFace();
+        return face == 0 ? -this.queue : this.queue;
+    }
+
+    // The forced geometry still wins. An Android touch waits at the head
+    // until a playable cell instead of spending a turn on an automatic flip.
+    // Keep native bonus playback and hardware/recorded input rules intact.
+    private boolean bufferedTouchTurn() {
+        return this.queueOwner >= 0 && !this.training && !this.bonus;
     }
 
     private boolean enqueueTurn(int i, int i2, boolean physical) {
@@ -1893,7 +1902,7 @@ final class Game {
         int forced=forcedTurnReason();
         if (finishing && forced==TURN_NONE && finishTurn!=0)
             heading=TouchControls.worldHeading(heading,finishTurn,face(head),dirs);
-        if (consumeTurn && this.queue!=0) {
+        if (consumeTurn && this.queue!=0 && (forced==TURN_NONE || !bufferedTouchTurn())) {
             this.lastTurnSuppression=forced;
             if (forced==TURN_NONE) {
                 this.heading=TouchControls.worldHeading(this.heading,this.queue,face(this.head),this.dirs);
@@ -2501,7 +2510,8 @@ final class Game {
         this.speed = (((this.currentQ >> TURN_OUTSIDE) * 4) * HZ) / 16384.0f;
         if (this.nativeOpeningTrial != null) {
             int playedPulse = 0;
-            if (this.queue != 0 && !this.nativeOpeningTrial.inputPending()) {
+            if (this.queue != 0 && !this.nativeOpeningTrial.inputPending()
+                    && (!bufferedTouchTurn() || this.nativeOpeningTrial.reservationCanSteer())) {
                 playedPulse = nativeQueuedTurn();
                 this.nativeOpeningTrial.latch(playedPulse);
                 shiftTurns();

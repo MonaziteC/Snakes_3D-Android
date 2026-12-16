@@ -1,0 +1,27 @@
+Tested input: L24 房间, alternating left/right, 46 ms between DOWN events, 38 ms hold, x=25%/75%, y=10%/94%.
+Signed APK DEX replay through normal Continue and Select Level; USB device/present latency not measured.
+Preview34 ROOM Continue DOWN slots=[0, 1, 2, 3] executed=[1, -1, 1, 0]
+Preview34 ROOM Select DOWN slots=[0, 1, 2, 3] executed=[1, -1, 1, 0]
+Preview35 ROOM Continue DOWN slots=[1, 2, 3, 4] executed=[1, -1, 1, -1]
+Preview35 ROOM Select DOWN slots=[1, 2, 3, 4] executed=[1, -1, 1, -1]
+PASS side tap DOWN 18 points + waiting + overlapping level-01 false
+PASS side tap DOWN 18 points + waiting + overlapping level-01 true
+PASS side tap DOWN 18 points + waiting + overlapping level-09 false
+PASS side tap DOWN 18 points + waiting + overlapping level-09 true
+PASS side tap DOWN 18 points + waiting + overlapping level-20 false
+PASS side tap DOWN 18 points + waiting + overlapping level-20 true
+PASS side tap DOWN 18 points + waiting + overlapping level-24_boss4 false
+PASS side tap DOWN 18 points + waiting + overlapping level-24_boss4 true
+PASS three-mode HUD isolation level-01 false
+PASS three-mode HUD isolation level-01 true
+PASS three-mode HUD isolation level-09 false
+PASS three-mode HUD isolation level-09 true
+PASS three-mode HUD isolation level-20 false
+PASS three-mode HUD isolation level-20 true
+PASS three-mode HUD isolation level-24_boss4 false
+PASS three-mode HUD isolation level-24_boss4 true
+SWIPE uses the same timing, exceeding the horizontal threshold with a 32-unit move.
+Preview34 ROOM SWIPE Continue admission slots=[1, 2, 3, 4] executed=[1, -1, 1, 0]
+Preview34 ROOM SWIPE Select admission slots=[1, 2, 3, 4] executed=[1, -1, 1, 0]
+Preview35 ROOM SWIPE Continue admission slots=[1, 2, 3, 4] executed=[1, -1, 1, -1]
+Preview35 ROOM SWIPE Select admission slots=[1, 2, 3, 4] executed=[1, -1, 1, -1]
