@@ -84,8 +84,12 @@ bash build.sh
 
 请在 [Issues](https://github.com/MonaziteC/Snakes_3D-Android/issues) 中注明游戏版本、设备型号、Android 版本、关卡、摄像机视角和复现步骤。遇到卡顿时，请说明发生在直行、转弯还是翻面时，并尽量附上录屏。
 
-## 致谢与版权
+## 作者与致谢
 
-感谢诺基亚和《Snakes》原版开发团队，也感谢参与游戏保存、技术研究、移植与测试的贡献者。
+《Snakes》的 Android 移植由 **[MonaziteC](https://github.com/MonaziteC)** 独立完成。
+
+特别感谢 **ChatGPT 6.3 Astra** 在代码分析、调试和性能优化方面提供的帮助。
+
+## 版权声明
 
 本项目是独立、非商业的爱好者项目，与 Nokia 及原版游戏权利人无隶属或授权背书关系。原版名称、商标、美术、音乐、音效、地图及其他游戏资源归各自权利人所有。项目代码的许可不涵盖这些第三方资产。
