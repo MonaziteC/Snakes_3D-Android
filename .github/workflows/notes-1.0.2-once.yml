@@ -1,0 +1,38 @@
+name: Remove temporary 1.0.2 installation note
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/notes-1.0.2-once.yml]
+permissions:
+  contents: write
+jobs:
+  notes:
+    if: github.repository == 'MonaziteC/Snakes_3D-Android' && github.ref == 'refs/heads/develop' && github.event.before == '4ee5c2f654d254428d8f12a6d0008b9c7aca836a'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Remove only the obsolete installation note
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ep="repos/$GITHUB_REPOSITORY/releases"
+          gh api "$ep/tags/v1.0.2" > "$RUNNER_TEMP/before.json"
+          jq -e '.tag_name=="v1.0.2" and .name=="1.0.2" and .draft==false and (.body|contains("<!-- versionCode=102 -->"))' "$RUNNER_TEMP/before.json" >/dev/null
+          id="$(jq -er '.id' "$RUNNER_TEMP/before.json")"
+          python3 - <<'PY'
+          import os, json
+          from pathlib import Path
+          d=Path(os.environ['RUNNER_TEMP'])
+          old=json.loads((d/'before.json').read_text())['body']
+          note='安装提示：本页 APK 为 Build 102。已经安装先前的 Build 103 不必重装，功能与本包相同。'
+          assert old.count(note)==1
+          new=old.replace(note,'').rstrip()+'\n'
+          (d/'notes.md').write_text(new)
+          PY
+          gh api -X PATCH "$ep/$id" -F body=@"$RUNNER_TEMP/notes.md" --silent
+          gh api "$ep/$id" > "$RUNNER_TEMP/after.json"
+          jq -j '.body' "$RUNNER_TEMP/after.json" | cmp - "$RUNNER_TEMP/notes.md"
+          compare='{name,tag_name,target_commitish,draft,prerelease,assets:[.assets[]|{id,name,digest,size}]}'
+          diff -u <(jq -S "$compare" "$RUNNER_TEMP/before.json") <(jq -S "$compare" "$RUNNER_TEMP/after.json")
+          jq -r .html_url "$RUNNER_TEMP/after.json"
