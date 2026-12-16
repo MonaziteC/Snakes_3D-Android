@@ -114,6 +114,8 @@ public class Main extends Activity {
     private int campaignElapsedSeconds=-1;
     String[] strings;
     int volume;
+    TouchVibration touchVibration;
+    private PlayHaptics playHaptics;
     private final int[] hudScreenOrigin = new int[INTRO];
     private final OriginalWorldClock worldClock = new OriginalWorldClock(new LongSupplier() { // from class: io.monazite.snakes.Main$$ExternalSyntheticLambda3
         @Override // java.util.function.LongSupplier
@@ -299,6 +301,7 @@ public class Main extends Activity {
             return;
         }
         boolean zDying = game.dying();
+        int livesBefore = game.lives;
         boolean z = game.done;
         OriginalRespawnTimeline originalRespawnTimeline = game.respawn;
         boolean z3 = originalRespawnTimeline != null && game.respawn.state == PAUSE;
@@ -306,6 +309,20 @@ public class Main extends Activity {
         if (!z && game.recordsLiveSettlementSpeed()) game.l26CaptureSpeed(this.controls.speed());
         game.stepRound(f, i, true);
         if (hud != null) hud.expireSwipeSpeeds(game.ticks);
+        if (game.over && this.screen == PLAY) {
+            finishGameOver();
+            return;
+        }
+        if (game.lives < livesBefore && game.lives > 0 && isOrdinaryCampaign(game)) {
+            // SIS writes the checkpoint after a life debit, not the failed
+            // attempt's score. A restarted process must not restore that life.
+            stageLives = game.lives;
+            stageScore = game.completionCampaignEntryScore;
+            stageLetters = 0;
+            stageNokia = game.nokia;
+            stageNokiaMask = game.wordHud.nokia.collected;
+            save();
+        }
         if (showingSisEpilogue() && game.epilogue.finished()) {
             if (!this.practice) {
                 // SIS records completion after the epilogue, not upon opening it.
@@ -545,12 +562,15 @@ public class Main extends Activity {
         this.music = this.prefs.getBoolean("music", NATIVE_OPENING_PREVIEW_BUILD);
         this.sfx = this.prefs.getBoolean("fx", NATIVE_OPENING_PREVIEW_BUILD);
         this.volume = this.prefs.getInt("vol", HIGH);
+        this.touchVibration = TouchVibration.fromStored(this.prefs.getInt(
+                TouchVibration.KEY, TouchVibration.NORMAL.stored));
+        this.playHaptics = new PlayHaptics(this);
         this.camera = this.prefs.getInt("cam", MENU);
         this.order = read("order");
         collectSelectableStages();
         this.sound = new SoundPool.Builder().setAudioAttributes(new AudioAttributes.Builder().setUsage(14).build()).setMaxStreams(COMPLETE).build();
         try {
-            this.languages = getAssets().list("lang");
+            this.languages = MenuLanguages.named(getAssets().list("lang"), this.english);
             String[] list = getAssets().list("sound");
             int length = list.length;
             for (int i4 = MENU; i4 < length; i4 += PLAY) {
@@ -799,6 +819,7 @@ public class Main extends Activity {
         stopWorldClock();
         this.completionScoreAudio.clear(this.completionScoreStreams);
         this.game = load(str2);
+        this.game.campaignScoring = !this.practice;
         this.epiloguePostlude = null;
         this.hud.last = 0L;
         this.game.score = this.stageScore;
@@ -1011,23 +1032,83 @@ public class Main extends Activity {
         tune("menu_1");
     }
 
-    void record() {
-        if (this.practice) {
+    void retryAfterGameOver() {
+        if (this.screen != OVER || this.game == null || !this.game.over) return;
+        if (isOrdinaryCampaign(this.game)) {
+            // The result's Retry button starts a new run, just like New Game
+            // from the chapter selector. Do not reuse the old in-memory ledger.
+            startFreshCampaign(this.index);
+        } else {
+            open(this.index);
+        }
+    }
+
+    private boolean isOrdinaryCampaign(Game attempt) {
+        return !this.practice && attempt.campaignScoring
+                && !attempt.bonus && !attempt.training && !attempt.ending;
+    }
+
+    private void finishGameOver() {
+        if (this.screen != PLAY || this.game == null || !this.game.over) return;
+        clearInput();
+        this.screen = OVER;
+        if (isOrdinaryCampaign(this.game)) {
+            SharedPreferences.Editor edit = this.prefs.edit();
+            // The final life stays in the result; retire only the current
+            // run's Continue checkpoint, not unlocked stages or the records.
+            int placement = writeRecord(edit, true);
+            rememberSelectionProgress(edit, this.index);
+            edit.remove("at").remove("chapter").remove("score").remove("lives")
+                    .remove("letters").remove("nokia").remove("nokiaVisualMask")
+                    .remove(CAMPAIGN_ELAPSED_KEY);
+            edit.apply();
+            // SIS returns an unranked run to root and opens the very same
+            // High Scores page from root if the new score entered the ten slots.
+            menu();
+            if (placement >= 0) { this.page = 0; this.screen = HIGH; }
             return;
         }
-        int i = this.game.score;
-        int i2 = this.chapter;
-        SharedPreferences.Editor editorEdit = this.prefs.edit();
-        for (int i3 = MENU; i3 < OPTIONS; i3 += PLAY) {
-            int i4 = this.prefs.getInt("top" + i3, MENU);
-            int i5 = this.prefs.getInt("lv" + i3, MENU);
-            if (i > i4) {
-                editorEdit.putInt("top" + i3, i).putInt("lv" + i3, i2);
-                i = i4;
-                i2 = i5;
-            }
+        record();
+        tune("game_end_1");
+    }
+
+    void record() {
+        if (this.practice) return;
+        SharedPreferences.Editor edit = this.prefs.edit();
+        writeRecord(edit, false);
+        edit.apply();
+    }
+
+    CampaignLeaderboard.Entry[] leaderboard() {
+        CampaignLeaderboard.Entry[] board = CampaignLeaderboard.emptyBoard();
+        for (int i = 0; i < board.length; i++) {
+            // Keep the existing one-based level keys. The SIS display and
+            // rank tiebreak both use the zero-based ordinary chapter code.
+            int score = prefs.getInt("top" + i, 0);
+            int level = Math.max(0, prefs.getInt("lv" + i, 0) - 1);
+            int time = prefs.getInt("rankTime" + i, 0);
+            board[i] = new CampaignLeaderboard.Entry(score, level, time);
         }
-        editorEdit.apply();
+        return board;
+    }
+
+    private int writeRecord(SharedPreferences.Editor edit, boolean finalDeath) {
+        CampaignLeaderboard.Entry[] board = leaderboard();
+        // Old saves didn't measure elapsed time; the SIS empty/default field
+        // is zero. Do not invent a historical time for those runs.
+        int elapsed = this.campaignElapsedSeconds < 0 ? 0 : (int)Math.min(Integer.MAX_VALUE,
+                (long)this.campaignElapsedSeconds + (finalDeath ? this.game.campaignAttemptSeconds() : 0));
+        int rank = CampaignLeaderboard.insert(board,
+                new CampaignLeaderboard.Entry(this.game.score, Math.max(0, this.chapter - 1), elapsed));
+        if (rank < 0) return -1;
+        for (int i = rank; i < board.length; i++) {
+            CampaignLeaderboard.Entry row = board[i];
+            if (row.score == 0 && row.level == 0 && row.elapsedSeconds == 0)
+                edit.remove("top" + i).remove("lv" + i).remove("rankTime" + i);
+            else edit.putInt("top" + i, row.score).putInt("lv" + i, row.level + 1)
+                    .putInt("rankTime" + i, row.elapsedSeconds);
+        }
+        return rank;
     }
 
     void pauseGame() {
@@ -1102,6 +1183,16 @@ public class Main extends Activity {
         return prefs == null ? TouchMode.TAP : TouchMode.fromStored(prefs.getInt(TouchMode.KEY, 0));
     }
 
+    void cycleTouchVibration() {
+        touchVibration = touchVibration.next();
+        prefs.edit().putInt(TouchVibration.KEY, touchVibration.stored).apply();
+        tickTouchVibration();
+    }
+
+    private void tickTouchVibration() {
+        if (hud != null && playHaptics != null) playHaptics.tick(hud, touchVibration);
+    }
+
     void setTouchMode(TouchMode mode) {
         if (prefs == null || touchMode() == mode) return;
         clearInput();
@@ -1156,7 +1247,7 @@ public class Main extends Activity {
             if (game.over || game.done || game.dying() || game.wait
                     || (game.runtimeCamera!=null && game.runtimeCamera.opening())) return;
             if (game.largeSwipeTurn(action==TouchControls.Action.HARD_LEFT?1:-1,owner))
-                hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+                tickTouchVibration();
             syncWorldClock();
             hud.invalidate();
         } else playPress(owner,action);
@@ -1204,7 +1295,7 @@ public class Main extends Activity {
         case PAUSE: pauseGame(); accepted=true; break;
       }
       if(accepted && owner>=0 && !game.over && !game.done)
-        hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        tickTouchVibration();
       syncWorldClock();
       hud.invalidate();
       return accepted||enqueued;
@@ -2592,12 +2683,9 @@ public class Main extends Activity {
                         }
                     }
                     if (Main.this.game.over) {
-                        Main.this.clearInput();
-                        Main.this.screen = Main.OVER;
-                        Main.this.record();
-                        Main.this.tune("game_end_1");
+                        Main.this.finishGameOver();
                     }
-                    if (Main.this.game.done && !Main.this.game.completionActive()) {
+                    if (Main.this.screen == Main.PLAY && Main.this.game.done && !Main.this.game.completionActive()) {
                         Main.this.clearInput();
                         Main.this.screen = Main.COMPLETE;
                     }

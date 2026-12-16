@@ -1,0 +1,2 @@
+- Restore the pre-redesign menu appearance, including Rules, Copyright, High Scores, Options, Sound, Language and Pause.
+- Keep story scoring changes: qualifying last-life runs open High Scores; non-qualifying runs return to the main menu. Ranking storage and calculations are unchanged by the visual rollback.

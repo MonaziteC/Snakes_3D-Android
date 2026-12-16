@@ -1,0 +1,2 @@
+- Remove unnamed language rows and the duplicate Credits shortcut from Options. Existing language resources and the main-menu Copyright page remain available.
+- Reuse the existing menu transition for High Scores, Rules and the Options submenus without changing the restored menu appearance.
