@@ -1,0 +1,10 @@
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-09 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-09 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-26 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=738
+CINEMATIC_SKIP level-26 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530

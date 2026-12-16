@@ -318,6 +318,41 @@ public class Main extends Activity {
         }
     }
 
+    private enum Cinematic { OPENING, DEATH, RETRY_OPENING, SETTLEMENT }
+
+    private Cinematic cinematic() {
+        if (!running || screen != PLAY || game == null || game.over || game.ending) return null;
+        if (game.completionActive()) return Cinematic.SETTLEMENT;
+        if (game.respawn != null && game.respawn.state == 5) return Cinematic.RETRY_OPENING;
+        if (game.dying()) return game.nativeBonusSettlementEnabled() ? null : Cinematic.DEATH;
+        if (!game.done && game.runtimeCamera != null && game.runtimeCamera.opening())
+            return Cinematic.OPENING;
+        return null;
+    }
+
+    private boolean skippingCinematic;
+
+    private void skipCinematic(Game origin, Cinematic phase) {
+        if (game != origin || cinematic() != phase) return;
+        clearInput();
+        stopWorldClock();
+        // Advance original simulation callbacks, not presentation counters.
+        // In particular, completion may still score and death must debit once,
+        // then run the normal same-level load. Never enter the following phase.
+        skippingCinematic = true;
+        try {
+            for (int remaining = 400; remaining > 0 && game == origin && cinematic() == phase; --remaining) {
+                tickWorldAndOpening(0.046874f);
+            }
+        } finally {
+            skippingCinematic = false;
+        }
+        if (phase == Cinematic.SETTLEMENT && game == origin) advanceOrdinaryCampaign();
+        syncWorldClock();
+        hud.invalidate();
+        if (gl != null) gl.requestRender();
+    }
+
     private void reloadDeathAttempt(Game game) {
         String str = this.order[this.index];
         Game gameLoad = load(str, game.rng);
@@ -397,7 +432,7 @@ public class Main extends Activity {
 
     void sound(String str) {
         Integer num = this.samples.get(str);
-        if (!this.sfx || num == null || !this.running) {
+        if (skippingCinematic || !this.sfx || num == null || !this.running) {
             return;
         }
         float f = this.volume * 0.09f;
@@ -470,6 +505,9 @@ public class Main extends Activity {
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
         int i = Build.VERSION.SDK_INT;
+        // Draw the GL palette flash under the system navigation area too.
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        if (i >= 29) getWindow().setNavigationBarContrastEnforced(false);
         if (i >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
         }
@@ -940,15 +978,13 @@ public class Main extends Activity {
         }
     }
 
-    /* JADX INFO: Access modifiers changed from: private */
-    boolean gestureTouchEnabled() { return prefs != null && prefs.getBoolean("gestureTouch", false); }
-
     public void clearInput() {
         this.controls.clear();
         if (this.hud != null) {
+            this.hud.cinematicTarget = null; // Keep swallowing any release from the old stream.
             this.hud.menuTouches.clear();
             this.hud.playTouches.clear();
-            this.hud.swipeTouch.clear();
+            this.hud.clearSwipeTaps();
             this.hud.swipeSpeedRelease.clear();
         }
         if (this.game != null) {
@@ -1175,6 +1211,41 @@ public class Main extends Activity {
         final SwipeTouch swipeTouch = new SwipeTouch();
         final HashMap<Integer,Integer> swipeSpeedRelease = new HashMap<>();
         private static final int MIN_SWIPE_SPEED_TICKS=3;
+
+        private final Runnable pendingSwipeTurn=() -> {
+            synchronized (Main.this) {
+                resolveSwipeTap(android.os.SystemClock.uptimeMillis());
+            }
+        };
+
+        void clearSwipeTaps() {
+            swipeTouch.clear();
+            if (pendingSwipeTurn!=null) Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
+        }
+
+        private void cancelSwipeTapCandidates() {
+            swipeTouch.multitouch();
+            Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
+        }
+
+        void resolveSwipeTap(long now) {
+            Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
+            Game stage=Main.this.game;
+            if (Main.this.screen!=Main.PLAY || !Main.this.running || stage==null
+                    || stage.done || stage.over || stage.wait || stage.dying()
+                    || (stage.runtimeCamera!=null && stage.runtimeCamera.opening())) {
+                swipeTouch.clear();
+                return;
+            }
+            SwipeTouch.Tap tap;
+            while ((tap=swipeTouch.takeSideTurn(now))!=null) {
+                Main.this.playPress(tap.owner,tap.turn());
+                stage.finishTouchPointer(tap.owner);
+            }
+            long deadline=swipeTouch.sideDeadline();
+            if (deadline>=0) Main.this.worldHandler.postAtTime(pendingSwipeTurn,deadline);
+        }
+
 
         void expireSwipeSpeeds(int tick) {
             if (swipeSpeedRelease.isEmpty()) return;
@@ -2307,7 +2378,12 @@ public class Main extends Activity {
                     }
                 }
                 if (Main.this.screen == Main.PLAY) {
-                    if (Main.this.game != null && !Main.this.game.done && !Main.this.game.over && (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening())) {
+                    Game playing = Main.this.game;
+                    // Native palette composites already cover the entire surface. Do not
+                    // paint the normal HUD's inset extension over a cutscene afterwards.
+                    if (playing != null && !playing.done && !playing.over
+                            && !playing.completionActive() && !SisTransitionPalette.deathActive(playing)
+                            && (playing.runtimeCamera == null || !playing.runtimeCamera.opening())) {
                         drawStatusScrimBeyondSafe(canvas);
                     }
                 } else if (Main.this.epiloguePostlude!=null) {
@@ -2354,11 +2430,66 @@ public class Main extends Activity {
             }
         }
 
+        private boolean cinematicTouchStream;
+        private Game cinematicTarget;
+        private Cinematic cinematicPhase;
+        private int cinematicPointer;
+        private long cinematicDownMs;
+        private float cinematicX, cinematicY;
+
+        private boolean cinematicTouch(MotionEvent event, int action) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                cinematicTouchStream = false;
+                cinematicTarget = null;
+                Cinematic phase = Main.this.cinematic();
+                if (phase == null || viewport == null) return false;
+                float x = viewport.x(event.getX(0)), y = viewport.y(event.getY(0));
+                if (x < 0 || y < 0 || x >= W || y >= H) return false;
+                // A visible pause button remains a button, not a skip zone.
+                if (layoutScreen == PLAY) {
+                    for (int i = playBindings.size()-1; i >= 0; --i) {
+                        if (playBindings.get(i) == TouchControls.Action.PAUSE && bounds.get(i).contains(x,y))
+                            return false;
+                    }
+                }
+                cinematicTouchStream = true;
+                cinematicTarget = Main.this.game;
+                cinematicPhase = phase;
+                cinematicPointer = event.getPointerId(0);
+                cinematicDownMs = event.getEventTime();
+                cinematicX = x;
+                cinematicY = y;
+                return true;
+            }
+            if (!cinematicTouchStream) return false;
+            if (action == MotionEvent.ACTION_CANCEL) {
+                cinematicTarget = null;
+                cinematicTouchStream = false;
+            } else if (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
+                cinematicTarget = null;
+            } else if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
+                int index = event.findPointerIndex(cinematicPointer);
+                if (cinematicTarget != null && (index < 0 || viewport == null
+                        || Math.abs(viewport.x(event.getX(index))-cinematicX) > 12f
+                        || Math.abs(viewport.y(event.getY(index))-cinematicY) > 12f)) cinematicTarget = null;
+                if (action == MotionEvent.ACTION_UP) {
+                    Game target = cinematicTarget;
+                    cinematicTarget = null;
+                    cinematicTouchStream = false;
+                    if (target != null && event.getEventTime()-cinematicDownMs <= 300L) {
+                        Main.this.skipCinematic(target,cinematicPhase);
+                    }
+                }
+            }
+            return true;
+        }
+
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
                 if(SisMenu.blocksMenuInput(Main.this))return true;
                 int actionMasked = motionEvent.getActionMasked();
+                if (cinematicTouch(motionEvent,actionMasked)) return true;
                 if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
                     if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();
                     return true;
@@ -2369,7 +2500,7 @@ public class Main extends Activity {
                     Main.this.controls.releaseTouch();
                     this.menuTouches.clear();
                     this.playTouches.clear();
-                    this.swipeTouch.clear();
+                    this.clearSwipeTaps();
                     this.swipeSpeedRelease.clear();
                     if (Main.this.game != null) {
                         Main.this.game.cancelTouchTurns();
@@ -2385,16 +2516,16 @@ public class Main extends Activity {
                 }
                 float fX = this.viewport.x(motionEvent.getX(actionIndex));
                 float fY = this.viewport.y(motionEvent.getY(actionIndex));
-                boolean useSwipe = Main.this.screen == Main.PLAY && Main.this.gestureTouchEnabled();
+                boolean useSwipe = Main.this.screen == Main.PLAY;
                 if (actionMasked == 0 || actionMasked == Main.OPTIONS) {
-                    if (useSwipe && actionMasked == Main.OPTIONS) this.swipeTouch.multitouch();
+                    if (useSwipe && actionMasked == Main.OPTIONS) this.cancelSwipeTapCandidates();
                     if (this.swipeSpeedRelease.remove(pointerId)!=null) Main.this.releaseInput(pointerId);
                     if (this.layoutScreen == Main.this.screen || Main.this.screen == Main.PLAY) {
                         for (int size = this.layoutScreen == Main.this.screen ? this.bounds.size() - Main.PLAY : -1; size >= 0; size--) {
                             RectF rectF = this.bounds.get(size);
                             if (rectF.contains(fX, fY)) {
                                 if (Main.this.screen == Main.PLAY) {
-                                    if (useSwipe) this.swipeTouch.multitouch();
+                                    if (useSwipe) this.cancelSwipeTapCandidates();
                                     TouchControls.Action action = this.playBindings.get(size);
                                     if (action != null) {
                                         startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
@@ -2407,22 +2538,16 @@ public class Main extends Activity {
                                 return Main.NATIVE_OPENING_PREVIEW_BUILD;
                             }
                         }
-                        if (Main.this.screen == Main.PLAY) {
-                            if (useSwipe) {
-                                Game stage=Main.this.game;
-                                if (stage!=null && !stage.done && !stage.over && !stage.dying()
-                                        && (stage.runtimeCamera==null || !stage.runtimeCamera.opening())
-                                        && fX>=0 && fX<this.W && fY>=0 && fY<this.H) {
-                                    if (stage.wait) Main.this.playPress(pointerId, TouchControls.Action.START);
-                                    else this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),motionEvent.getPointerCount()==1);
-                                }
-                                invalidate();
-                                return Main.NATIVE_OPENING_PREVIEW_BUILD;
+                        if (useSwipe) {
+                            Game stage=Main.this.game;
+                            if (stage!=null && !stage.done && !stage.over && !stage.dying()
+                                    && (stage.runtimeCamera==null || !stage.runtimeCamera.opening())
+                                    && fX>=0 && fX<this.W && fY>=0 && fY<this.H) {
+                                if (stage.wait) Main.this.playPress(pointerId, TouchControls.Action.START);
+                                else this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),motionEvent.getPointerCount()==1);
                             }
-                            TouchControls.Action actionGesture = TouchControls.gesture(fX, fY, this.W, this.H, this.H - 108.0f, Main.this.game.dirs, Main.this.game.wait);
-                            if (actionGesture != null) {
-                                startPlayTouch(pointerId, actionGesture, fX, fY, motionEvent.getEventTime());
-                            }
+                            invalidate();
+                            return Main.NATIVE_OPENING_PREVIEW_BUILD;
                         }
                     } else {
                         return Main.NATIVE_OPENING_PREVIEW_BUILD;
@@ -2431,7 +2556,10 @@ public class Main extends Activity {
                     for (int i = Main.MENU; i < motionEvent.getPointerCount(); i += Main.PLAY) {
                         int id=motionEvent.getPointerId(i);
                         if (useSwipe) {
+                            long priorTapDeadline=this.swipeTouch.sideDeadline();
                             TouchControls.Action swipe=this.swipeTouch.move(id,this.viewport.x(motionEvent.getX(i)),this.viewport.y(motionEvent.getY(i)));
+                            if (priorTapDeadline>=0 && this.swipeTouch.sideDeadline()<0)
+                                Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
                             if (swipe!=null) {
                                 Main.this.playPress(id,swipe);
                                 if (isSwipeSpeed(swipe)) this.swipeTouch.speedStarted(id,Main.this.game.ticks);
@@ -2453,6 +2581,7 @@ public class Main extends Activity {
                         this.swipeSpeedRelease.put(pointerId,speedTick+MIN_SWIPE_SPEED_TICKS);
                     else Main.this.releaseInput(pointerId);
                     if (swipe!=null && !isSwipeSpeed(swipe)) Main.this.playSwipeRelease(pointerId,swipe);
+                    if (useSwipe) resolveSwipeTap(motionEvent.getEventTime());
                     PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
                     if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
                         playTouchRemove.track(fX, fY);

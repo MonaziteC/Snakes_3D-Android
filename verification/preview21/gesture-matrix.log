@@ -1,0 +1,6 @@
+PASS real HUD gameplay level-01 Continue dirs=4 ordinary tap 161ms, double 160ms inclusive
+PASS real HUD gameplay level-01 Select dirs=4 ordinary tap 161ms, double 160ms inclusive
+PASS real HUD gameplay level-09 Continue dirs=6 ordinary tap 161ms, double 160ms inclusive
+PASS real HUD gameplay level-09 Select dirs=6 ordinary tap 161ms, double 160ms inclusive
+PASS real HUD gameplay level-20 Continue dirs=6 ordinary tap 161ms, double 160ms inclusive
+PASS real HUD gameplay level-20 Select dirs=6 ordinary tap 161ms, double 160ms inclusive

@@ -1,0 +1,4 @@
+DEATH_NAV_INSET continue bottom=72 active=1 flash=0 seam=0 opening=0 retry=1 PASS
+DEATH_NAV_INSET select bottom=72 active=1 flash=0 seam=0 opening=0 retry=1 PASS
+DEATH_NAV_INSET continue bottom=126 active=1 flash=0 seam=0 opening=0 retry=1 PASS
+DEATH_NAV_INSET select bottom=126 active=1 flash=0 seam=0 opening=0 retry=1 PASS
