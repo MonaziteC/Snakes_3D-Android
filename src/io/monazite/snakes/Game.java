@@ -848,6 +848,7 @@ final class Game {
 
     void reset() {
         seekerBodyHitTick=-1;
+        detachedTail=null;
         recapAttemptElapsedNs=0;
         recapCompletedAttemptSeconds=-1;
         SisEffects.reset(this);
@@ -1329,6 +1330,7 @@ final class Game {
             return;
         }
         stopChannelPickupAudio();
+        detachedTail=null;
         clearTurns();
         if (this.nativeOpeningTrial != null) {
             this.nativeOpeningTrial.clearInput();
@@ -1713,6 +1715,10 @@ final class Game {
     }
 
     private int seekerBodyHitTick = -1;
+    private DetachedSnakeTail detachedTail;
+    DetachedSnakeTail detachedSnakeTail() {
+        return detachedTail!=null && detachedTail.scaleQ12(ticks)>0?detachedTail:null;
+    }
 
     // SIS 45ca8: body contact is a separate Snake Seeker capability.
     // Keep the current head collision, food-stealing and movement routes.
@@ -1736,7 +1742,9 @@ final class Game {
                 return;
             }
             // 44c38 preserves the head-side portion, with a four-unit floor.
-            units=Math.max(4,age);
+            int cut=Math.max(4,age);
+            detachedTail=DetachedSnakeTail.capture(this,motion,cut);
+            units=cut;
             energy=units;
             goal=(units+3)/4;
             length=Math.min(length,goal);
@@ -2125,6 +2133,7 @@ final class Game {
         }
         int i2 = this.ticks + TURN_HOLE;
         this.ticks = i2;
+        if(detachedTail!=null && detachedTail.scaleQ12(i2)==0) detachedTail=null;
         if (nativeRecordedTimedOpening()) this.nativeOpeningTrial.advanceFuelCadence();
         else if ((i2 & 7) == 0) this.fuel = Math.min(100.0f, this.fuel + 1.0f);
     }

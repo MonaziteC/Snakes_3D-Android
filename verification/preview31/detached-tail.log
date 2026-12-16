@@ -1,0 +1,59 @@
+Preview31 final signed APK/DEX SHA-256:
+a555e6c36ab698303022eaf906d4565a88feb115efd700a1f7848b5a51b2bd2b  Snakes-0.13-recovery-preview31.apk
+60dc911d34356e546b2df476ef525c4aff8b4ca5b1cfcb8279da4e7860fc2078  dex/classes.dex
+
+Host software EGL, isolated mesh at full scale, half scale, expired:
+PASS signed-DEX GLES level-01 continue bodyXYZ=57344,4096,45951 deltaRGBpixels=3863/1762/0 solidFloats=2826 lineFloats=0 ribFloats=240
+PASS signed-DEX GLES level-01 select bodyXYZ=57344,4096,45951 deltaRGBpixels=3863/1762/0 solidFloats=2826 lineFloats=0 ribFloats=240
+PASS signed-DEX GLES level-20 continue bodyXYZ=53755,4096,106410 deltaRGBpixels=3846/1782/0 solidFloats=2826 lineFloats=0 ribFloats=240
+PASS signed-DEX GLES level-20 select bodyXYZ=53755,4096,106410 deltaRGBpixels=3846/1782/0 solidFloats=2826 lineFloats=0 ribFloats=240
+
+Host controlled contact via Main Select/Continue, actual world tick/reload and signed DEX:
+TAIL_PASS saved 17 original signed positions + eight ticks level-20 Continue native
+TAIL_PASS shield/food/minimum (as applicable) level-20 Continue
+TAIL_PASS actual reload level-20 Continue native
+TAIL_PASS saved 17 original signed positions + eight ticks level-20 Select native
+TAIL_PASS shield/food/minimum (as applicable) level-20 Select
+TAIL_PASS actual reload level-20 Select native
+TAIL_PASS saved 9 original signed positions + eight ticks level-23 Continue legacy
+TAIL_PASS shield/food/minimum (as applicable) level-23 Continue
+TAIL_PASS actual reload level-23 Continue legacy
+TAIL_PASS saved 9 original signed positions + eight ticks level-23 Select legacy
+TAIL_PASS shield/food/minimum (as applicable) level-23 Select
+TAIL_PASS actual reload level-23 Select legacy
+PASS native world microstep level-20 Continue
+PASS native cut level-20 Continue
+PASS native food level-20 Continue
+PASS native far level-20 Continue
+PASS native otherface level-20 Continue
+PASS native tail level-20 Continue
+PASS native shield level-20 Continue
+PASS native head level-20 Continue
+PASS native guard level-20 Continue
+PASS native minimal death level-20 Continue
+PASS native world microstep level-20 Select
+PASS native cut level-20 Select
+PASS native food level-20 Select
+PASS native far level-20 Select
+PASS native otherface level-20 Select
+PASS native tail level-20 Select
+PASS native shield level-20 Select
+PASS native head level-20 Select
+PASS native guard level-20 Select
+PASS native minimal death level-20 Select
+PASS legacy quarter cut level-23 Continue
+PASS legacy quarter cut level-23 Select
+
+Host cinematic skip/settlement regression, signed DEX:
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-03 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-03 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-17 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-17 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+
+No physical-device validation.

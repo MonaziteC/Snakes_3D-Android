@@ -629,6 +629,10 @@ final class OriginalLiveOpeningBody {
         return -1;
     }
 
+    Station savedStation(int age) {
+        return age<0 || age>=trail.length-1?null:trail[(headIndex-age)&63];
+    }
+
     void seekerCut(int units) {
         retained=Math.min(retained,units);
         // Presentation-only tail interpolation must not keep discarded stations.
