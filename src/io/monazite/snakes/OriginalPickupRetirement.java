@@ -12,6 +12,7 @@ final class OriginalPickupRetirement {
     static final int WORD = 536870912;
     final ArrayList<Burst> active = new ArrayList<>();
     private long worldTicket;
+    private long settlementGeneration=Long.MAX_VALUE;
 
     OriginalPickupRetirement() {
     }
@@ -49,6 +50,12 @@ final class OriginalPickupRetirement {
             }
         }
         this.active.add(new Burst(item.cell, item.type, item.angleQ12, i, item.generation, item.rgb444));
+    }
+
+    void addSettlementGreen(int cell, int yaw) {
+        // 0x11000 -> original 10-frame pickup_explosion BIX, color 0x0f0.
+        // Use the draw ticket to avoid advancing on repeated GPU submissions.
+        this.active.add(new Burst(cell,0x11000,yaw,0,settlementGeneration--,0x0f0));
     }
 
     void addLetter(int i, int i2, int i3, int i4) {
@@ -104,6 +111,7 @@ final class OriginalPickupRetirement {
 
     void reset() {
         this.active.clear();
+        this.settlementGeneration=Long.MAX_VALUE;
     }
 
     static boolean letterTriangleVisible(float[] fArr, float[] fArr2) {

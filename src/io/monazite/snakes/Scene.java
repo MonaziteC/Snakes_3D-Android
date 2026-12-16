@@ -989,6 +989,10 @@ final class Scene implements GLSurfaceView.Renderer {
     }
 
     void energyMesh(String str, float f, float f2, float f3, int i, int i2) {
+        energyMesh(str,f,f2,f3,i,i2,4096);
+    }
+
+    private void energyMesh(String str,float f,float f2,float f3,int i,int i2,int ttlScaleQ12) {
         int iMax = i;
         Mesh mesh = this.models.get(str);
         if (mesh == null) {
@@ -1002,7 +1006,7 @@ final class Scene implements GLSurfaceView.Renderer {
         if (staticEnergyPreview()) {
             iMax = Math.max(iMax, 8);
         }
-        float fScaleQ12 = OriginalEnergyPose.scaleQ12(iMax) / 8192.0f;
+        float fScaleQ12 = Math.min(OriginalEnergyPose.scaleQ12(iMax),ttlScaleQ12) / 8192.0f;
         if (this.original != null) {
             this.original.beginCell(f, f3);
         }
@@ -5867,6 +5871,11 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=5460; continue;
             }
             case 5040: {
+                if (!this.selectionPreview && (((Game)o[0]).settlementPickupAge((Game.Rule)o[14])>=0
+                        || ((Game)o[0]).settlementTimedPickupScaleQ12((Game.Rule)o[14])==0)) {
+                    n[37]=(int)(n[15]); o[37]=null;
+                    pc2=5460; continue;
+                }
                 o[1]=((io.monazite.snakes.Game)o[0]).style; n[1]=0;
                 n[9]=(int)((o[1] instanceof float[]?Float.floatToRawIntBits(((float[])o[1])[(int)n[47]]):((int[])o[1])[(int)n[47]])); o[9]=null;
                 retN=(io.monazite.snakes.Scene.pickupShadow((int)n[9]))?1:0;
@@ -5965,6 +5974,16 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=5460; continue;
             }
             case 5324: {
+                if (!this.selectionPreview) {
+                    Game itemGame=(Game)o[0];
+                    Game.Rule itemRule=(Game.Rule)o[14];
+                    int ttlScale=itemGame.settlementTimedPickupScaleQ12(itemRule);
+                    if(ttlScale!=4096) {
+                        this.energyMesh("pickup",Float.intBitsToFloat((int)n[21]),0.5f,
+                                Float.intBitsToFloat((int)n[32]),itemGame.pickupVisualAge(itemRule),65280,ttlScale);
+                        pc2=5460; continue;
+                    }
+                }
                 retN=((io.monazite.snakes.Game)o[0]).pickupVisualAge(((io.monazite.snakes.Game.Rule)o[14]));
                 n[7]=(int)(retN); o[7]=null;
                 o[1]=o[67]; n[1]=0;

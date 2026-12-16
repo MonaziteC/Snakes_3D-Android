@@ -229,6 +229,67 @@ final class Game {
     final int pathAward;
     float peek;
     final OriginalPickupRetirement pickupRetirements;
+    // A render receipt, not a change to the settlement score or authored rule.
+    private final java.util.IdentityHashMap<Rule, SettlementPickup> settlementPickups =
+            new java.util.IdentityHashMap<>();
+
+    private static final class SettlementPickup {
+        final int born;
+        final int touched;
+        SettlementPickup(int born, int touched) {
+            this.born=born;
+            this.touched=touched;
+        }
+    }
+
+    // 382dc–38320: only an authored, timed pickup has a shrinking intact
+    // mesh. Advance its presentation TTL with world, not compositor, ticks.
+    int settlementTimedPickupScaleQ12(Rule rule) {
+        return settlementTimedPickupScaleQ12(rule,0);
+    }
+
+    private int settlementTimedPickupScaleQ12(Rule rule,int worldStepAhead) {
+        if (!completionActive() || bonus || training || ending || !rule.on || rule.mode!='t'
+                || rule.point<0 || routes[rule.point].length!=1 || style[rule.point]!=0
+                || tile(routes[rule.point][0])!=15) return 4096;
+        double atWin=(rule.deadline-(double)clock)*1_000_000_000.0/OriginalWorldClock.PERIOD_NS;
+        int remaining=(int)Math.ceil(atWin-1e-5)-completionScene.updates-worldStepAhead;
+        return Math.max(0,Math.min(8,remaining))<<9;
+    }
+
+    int settlementPickupAge(Rule rule) {
+        if (!completionActive()) return -1;
+        SettlementPickup receipt=this.settlementPickups.get(rule);
+        return receipt==null || receipt.born!=rule.pickupBorn ? -1 : this.ticks-receipt.touched;
+    }
+
+    private boolean settleGreenPickup(Rule rule, int cell) {
+        if (rule==null || this.bonus || !completionActive() || this.completionScene.phase>=2
+                || this.runtimeCamera==null || this.style[rule.point]!=0
+                || this.routes[rule.point].length!=1) {
+            return false;
+        }
+        if (this.white!=null) {
+            OriginalWhiteOccupancy.Item item=this.white.slots.get(cell);
+            if (item==null || item.owner!=rule || item.type!=OriginalWhiteOccupancy.RULE) return false;
+        }
+        int type=tile(cell);
+        if (type>=24 || type==8 || type==9) return false;
+        // SIS 267dc runs 37fc4 (TTL decrement) before moving the head.
+        // The Java cinematic update counter advances after the mover.
+        if (settlementTimedPickupScaleQ12(rule,1)==0) return true;
+        if (settlementPickupAge(rule)<0) {
+            this.settlementPickups.put(rule,new SettlementPickup(rule.pickupBorn,this.ticks));
+            this.pickupRetirements.addSettlementGreen(cell,OriginalEnergyPose.angle(pickupVisualAge(rule)));
+        }
+        return true;
+    }
+
+    private void settleGreenPickupAt(int cell) {
+        if (!this.bonus && completionActive() && this.completionScene.phase<2) {
+            settleGreenPickup(active(cell),cell);
+        }
+    }
     private int pickupWorldUpdates;
     final int[] pools;
     int power;
@@ -394,6 +455,7 @@ final class Game {
 
     void nativeOpeningTrialTarget(int i) {
         updateReservedSpeed(i);
+        settleGreenPickupAt(i);
     }
 
     void nativeOpeningTrialVisit() throws NumberFormatException {
@@ -854,6 +916,7 @@ final class Game {
         SisEffects.reset(this);
         this.wordHud.clearAnimation();
         this.pickupRetirements.reset();
+        this.settlementPickups.clear();
         this.previousCommittedHead = -1;
         this.presentationLegFrom = -1;
         this.head = this.spawn;
@@ -940,6 +1003,7 @@ final class Game {
             rule.progress = TURN_NONE;
             rule.on = true;
             rule.deadline = this.clock + rule.amount;
+            this.settlementPickups.remove(rule);
             rule.pickupBorn = this.pickupWorldUpdates;
             if (this.white != null) {
                 this.white.rule(rule, true);
@@ -1588,7 +1652,7 @@ final class Game {
                 this.pickupRetirements.addPlate(item, face(i2));
             } else if (!this.training && this.runtimeCamera != null && iArr.length == TURN_HOLE && iTile >= 24 && iTile <= 34) {
                 this.pickupRetirements.addLetter(i2, iTile, OriginalEnergyPose.angle(pickupVisualAge(rule)), face(i2));
-            } else if (iArr.length == TURN_HOLE || this.white == null) {
+            } else if ((iArr.length == TURN_HOLE || this.white == null) && !settleGreenPickup(rule,i2)) {
                 effect(i2, TURN_NONE, (iArr.length != TURN_HOLE || iTile >= 24) ? -1 : OriginalPickupBurstPalette.rgb(this.style[rule.point]));
             }
             if (iArr.length > TURN_HOLE) {
@@ -1908,7 +1972,11 @@ final class Game {
             this.curvedWallTo=-1;
             this.curvedWallFrom=-1;
         }
-        if (finishing) { updateReservedSpeed(this.head); return; }
+        if (finishing) {
+            updateReservedSpeed(this.head);
+            settleGreenPickupAt(this.head);
+            return;
+        }
         if (this.white!=null) {
             OriginalWhiteOccupancy.Item item=this.white.touch(this.previousCommittedHead,this.head);
             if (item!=null) this.pickupRetirements.addPlate(item,face(this.head));

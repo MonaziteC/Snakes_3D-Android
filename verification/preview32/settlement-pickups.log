@@ -1,0 +1,57 @@
+Final signed APK/DEX SHA-256:
+a96ea103e8f33de94594c6900d314d9735c4aa92be67c600180f1557da460655  Snakes-0.13-recovery-preview32.apk
+6a40e804207dea9591792b9a69ffdcfd4ae2b16a1b5861fa183e11dd51ea0bfc  dex/classes.dex
+
+Original ARM L01 controlled finite pickup timer during ordinary settlement:
+TIMED 151 phase 1 [(0, 12, 1, 7, 10, 4096)]
+TIMED 152 phase 1 [(0, 12, 1, 7, 9, 4096)]
+TIMED 153 phase 1 [(0, 12, 1, 7, 8, 4096)]
+TIMED 154 phase 1 [(0, 12, 1, 7, 7, 3584)]
+TIMED 155 phase 1 [(0, 12, 1, 7, 6, 3072)]
+TIMED 156 phase 1 [(0, 12, 1, 7, 5, 2560)]
+TIMED 157 phase 1 [(0, 12, 1, 7, 4, 2048)]
+TIMED 158 phase 1 [(0, 12, 1, 7, 3, 1536)]
+TIMED 159 phase 1 [(0, 12, 1, 7, 2, 1024)]
+TIMED 160 phase 1 [(0, 12, 1, 7, 1, 512)]
+TIMED 161 phase 1 [(0, 12, 1, 7, 0, 0)]
+TIMED 162 phase 1 [(0, 12, 1, 7, -1, 0)]
+
+Signed-DEX real menu entry, controlled contacts/expiry:
+PICKUP_PASS level-10 Continue P0 new-reservation=1272 one green BIX; P2 blocked, score/world/time/Next unchanged
+PICKUP_PASS level-10 Continue P1 new-reservation=1252 one green BIX; P2 blocked, score/world/time/Next unchanged
+PICKUP_PASS level-10 Select P0 new-reservation=1272 one green BIX; P2 blocked, score/world/time/Next unchanged
+PICKUP_PASS level-10 Select P1 new-reservation=1252 one green BIX; P2 blocked, score/world/time/Next unchanged
+PICKUP_PASS timer level-28 Continue authored pickups=10 cell=6492 independent 4096..0, no BIX, world score unchanged
+PICKUP_PASS timer level-28 Select authored pickups=10 cell=6492 independent 4096..0, no BIX, world score unchanged
+PICKUP_PASS timer level-33 Continue authored pickups=4 cell=5615 independent 4096..0, no BIX, world score unchanged
+PICKUP_PASS timer level-33 Select authored pickups=4 cell=5615 independent 4096..0, no BIX, world score unchanged
+TIMER_PASS level-28 Continue authored=10 scales=[4096, 4096, 4096, 3584, 3072, 2560, 2048, 1536, 1024, 512, 0, 0, 0] other=4096 burst=none score=unchanged
+TIMER_PASS level-28 Select authored=10 scales=[4096, 4096, 4096, 3584, 3072, 2560, 2048, 1536, 1024, 512, 0, 0, 0] other=4096 burst=none score=unchanged
+TIMER_PASS level-33 Continue authored=4 scales=[4096, 4096, 4096, 3584, 3072, 2560, 2048, 1536, 1024, 512, 0, 0, 0] other=4096 burst=none score=unchanged
+TIMER_PASS level-33 Select authored=4 scales=[4096, 4096, 4096, 3584, 3072, 2560, 2048, 1536, 1024, 512, 0, 0, 0] other=4096 burst=none score=unchanged
+
+Signed-DEX regression: cinematic skip/settlement/next, previous detached-tail logic:
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-03 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-03 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-17 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-17 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+TAIL_PASS saved 17 original signed positions + eight ticks level-20 Continue native
+TAIL_PASS shield/food/minimum (as applicable) level-20 Continue
+TAIL_PASS actual reload level-20 Continue native
+TAIL_PASS saved 17 original signed positions + eight ticks level-20 Select native
+TAIL_PASS shield/food/minimum (as applicable) level-20 Select
+TAIL_PASS actual reload level-20 Select native
+TAIL_PASS saved 9 original signed positions + eight ticks level-23 Continue legacy
+TAIL_PASS shield/food/minimum (as applicable) level-23 Continue
+TAIL_PASS actual reload level-23 Continue legacy
+TAIL_PASS saved 9 original signed positions + eight ticks level-23 Select legacy
+TAIL_PASS shield/food/minimum (as applicable) level-23 Select
+TAIL_PASS actual reload level-23 Select legacy
+
+Host-only; no physical handset verification.
