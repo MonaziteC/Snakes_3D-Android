@@ -22,9 +22,7 @@ final class TouchControls {
         ACTIVATE,
         CAMERA,
         START,
-        PAUSE,
-        Z_LEFT,
-        Z_RIGHT
+        PAUSE
     }
 
     TouchControls() {

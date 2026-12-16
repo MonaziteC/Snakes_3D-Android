@@ -1080,13 +1080,6 @@ final class Game {
         return enqueueTouchTurns(relative, owner, this.nativeOpeningTrial != null, 2);
     }
 
-    // Compose two native 120° turns on successive movement cells, never
-    // a single wrapped heading change. Admit both slots or leave play alone.
-    boolean zigzagTouchTurn(int sign, int owner) {
-        return dirs==6 && Math.abs(sign)==1
-                && enqueueTouchTurns(2*sign,owner,nativeOpeningTrial!=null,2);
-    }
-
     private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count) {
         if (dying()) return false;
         int free=(queue==0?1:0)+(second==0?1:0)+repeatOwner.length-repeats;

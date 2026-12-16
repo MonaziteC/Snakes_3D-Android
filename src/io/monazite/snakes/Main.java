@@ -1065,13 +1065,6 @@ public class Main extends Activity {
           }
           break;
         }
-        case Z_LEFT: case Z_RIGHT: {
-          if (owner<0 || game.dirs!=6 || game.over || game.wait) break;
-          boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
-          enqueued=game.zigzagTouchTurn(action==TouchControls.Action.Z_LEFT?1:-1,owner);
-          accepted=enqueued&&!nextForced;
-          break;
-        }
         case LEFT: case RIGHT: case HARD_LEFT: case HARD_RIGHT: {
           int magnitude=game.dirs==6&&(action==TouchControls.Action.HARD_LEFT
               ||action==TouchControls.Action.HARD_RIGHT)?2:1;
@@ -1312,8 +1305,7 @@ public class Main extends Activity {
                 case HARD_LEFT: case HARD_RIGHT:
                     Main.this.playSwipeRelease(pointer,action);
                     break;
-                case LEFT: case RIGHT: case Z_LEFT: case Z_RIGHT:
-                case SLOW: case BOOST: case LOOK_LEFT: case LOOK_RIGHT:
+                case LEFT: case RIGHT: case SLOW: case BOOST: case LOOK_LEFT: case LOOK_RIGHT:
                     Main.this.playPress(pointer,action);
                     break;
                 default:
@@ -2013,10 +2005,6 @@ public class Main extends Activity {
                 TouchControls.Action.HARD_LEFT, TouchControls.Action.SLOW,
                 TouchControls.Action.BOOST, TouchControls.Action.HARD_RIGHT
         };
-        private final TouchControls.Action[] PAD_HEX = {
-                TouchControls.Action.HARD_LEFT, TouchControls.Action.Z_LEFT, TouchControls.Action.SLOW,
-                TouchControls.Action.BOOST, TouchControls.Action.Z_RIGHT, TouchControls.Action.HARD_RIGHT
-        };
         private final Paint virtualPadInk = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private Path padPath(float... xy) {
@@ -2031,7 +2019,6 @@ public class Main extends Activity {
         private final float penUp=Float.NaN;
         private final Path padTurn=padPath(-16,0,16,0,penUp,penUp,7,-9,16,0,7,9);
         private final Path padHard=padPath(-10,9,-10,-4,10,-4,penUp,penUp,3,-11,10,-4,3,3);
-        private final Path padZ=padPath(-10,11,-10,-7,9,-7,9,10,penUp,penUp,4,5,9,10,14,5);
         private final Path padSpeed=padPath(-8,0,0,-7,8,0,penUp,penUp,-8,8,0,1,8,8);
         private final Path padEye=padPath(-12,0,-7,-5,0,-7,7,-5,12,0,7,5,0,7,-7,5,-12,0);
         private final Path padItem=padPath(0,-10,10,0,0,10,-10,0,0,-10,penUp,penUp,0,-4,0,4,penUp,penUp,-4,0,4,0);
@@ -2050,13 +2037,12 @@ public class Main extends Activity {
                 switch(action) {
                     case LEFT: case RIGHT: icon=padTurn; break;
                     case HARD_LEFT: case HARD_RIGHT: icon=padHard; break;
-                    case Z_LEFT: case Z_RIGHT: icon=padZ; break;
                     case LOOK_LEFT: case LOOK_RIGHT: icon=padEye; break;
                     case BOOST: case SLOW: icon=padSpeed; break;
                     default: icon=padItem;
                 }
                 if (action==TouchControls.Action.LEFT || action==TouchControls.Action.HARD_LEFT
-                        || action==TouchControls.Action.Z_LEFT || action==TouchControls.Action.LOOK_LEFT)
+                        || action==TouchControls.Action.LOOK_LEFT)
                     canvas.scale(-1f,1f);
                 if (action==TouchControls.Action.SLOW) canvas.scale(1f,-1f);
                 ink.setStyle(Paint.Style.STROKE);
@@ -2098,8 +2084,8 @@ public class Main extends Activity {
             drawVirtualPadKey(canvas,left+56f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_LEFT);
             drawVirtualPadKey(canvas,right-104f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_RIGHT);
             drawVirtualPadKey(canvas,right-48f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.PAUSE);
-            TouchControls.Action[] row=game.dirs==6?PAD_HEX:PAD_MIDDLE;
-            float gap=row.length==6?8f:10f;
+            TouchControls.Action[] row=PAD_MIDDLE;
+            float gap=10f;
             float middleKey=(right-left-(row.length-1)*gap)/row.length;
             for (int i=0;i<row.length;i++)
                 drawVirtualPadKey(canvas,left+i*(middleKey+gap),mid,middleKey,PAD_AUX_HEIGHT,row[i]);
@@ -2671,11 +2657,9 @@ public class Main extends Activity {
                                         ?SwipeTouch.fastTap(fX,fY,this.W,this.H,stage.dirs):null;
                                 if (stage.wait && fast==null) Main.this.playPress(pointerId, TouchControls.Action.START);
                                 else {
-                                    TouchControls.Action chord=this.swipeTouch.downGameplay(
-                                            pointerId,fX,fY,motionEvent.getEventTime(),
-                                            motionEvent.getPointerCount()==1,touchMode==TouchMode.SWIPE,stage.dirs,this.W);
-                                    if (chord!=null) Main.this.playPress(pointerId,chord);
-                                    else if (fast!=null)
+                                    this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),
+                                            motionEvent.getPointerCount()==1,touchMode==TouchMode.SWIPE);
+                                    if (fast!=null)
                                         this.swipeTouch.fastTapAttempted(pointerId,Main.this.playPress(pointerId,fast));
                                 }
                             }
