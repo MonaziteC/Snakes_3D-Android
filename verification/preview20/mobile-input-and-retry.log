@@ -1,0 +1,14 @@
+PASS real HUD gameplay level-01 Continue
+PASS real HUD gameplay level-01 Select
+PASS real HUD gameplay level-09 Continue
+PASS real HUD gameplay level-09 Select
+GESTURE_OPTIONS 240x320 default classic / tap and dpad / camera+back / persistence / zh+en PASS
+GESTURE_OPTIONS 1088x2432 default classic / tap and dpad / camera+back / persistence / zh+en PASS
+GESTURE_OPTIONS 240x320 pause options / toggle / resume same Game PASS
+GESTURE_OPTIONS 1088x2432 pause options / toggle / resume same Game PASS
+PASS same-level letter retry level-01 continue SNAKES=37->0 NOKIA=9->9 save=2 tick=146
+PASS same-level letter retry level-01 select SNAKES=37->0 NOKIA=9->9 save=2 tick=146
+PASS same-level letter retry level-09 continue SNAKES=37->0 NOKIA=9->9 save=2 tick=146
+PASS same-level letter retry level-09 select SNAKES=37->0 NOKIA=9->9 save=2 tick=146
+PASS same-level letter retry level-20 continue SNAKES=37->0 NOKIA=9->9 save=2 tick=146
+PASS same-level letter retry level-20 select SNAKES=37->0 NOKIA=9->9 save=2 tick=146

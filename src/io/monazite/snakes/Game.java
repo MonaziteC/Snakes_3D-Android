@@ -1070,6 +1070,17 @@ final class Game {
         return enqueueTurn(relative, owner, this.nativeOpeningTrial != null);
     }
 
+    boolean largeSwipeTurn(int relative, int owner) {
+        if (dying()) return false;
+        boolean physical=nativeOpeningTrial!=null;
+        // Never discard an already scheduled turn to make room for the pair.
+        if (queue!=0 && (queue!=relative || queuePhysicalTurn!=physical
+                || (second!=0 && (second!=relative || secondPhysicalTurn!=physical))
+                || repeats+(second==0?1:2)>repeatOwner.length
+                || queueOwner<0 || (second!=0 && secondOwner<0))) return false;
+        return enqueueTurn(relative,owner,physical) && enqueueTurn(relative,owner,physical);
+    }
+
     private boolean queuePhysicalTurn, secondPhysicalTurn;
 
     int nativeQueuedTurn() {

@@ -8,7 +8,7 @@ import static io.monazite.snakes.Main.*;
 /** Pages reached through the SIS 1000 menu. All geometry is in the HUD safe rectangle. */
 final class SisPages {
     private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5;
-    private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
+    private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,TOUCH_SCHEME=902,GO_BACK=202;
     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
     final Main m;
     final Main.Hud h;
@@ -133,6 +133,8 @@ final class SisPages {
         case 93:m.music=!m.music;m.prefs.edit().putBoolean("music",m.music).apply();m.tune(m.track);break;
         case 94:m.volume=(m.volume+1)%11;m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);break;
         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
+        case TOUCH_SCHEME:
+            m.prefs.edit().putBoolean("gestureTouch", !gestureTouch()).apply();break;
         case CHANGE_VIEW:m.camera();break;
         case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,0);break;
         case 203:
@@ -254,7 +256,16 @@ final class SisPages {
         }
         return values;
     }
+    private boolean gestureTouch(){
+        return m.prefs.getBoolean("gestureTouch",false);
+    }
     String[] instructions(){
+        if(gestureTouch())return new String[]{
+            tr("向左、向右短划：转向","Swipe left or right to steer."),
+            tr("向上长划加速，向下长划减速；松手恢复","Swipe farther up to boost or down to brake. Release to stop."),
+            tr("双击左侧或右侧：向该侧大角度转向","Double-tap the left or right third to turn sharply."),
+            tr("双击中间：使用道具","Double-tap the center third to use a power-up."),
+            tr("视角和暂停仍可用屏幕按钮","Use the on-screen camera and pause buttons.")};
         return new String[]{tr("中部点左右转向，点中央出发","Tap a middle side to steer. Tap the center to start."),
             tr("下部按左右变速，点中央用道具","Hold a lower side to brake or boost. Tap the lower center for a power-up."),
             tr("上部按左右观察，点中央换视角","Hold an upper side to look. Tap the upper center to switch views."),
@@ -275,7 +286,9 @@ final class SisPages {
                 (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
             row(202,start+(paused?3:6)*gap);
         }else if(sub==CONTROL){
-            title(t(72),top);prose(instructions(),top+18*u,btm-44*u,8.2f,false);
+            title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
+            row(TOUCH_SCHEME,tr("触控方式","Touch mode")+": "+
+                (gestureTouch()?tr("手势","Gestures"):tr("经典","Classic")),btm-48*u);
             row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
             row(202,btm);
         }else if(sub==SOUND){
