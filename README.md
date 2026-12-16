@@ -38,6 +38,8 @@ Check [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) for av
 
 ## Controls
 
+> **Play any level:** On the level selection screen, press and hold the **Select Level** title at the top for 0.6 seconds. This temporarily unlocks every level, including bonus stages, and shows map previews without changing your story progress.
+
 Use the on-screen buttons or play directly on the game surface.
 
 | Gesture or button | Action |
