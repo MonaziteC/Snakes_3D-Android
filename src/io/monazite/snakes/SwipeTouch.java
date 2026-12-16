@@ -5,9 +5,9 @@ import java.util.HashMap;
 /** Swipe and tap recognizer in GameViewport units. */
 final class SwipeTouch {
     private final HashMap<Integer, Finger> fingers = new HashMap<>();
-    // Five non-overlapping tap zones. All zones still accept swipes.
-    private static final int HARD_LEFT=0, LEFT=1, ITEM=2, RIGHT=3, HARD_RIGHT=4;
-    private static final float TAP_SLOP = 12, TURN_DISTANCE = 24, SPEED_DISTANCE = 64;
+    private static final int LEFT=0, ITEM=1, RIGHT=2;
+    private static final float DOUBLE_TAP_SLOP=12, LEGACY_TAP_RADIUS_SQ=36*36;
+    private static final float TURN_DISTANCE=24, SPEED_DISTANCE=64;
     private static final long TAP_MS = 220, DOUBLE_MS = 300;
     private int pendingZone=-1;
     private long pendingUp;
@@ -16,10 +16,11 @@ final class SwipeTouch {
     private static final class Finger {
         final float x, y;
         final long down;
-        boolean tap=true, canDoubleTap, used;
+        final boolean swipeTurns;
+        boolean tap=true, canDoubleTap, used, provisionalTurn;
         int speedTick = -1;
-        Finger(float x, float y, long down, boolean canDoubleTap) {
-            this.x=x; this.y=y; this.down=down; this.canDoubleTap=canDoubleTap;
+        Finger(float x, float y, long down, boolean canDoubleTap, boolean swipeTurns) {
+            this.x=x; this.y=y; this.down=down; this.canDoubleTap=canDoubleTap; this.swipeTurns=swipeTurns;
         }
     }
 
@@ -37,22 +38,27 @@ final class SwipeTouch {
         for (Finger finger : fingers.values()) finger.tap=false;
     }
 
-    void down(int id, float x, float y, long now, boolean single) {
+    void down(int id, float x, float y, long now, boolean single, boolean swipeTurns) {
         if (!single || !fingers.isEmpty()) multitouch();
-        fingers.put(id,new Finger(x,y,now,single && fingers.isEmpty()));
+        fingers.put(id,new Finger(x,y,now,single && fingers.isEmpty(),swipeTurns));
     }
 
-    TouchControls.Action move(int id, float x, float y) { return motion(id,x,y,true); }
+    TouchControls.Action move(int id, float x, float y) { return motion(id,x,y); }
 
-    private TouchControls.Action motion(int id, float x, float y, boolean speed) {
+    private TouchControls.Action motion(int id, float x, float y) {
         Finger f=fingers.get(id);
         if (f==null || f.used) return null;
         float dx=x-f.x, dy=y-f.y, ax=Math.abs(dx), ay=Math.abs(dy);
-        if (ax>TAP_SLOP || ay>TAP_SLOP) { f.tap=false; pendingZone=-1; }
+        if (ax>DOUBLE_TAP_SLOP || ay>DOUBLE_TAP_SLOP) {
+            f.canDoubleTap=false;
+            pendingZone=-1;
+        }
+        if (dx*dx+dy*dy>LEGACY_TAP_RADIUS_SQ) f.tap=false;
         TouchControls.Action action=null;
-        if (ax>=TURN_DISTANCE && ax>=ay*1.35f)
-            action=dx<0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
-        else if (speed && ay>=SPEED_DISTANCE && ay>=ax*1.35f)
+        if (ax>=TURN_DISTANCE && ax>=ay*1.35f) {
+            if (f.swipeTurns) action=dx<0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
+            else f.tap=false; // A horizontal drag must not masquerade as a fallback tap.
+        } else if (ay>=SPEED_DISTANCE && ay>=ax*1.35f)
             action=dy<0?TouchControls.Action.BOOST:TouchControls.Action.SLOW;
         if (action!=null) f.used=true;
         return action;
@@ -68,26 +74,43 @@ final class SwipeTouch {
         return f==null?-1:f.speedTick;
     }
 
-    static int zone(float x,float width) {
-        if (x<width*.14f) return HARD_LEFT;
-        if (x<width*.40f) return LEFT;
-        if (x<width*.60f) return ITEM;
-        if (x<width*.86f) return RIGHT;
-        return HARD_RIGHT;
+    static TouchControls.Action fastTap(float x,float y,float width,float height,int dirs) {
+        TouchControls.Action classic=TouchControls.gesture(x,y,width,height,height-108f,dirs,false);
+        return classic==TouchControls.Action.LEFT || classic==TouchControls.Action.RIGHT?classic:null;
+    }
+
+    private static int zone(float x,float width,boolean swipeTurns) {
+        float left=swipeTurns?width/3f:width*.42f;
+        float right=swipeTurns?width*2f/3f:width*.58f;
+        return x<left?LEFT:x>=right?RIGHT:ITEM;
+    }
+
+    void fastTapAttempted(int id,boolean accepted) {
+        Finger f=fingers.get(id);
+        if (f!=null) {
+            f.provisionalTurn=accepted;
+            f.tap=false;
+            pendingZone=-1;
+        }
+    }
+
+    boolean provisionalTurn(int id) {
+        Finger f=fingers.get(id);
+        return f!=null && f.provisionalTurn;
     }
 
     TouchControls.Action up(int id,float x,float y,float width,float height,long now) {
-        TouchControls.Action action=motion(id,x,y,true);
+        TouchControls.Action action=motion(id,x,y);
         Finger f=fingers.remove(id);
         if (action!=null) return action;
         if (f==null) return null;
-        if (!f.tap || f.used || now-f.down>TAP_MS || now<f.down
+        if (!f.tap || f.used || f.provisionalTurn || now-f.down>TAP_MS || now<f.down
                 || x<0 || y<0 || x>=width || y>=height) {
             pendingZone=-1; return null;
         }
         // Use the DOWN zone; a few pixels of movement are normal on release.
-        int z=zone(f.x,width);
-        if (z==LEFT || z==RIGHT) {
+        int z=zone(f.x,width,f.swipeTurns);
+        if (!f.swipeTurns && z!=ITEM) {
             pendingZone=-1;
             return z==LEFT?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
         }
@@ -95,8 +118,8 @@ final class SwipeTouch {
         if (pendingZone==z && f.down>=pendingUp && now-pendingUp<=DOUBLE_MS
                 && Math.abs(f.x-pendingX)<=36 && Math.abs(f.y-pendingY)<=36) {
             pendingZone=-1;
-            return z==HARD_LEFT?TouchControls.Action.HARD_LEFT:
-                    z==HARD_RIGHT?TouchControls.Action.HARD_RIGHT:TouchControls.Action.ACTIVATE;
+            return z==LEFT?TouchControls.Action.HARD_LEFT:
+                    z==RIGHT?TouchControls.Action.HARD_RIGHT:TouchControls.Action.ACTIVATE;
         }
         pendingZone=z;pendingUp=now;pendingX=f.x;pendingY=f.y;
         return null;

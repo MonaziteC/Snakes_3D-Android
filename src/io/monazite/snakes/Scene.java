@@ -989,6 +989,10 @@ final class Scene implements GLSurfaceView.Renderer {
     }
 
     void energyMesh(String str, float f, float f2, float f3, int i, int i2) {
+        energyMesh(str,f,f2,f3,i,i2,4096);
+    }
+
+    private void energyMesh(String str,float f,float f2,float f3,int i,int i2,int ttlScaleQ12) {
         int iMax = i;
         Mesh mesh = this.models.get(str);
         if (mesh == null) {
@@ -1002,7 +1006,7 @@ final class Scene implements GLSurfaceView.Renderer {
         if (staticEnergyPreview()) {
             iMax = Math.max(iMax, 8);
         }
-        float fScaleQ12 = OriginalEnergyPose.scaleQ12(iMax) / 8192.0f;
+        float fScaleQ12 = Math.min(OriginalEnergyPose.scaleQ12(iMax),ttlScaleQ12) / 8192.0f;
         if (this.original != null) {
             this.original.beginCell(f, f3);
         }
@@ -1373,6 +1377,11 @@ final class Scene implements GLSurfaceView.Renderer {
     private int sectionX, sectionZ;
     private void chartSnakeSection(int[] mesh,int offset,Game game,OriginalLiveOpeningBody.Point head,
             int px,int py,int pz,int pitch,int yaw,boolean interpolatedYaw) {
+        chartSnakeSection(mesh,offset,game,head,px,py,pz,pitch,yaw,interpolatedYaw,4096);
+    }
+
+    private void chartSnakeSection(int[] mesh,int offset,Game game,OriginalLiveOpeningBody.Point head,
+            int px,int py,int pz,int pitch,int yaw,boolean interpolatedYaw,int scaleQ12) {
         int sign = RuntimeCamera.faceNormal(this.activeFace);
         // Unwrap the chain one joint at a time. At half a board, wrapping
         // every joint to the head would connect opposite sides of the map.
@@ -1391,9 +1400,10 @@ final class Scene implements GLSurfaceView.Renderer {
         if (this.rigidSnakeColumns) this.original.beginCell(x,z);
         for (int i=0;i<mesh.length;i+=3) {
             int vx=mesh[i], vy=mesh[i+1], vz=mesh[i+2], o=offset+i;
-            this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)/8192f;
-            this.part[o+1]=sign*(py+((m11*vy+m12*vz)>>12))/8192f;
-            this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)/8192f;
+            this.part[o]=x+((m00*vx+m01*vy+m02*vz)>>12)*(scaleQ12/33554432f);
+            float ly=((m11*vy+m12*vz)>>12)*(scaleQ12/4096f);
+            this.part[o+1]=(this.nativeFaceWorld?sign*(py+ly):py-ly)/8192f;
+            this.part[o+2]=z+((m20*vx+m21*vy+m22*vz)>>12)*(scaleQ12/33554432f);
             if (this.rigidSnakeColumns) {
                 project(this.part[o],this.part[o+1],this.part[o+2]);
                 System.arraycopy(this.projected,0,this.snakePartWorld,o,3);
@@ -1406,6 +1416,57 @@ final class Scene implements GLSurfaceView.Renderer {
             }
         }
         if (this.rigidSnakeColumns) this.original.endCell();
+    }
+
+    private static final int[] DETACHED_CAP={0,1,2,0,2,3,0,3,4};
+
+    void detachedTail(Game g,float originX,float originZ) {
+        DetachedSnakeTail tail=g.detachedSnakeTail();
+        if(tail==null || (g.dying() || g.respawn!=null))return;
+        int scale=tail.scaleQ12(g.ticks);
+        if(this.original!=null) { originX=this.original.geometryX; originZ=this.original.geometryZ; }
+        OriginalLiveOpeningBody.Point anchor=
+                new OriginalLiveOpeningBody.Point(Math.round(originX*4096f),0,Math.round(originZ*4096f));
+        boolean previousRigid=this.rigidSnakeColumns;
+        int previousFace=this.drawFace;
+        this.rigidSnakeColumns=this.original!=null && this.original.terrain.mode==7;
+        boolean outline=OriginalOpeningMaterial.snakeOutline(g);
+        int color=OriginalOpeningMaterial.faceColor(outline,false);
+        int edge=OriginalOpeningMaterial.edgeColor(outline);
+        if(!this.nativeFaceWorld) this.drawFace=tail.y[0]>=0?1:0;
+        sectionX=sectionZ=0;
+        try {
+            detachedSection(SnakeMesh.RING,0,g,anchor,tail,0,scale);
+            faceSet(DETACHED_CAP,color);
+            for(int i=1;i<tail.count();i++){
+                detachedSection(SnakeMesh.RING,15,g,anchor,tail,i,scale);
+                faceSet(SnakeMesh.BODY_F,color);
+                if (this.ribStencil) {
+                    for(int v:OriginalSnakeRib.TRANSVERSE) snakeRibVertex(v,edge);
+                    ridges(OriginalSnakeRib.LONGITUDINAL,edge);
+                } else ridges(SnakeMesh.RING_EDGE,edge);
+                advanceSnakeSection();
+            }
+            // Frozen tail tip uses its stored yaw/pitch and shrinks locally.
+            detachedSection(SnakeMesh.TAIL,0,g,anchor,tail,tail.count()-1,scale);
+            faceSet(SnakeMesh.TAIL_F,color);
+            ridges(TAIL_EDGE,edge);
+        } finally {
+            this.rigidSnakeColumns=previousRigid;
+            this.drawFace=previousFace;
+        }
+    }
+
+    private void detachedSection(int[] mesh,int offset,Game g,OriginalLiveOpeningBody.Point anchor,
+            DetachedSnakeTail tail,int i,int scale){
+        int py=tail.y[i],pitch=tail.pitch[i],yaw=tail.yaw[i];
+        if(!this.nativeFaceWorld){
+            int resting=RuntimeCamera.restingPitch(py>=0?1:0);
+            pitch-=resting;
+            if(py<0) yaw+=2048;
+            py=1352; // old renderer's 0.165 chart-height baseline in Q13
+        }
+        chartSnakeSection(mesh,offset,g,anchor,tail.x[i],py,tail.z[i],pitch,yaw,false,scale);
     }
 
     private final SettlementFrames settlementFrames=new SettlementFrames();
@@ -4529,8 +4590,10 @@ final class Scene implements GLSurfaceView.Renderer {
                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
             }
             case 2196: {
-                o[1]=((io.monazite.snakes.Game)o[0]).respawn; n[1]=0;
-                if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+                Game round=(Game)o[0];
+                // SIS death draws through the same terrain/projection pass as play.
+                // Do not let the state-10/3 palette change cut off the far fade.
+                if (round.respawn!=null && !SisTransitionPalette.deathActive(round)) { pc2 = 2236; continue; }
             }
             case 2204: {
                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
@@ -4543,7 +4606,8 @@ final class Scene implements GLSurfaceView.Renderer {
                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
             }
             case 2228: {
-                if (n[37]!=0 && !((Game)o[0]).completionActive()) { pc2 = 2236; continue; }
+                Game round=(Game)o[0];
+                if (n[37]!=0 && !round.completionActive() && !SisTransitionPalette.deathActive(round)) { pc2 = 2236; continue; }
             }
             case 2232: {
                 n[1]=(int)(1L); o[1]=null;
@@ -5807,6 +5871,11 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=5460; continue;
             }
             case 5040: {
+                if (!this.selectionPreview && (((Game)o[0]).settlementPickupAge((Game.Rule)o[14])>=0
+                        || ((Game)o[0]).settlementTimedPickupScaleQ12((Game.Rule)o[14])==0)) {
+                    n[37]=(int)(n[15]); o[37]=null;
+                    pc2=5460; continue;
+                }
                 o[1]=((io.monazite.snakes.Game)o[0]).style; n[1]=0;
                 n[9]=(int)((o[1] instanceof float[]?Float.floatToRawIntBits(((float[])o[1])[(int)n[47]]):((int[])o[1])[(int)n[47]])); o[9]=null;
                 retN=(io.monazite.snakes.Scene.pickupShadow((int)n[9]))?1:0;
@@ -5905,6 +5974,16 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=5460; continue;
             }
             case 5324: {
+                if (!this.selectionPreview) {
+                    Game itemGame=(Game)o[0];
+                    Game.Rule itemRule=(Game.Rule)o[14];
+                    int ttlScale=itemGame.settlementTimedPickupScaleQ12(itemRule);
+                    if(ttlScale!=4096) {
+                        this.energyMesh("pickup",Float.intBitsToFloat((int)n[21]),0.5f,
+                                Float.intBitsToFloat((int)n[32]),itemGame.pickupVisualAge(itemRule),65280,ttlScale);
+                        pc2=5460; continue;
+                    }
+                }
                 retN=((io.monazite.snakes.Game)o[0]).pickupVisualAge(((io.monazite.snakes.Game.Rule)o[14]));
                 n[7]=(int)(retN); o[7]=null;
                 o[1]=o[67]; n[1]=0;
@@ -6590,6 +6669,13 @@ final class Scene implements GLSurfaceView.Renderer {
                     scene.original.translateCurvedBody(scene.lines,edges,scene.lineCount);
                     scene.original.translateCurvedBody(scene.ribData,ribs,scene.ribCount);
                     scene.settlementFrames.actor(scene,solid,edges,ribs);
+                }
+                // Frozen world geometry must not take the live actor's curved
+                // presentation offset.
+                Game actor=(Game)o[0];
+                if(actor.detachedSnakeTail()!=null){
+                    float fraction=Float.intBitsToFloat((int)n[4]);
+                    scene.detachedTail(actor,RuntimeCamera.headX(actor,fraction),RuntimeCamera.headZ(actor,fraction));
                 }
                 n[12]=(int)(2L); o[12]=null;
                 pc2=7148; continue;

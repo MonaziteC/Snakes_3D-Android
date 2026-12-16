@@ -1,0 +1,30 @@
+TAP_BASELINE level-01 Continue Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-01 Select Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-09 Continue Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-09 Select Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-20 Continue Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-20 Select Preview19 6/6 positions enqueue on DOWN
+TAP_BASELINE level-01 Continue Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_BASELINE level-01 Select Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_BASELINE level-09 Continue Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_BASELINE level-09 Select Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_BASELINE level-20 Continue Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_BASELINE level-20 Select Preview23 misses 4/6 old lateral probe points; none at DOWN
+TAP_HYBRID level-01 Continue legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+TAP_HYBRID level-01 Select legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+TAP_HYBRID level-09 Continue legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+TAP_HYBRID level-09 Select legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+TAP_HYBRID level-20 Continue legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+TAP_HYBRID level-20 Select legacy DOWN 6/6; single touch single turn; center swipe/boost/brake plus cancel PASS
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-01 false
+PASS consumed level-01 false
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-01 true
+PASS consumed level-01 true
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-09 false
+PASS consumed level-09 false
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-09 true
+PASS consumed level-09 true
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-20 false
+PASS consumed level-20 false
+PASS legacy DOWN / swipe replace / overlap / cancel / sharp / item level-20 true
+PASS consumed level-20 true

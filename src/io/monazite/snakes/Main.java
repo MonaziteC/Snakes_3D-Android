@@ -978,6 +978,20 @@ public class Main extends Activity {
         }
     }
 
+    TouchMode touchMode() {
+        return prefs == null ? TouchMode.TAP : TouchMode.fromStored(prefs.getInt(TouchMode.KEY, 0));
+    }
+
+    void setTouchMode(TouchMode mode) {
+        if (prefs == null || touchMode() == mode) return;
+        clearInput();
+        prefs.edit().putInt(TouchMode.KEY,mode.stored).apply();
+        if (hud != null) {
+            hud.layoutScreen=-1;
+            hud.invalidate();
+        }
+    }
+
     public void clearInput() {
         this.controls.clear();
         if (this.hud != null) {
@@ -1027,13 +1041,13 @@ public class Main extends Activity {
         } else playPress(owner,action);
     }
 
-    private void playPress(int owner, TouchControls.Action action) {
+    private boolean playPress(int owner, TouchControls.Action action) {
       if (screen != PLAY || game == null
           || (game.done && action!=TouchControls.Action.PAUSE)
           || (game.dying() && action!=TouchControls.Action.PAUSE)
-          || (game.runtimeCamera != null && game.runtimeCamera.opening())) return;
+          || (game.runtimeCamera != null && game.runtimeCamera.opening())) return false;
       TouchControls.Action oldSpeed=controls.speed(),oldLook=controls.look();
-      boolean accepted=false;
+      boolean accepted=false, enqueued=false;
       switch (action) {
         case BOOST: case SLOW:
           game.wait = false;
@@ -1059,7 +1073,8 @@ public class Main extends Activity {
           // Both input ownership and consumption stay unchanged; don't buzz for
           // a first-slot turn the next native vertical step is forced to ignore.
           boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0;
-          accepted=game.turnFromControls(relative,owner)&&!nextForced;
+          enqueued=game.turnFromControls(relative,owner);
+          accepted=enqueued&&!nextForced;
           break;
         }
         case ACTIVATE: accepted=game.power!=0; game.wait = false; game.use(); break;
@@ -1071,6 +1086,7 @@ public class Main extends Activity {
         hud.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
       syncWorldClock();
       hud.invalidate();
+      return accepted||enqueued;
     }
 
     /* renamed from: io.monazite.snakes.Main$3, reason: invalid class name */
@@ -1254,6 +1270,7 @@ public class Main extends Activity {
             final Game target;
             final float x;
             final float y;
+            RectF virtualBounds;
 
             PlayTouch(TouchControls.Action action, float f, float f2, long j, TouchControls.Action action2) {
                 this.target = Main.this.game;
@@ -1279,6 +1296,22 @@ public class Main extends Activity {
                         Main.this.playPress(i, playTouch.action);
                     }
                 }
+            }
+        }
+
+        void startVirtualPadTouch(int pointer, TouchControls.Action action, float x, float y,
+                long now, RectF hit) {
+            switch (action) {
+                case HARD_LEFT: case HARD_RIGHT:
+                    Main.this.playSwipeRelease(pointer,action);
+                    break;
+                case LEFT: case RIGHT: case SLOW: case BOOST: case LOOK_LEFT: case LOOK_RIGHT:
+                    Main.this.playPress(pointer,action);
+                    break;
+                default:
+                    PlayTouch touch = new PlayTouch(action,x,y,now,null);
+                    touch.virtualBounds = hit;
+                    this.playTouches.put(pointer,touch);
             }
         }
 
@@ -1899,9 +1932,9 @@ public class Main extends Activity {
             }
         }
 
-        private PlayStatusPlacement playStatus() {
-            if (this.cachedPlayStatus == null || this.cachedPlayStatus.columnWidth != this.W / 3.0f || this.cachedPlayStatus.centerY != this.H - 26.0f) {
-                this.cachedPlayStatus = new PlayStatusPlacement(this.W, this.H);
+        private PlayStatusPlacement playStatus(float bottom) {
+            if (this.cachedPlayStatus == null || this.cachedPlayStatus.columnWidth != this.W / 3.0f || this.cachedPlayStatus.centerY != bottom - 26.0f) {
+                this.cachedPlayStatus = new PlayStatusPlacement(this.W, bottom);
             }
             return this.cachedPlayStatus;
         }
@@ -1916,14 +1949,21 @@ public class Main extends Activity {
                             && !game.done && !game.over));
         }
 
+        private void drawPlayClock(Canvas c,PlayStatusPlacement p,float size) {
+          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+              p.clockLeft,p.clockTop,size,15);
+        }
+
         private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
           float clockSize=28;
-          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
-              p.clockLeft,p.clockTop,clockSize,15);
-          if (!livePlayStatus()) {
+          boolean live=livePlayStatus();
+          drawPlayClock(c,p,clockSize);
+          // The native live HUD (also used during the death flash) draws a
+          // clock sprite, not the old Android fallback countdown digits.
+          if (!live && !game.dying() && game.respawn==null) {
             hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
                 p.centerY,56,game.time<10?0xffff7451:white);
-          } else if (game.power==Main.PLAY) {
+          } else if (live && game.power==Main.PLAY) {
             // Original SIS draws shield/window 32 pixels to the right of the 22-pixel clock's left edge.
             float nativeScale=clockSize/22f;
             float badgeX=p.clockLeft+32*nativeScale;
@@ -1961,6 +2001,103 @@ public class Main extends Activity {
             canvas.restoreToCount(saved);
         }
 
+        private static final float PAD_BOTTOM_MARGIN = 14f;
+        private static final float PAD_AUX_HEIGHT = 48f, PAD_TURN_HEIGHT = 68f, PAD_GAP = 10f;
+        private static final float PAD_HEIGHT = PAD_BOTTOM_MARGIN + 2*PAD_AUX_HEIGHT+PAD_TURN_HEIGHT+2*PAD_GAP;
+        private final TouchControls.Action[] PAD_MIDDLE = {
+                TouchControls.Action.HARD_LEFT, TouchControls.Action.SLOW,
+                TouchControls.Action.BOOST, TouchControls.Action.HARD_RIGHT
+        };
+        private final Paint virtualPadInk = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        private Path padPath(float... xy) {
+            Path path=new Path();
+            for(int i=0;i<xy.length;i+=2) {
+                if (Float.isNaN(xy[i])) { path.moveTo(xy[i+2],xy[i+3]); i+=2; }
+                else if(i==0) path.moveTo(xy[0],xy[1]);
+                else path.lineTo(xy[i],xy[i+1]);
+            }
+            return path;
+        }
+        private final float penUp=Float.NaN;
+        private final Path padTurn=padPath(-16,0,16,0,penUp,penUp,7,-9,16,0,7,9);
+        private final Path padHard=padPath(-10,9,-10,-4,10,-4,penUp,penUp,3,-11,10,-4,3,3);
+        private final Path padSpeed=padPath(-8,0,0,-7,8,0,penUp,penUp,-8,8,0,1,8,8);
+        private final Path padEye=padPath(-12,0,-7,-5,0,-7,7,-5,12,0,7,5,0,7,-7,5,-12,0);
+        private final Path padItem=padPath(0,-10,10,0,0,10,-10,0,0,-10,penUp,penUp,0,-4,0,4,penUp,penUp,-4,0,4,0);
+
+        private void drawVirtualPadIcon(Canvas canvas, float cx, float cy, TouchControls.Action action, Paint ink) {
+            int saved=canvas.save();
+            canvas.translate(cx,cy);
+            if (action==TouchControls.Action.CAMERA) {
+                canvas.drawRoundRect(-11f,-7f,3.5f,7f,2.5f,2.5f,cameraInk);
+                canvas.drawPath(cameraLens,cameraInk);
+            } else if (action==TouchControls.Action.PAUSE) {
+                canvas.drawRoundRect(-6f,-7f,-2f,7f,1f,1f,ink);
+                canvas.drawRoundRect(2f,-7f,6f,7f,1f,1f,ink);
+            } else {
+                Path icon;
+                switch(action) {
+                    case LEFT: case RIGHT: icon=padTurn; break;
+                    case HARD_LEFT: case HARD_RIGHT: icon=padHard; break;
+                    case LOOK_LEFT: case LOOK_RIGHT: icon=padEye; break;
+                    case BOOST: case SLOW: icon=padSpeed; break;
+                    default: icon=padItem;
+                }
+                if (action==TouchControls.Action.LEFT || action==TouchControls.Action.HARD_LEFT
+                        || action==TouchControls.Action.LOOK_LEFT)
+                    canvas.scale(-1f,1f);
+                if (action==TouchControls.Action.SLOW) canvas.scale(1f,-1f);
+                ink.setStyle(Paint.Style.STROKE);
+                ink.setStrokeWidth(icon==padTurn?3f:2f);
+                canvas.drawPath(icon,ink);
+                ink.setStyle(Paint.Style.FILL);
+                if (icon==padEye) canvas.drawRoundRect(1f,-2.5f,6f,2.5f,2.5f,2.5f,ink);
+            }
+            canvas.restoreToCount(saved);
+        }
+
+        private void drawVirtualPadKey(Canvas canvas, float x, float y, float w, float h, TouchControls.Action action) {
+            boolean primary=action==TouchControls.Action.LEFT || action==TouchControls.Action.RIGHT;
+            boolean active=action==controls.speed() || action==controls.look()
+                    || action==TouchControls.Action.ACTIVATE && game.power!=0;
+            Paint ink=virtualPadInk;
+            ink.setTypeface(titleFace);
+            ink.setTextAlign(Paint.Align.CENTER);
+            ink.setStyle(Paint.Style.FILL);
+            ink.setColor(active?0xc237737f:primary?0xc0154852:0xa81b2f40);
+            float radius=primary?12f:9f;
+            canvas.drawRoundRect(x,y,x+w,y+h,radius,radius,ink);
+            ink.setStyle(Paint.Style.STROKE);
+            ink.setStrokeWidth(1.1f);
+            ink.setColor(primary?0xdc73d1d9:0x998eadc0);
+            canvas.drawRoundRect(x+.55f,y+.55f,x+w-.55f,y+h-.55f,radius,radius,ink);
+            ink.setStyle(Paint.Style.FILL);
+            ink.setColor(0xffe2f5ff);
+            drawVirtualPadIcon(canvas,x+w*.5f,y+h*.5f,action,ink);
+            bind(x,y,w,h,() -> {});
+            playBindings.set(playBindings.size()-1,action);
+        }
+
+        private void drawVirtualPad(Canvas canvas) {
+            float span=Math.min(W,540f), left=(W-span)*.5f+14f, right=left+span-28f;
+            float bottom=H-PAD_BOTTOM_MARGIN-PAD_TURN_HEIGHT, mid=bottom-PAD_GAP-PAD_AUX_HEIGHT;
+            float top=mid-PAD_GAP-PAD_AUX_HEIGHT;
+            drawVirtualPadKey(canvas,left,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.CAMERA);
+            drawVirtualPadKey(canvas,left+56f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_LEFT);
+            drawVirtualPadKey(canvas,right-104f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_RIGHT);
+            drawVirtualPadKey(canvas,right-48f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.PAUSE);
+            TouchControls.Action[] row=PAD_MIDDLE;
+            float gap=10f;
+            float middleKey=(right-left-(row.length-1)*gap)/row.length;
+            for (int i=0;i<row.length;i++)
+                drawVirtualPadKey(canvas,left+i*(middleKey+gap),mid,middleKey,PAD_AUX_HEIGHT,row[i]);
+            float turn=(right-left-64f-24f)*.5f;
+            drawVirtualPadKey(canvas,left,bottom,turn,PAD_TURN_HEIGHT,TouchControls.Action.LEFT);
+            drawVirtualPadKey(canvas,W*.5f-32f,bottom,64f,PAD_TURN_HEIGHT,TouchControls.Action.ACTIVATE);
+            drawVirtualPadKey(canvas,right-turn,bottom,turn,PAD_TURN_HEIGHT,TouchControls.Action.RIGHT);
+        }
+
         void play(Canvas canvas) {
             String str;
             if (Main.this.game.hitTint > 0.0f) {
@@ -1971,8 +2108,14 @@ public class Main extends Activity {
             this.paint.setShader(bottomStatusShade(this.H));
             canvas.drawRect(0.0f, f, this.W, this.H, this.paint);
             this.paint.setShader(null);
-            drawPlayCamera(canvas);
-            drawPlayPause(canvas);
+            boolean pad = Main.this.touchMode() == TouchMode.BUTTONS
+                    && !game.wait && !game.done && !game.over && !game.dying() && game.respawn==null;
+            if (pad) {
+                drawVirtualPad(canvas);
+            } else {
+                drawPlayCamera(canvas);
+                drawPlayPause(canvas);
+            }
             OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement();
             float f2 = openingHudPlacementOpeningPlacement.playBarY;
             float fBarWidth = openingHudPlacementOpeningPlacement.barWidth();
@@ -1995,7 +2138,8 @@ public class Main extends Activity {
             }
             if(hasBar) drawEvolver(canvas,openingHudPlacementOpeningPlacement.barX,f2,fBarWidth,fBarHeight,
                     Math.max(0f,1f-(float)game.progress/game.target));
-            drawPlayStatus(canvas, playStatus());
+            drawPlayStatus(canvas, playStatus(pad ? H-PAD_HEIGHT-5f : H));
+            if (pad) f=H-PAD_HEIGHT-36f;
             if (Main.this.game.wait) {
                 float f3 = this.H * 0.48f;
                 float f4 = f3 - 28.0f;
@@ -2157,6 +2301,18 @@ public class Main extends Activity {
             }
         }
 
+        private void drawDeathOverlay(Canvas canvas,boolean withBinding) {
+            OriginalRespawnTimeline death=game.respawn;
+            // SIS state 10 phase 0 keeps the clock sprite under the white flash.
+            // Subsequent phases draw the lives effect instead of the live timer.
+            if (death.state==10 && death.phase==0)
+                drawPlayClock(canvas,playStatus(H),28f);
+            drawNativeDeathLives(canvas);
+            if (withBinding) drawPlayPause(canvas);
+            else buttonInk(canvas,"Ⅱ",GameViewport.pauseLeft(W),GameViewport.pauseTop(H),
+                    42f,41f,false,false);
+        }
+
         void drawNativeTransitionInk(Canvas canvas, GameViewport gameViewport, boolean z) {
             int iSave = canvas.save();
             try {
@@ -2166,8 +2322,7 @@ public class Main extends Activity {
                 if (z) {
                     drawCompletionOverlay(canvas, false);
                 } else if (SisTransitionPalette.deathActive(Main.this.game)) {
-                    drawNativeDeathLives(canvas);
-                    buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H), 42f, 41f, false, false);
+                    drawDeathOverlay(canvas,false);
                 } else {
                     drawOpeningOverlay(canvas);
                 }
@@ -2373,6 +2528,8 @@ public class Main extends Activity {
                         }
                     } else if (Main.this.game.completionActive()) {
                         drawCompletionOverlay(canvas);
+                    } else if (SisTransitionPalette.deathActive(Main.this.game)) {
+                        drawDeathOverlay(canvas,true);
                     } else if (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening()) {
                         play(canvas);
                     } else {
@@ -2445,6 +2602,11 @@ public class Main extends Activity {
             return true;
         }
 
+        private void dispatchSwipe(int owner, TouchControls.Action action, boolean provisional) {
+            if (provisional && isSwipeSpeed(action)) Main.this.game.editUnfinishedTouchTurn(owner,0);
+            Main.this.playSwipeRelease(owner,action);
+        }
+
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
@@ -2477,7 +2639,8 @@ public class Main extends Activity {
                 }
                 float fX = this.viewport.x(motionEvent.getX(actionIndex));
                 float fY = this.viewport.y(motionEvent.getY(actionIndex));
-                boolean useSwipe = Main.this.screen == Main.PLAY;
+                TouchMode touchMode = Main.this.touchMode();
+                boolean useSwipe = Main.this.screen == Main.PLAY && touchMode != TouchMode.BUTTONS;
                 if (actionMasked == 0 || actionMasked == Main.OPTIONS) {
                     if (useSwipe && actionMasked == Main.OPTIONS) this.swipeTouch.multitouch();
                     if (this.swipeSpeedRelease.remove(pointerId)!=null) Main.this.releaseInput(pointerId);
@@ -2489,7 +2652,9 @@ public class Main extends Activity {
                                     if (useSwipe) this.swipeTouch.cancelTapsForButton();
                                     TouchControls.Action action = this.playBindings.get(size);
                                     if (action != null) {
-                                        startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
+                                        if (Main.this.touchMode() == TouchMode.BUTTONS)
+                                            startVirtualPadTouch(pointerId, action, fX, fY, motionEvent.getEventTime(), rectF);
+                                        else startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
                                     }
                                 } else if (actionMasked == 0) {
                                     this.keyFocus = false;
@@ -2504,8 +2669,15 @@ public class Main extends Activity {
                             if (stage!=null && !stage.done && !stage.over && !stage.dying()
                                     && (stage.runtimeCamera==null || !stage.runtimeCamera.opening())
                                     && fX>=0 && fX<this.W && fY>=0 && fY<this.H) {
-                                if (stage.wait) Main.this.playPress(pointerId, TouchControls.Action.START);
-                                else this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),motionEvent.getPointerCount()==1);
+                                TouchControls.Action fast=touchMode==TouchMode.TAP
+                                        ?SwipeTouch.fastTap(fX,fY,this.W,this.H,stage.dirs):null;
+                                if (stage.wait && fast==null) Main.this.playPress(pointerId, TouchControls.Action.START);
+                                else {
+                                    this.swipeTouch.down(pointerId,fX,fY,motionEvent.getEventTime(),
+                                            motionEvent.getPointerCount()==1,touchMode==TouchMode.SWIPE);
+                                    if (fast!=null)
+                                        this.swipeTouch.fastTapAttempted(pointerId,Main.this.playPress(pointerId,fast));
+                                }
                             }
                             invalidate();
                             return Main.NATIVE_OPENING_PREVIEW_BUILD;
@@ -2519,7 +2691,7 @@ public class Main extends Activity {
                         if (useSwipe) {
                             TouchControls.Action swipe=this.swipeTouch.move(id,this.viewport.x(motionEvent.getX(i)),this.viewport.y(motionEvent.getY(i)));
                             if (swipe!=null) {
-                                Main.this.playPress(id,swipe);
+                                dispatchSwipe(id,swipe,this.swipeTouch.provisionalTurn(id));
                                 if (isSwipeSpeed(swipe)) this.swipeTouch.speedStarted(id,Main.this.game.ticks);
                             }
                         }
@@ -2530,19 +2702,23 @@ public class Main extends Activity {
                     }
                 } else if (actionMasked == Main.PLAY || actionMasked == Main.HELP) {
                     int speedTick=useSwipe?this.swipeTouch.speedTick(pointerId):-1;
+                    boolean provisional=useSwipe && this.swipeTouch.provisionalTurn(pointerId);
                     TouchControls.Action swipe=useSwipe?this.swipeTouch.up(pointerId,fX,fY,this.W,this.H,motionEvent.getEventTime()):null;
                     if (isSwipeSpeed(swipe)) {
-                        Main.this.playPress(pointerId,swipe);
+                        dispatchSwipe(pointerId,swipe,provisional);
                         speedTick=Main.this.game.ticks;
                     }
                     if (speedTick>=0 && Main.this.game.ticks<speedTick+MIN_SWIPE_SPEED_TICKS)
                         this.swipeSpeedRelease.put(pointerId,speedTick+MIN_SWIPE_SPEED_TICKS);
                     else Main.this.releaseInput(pointerId);
-                    if (swipe!=null && !isSwipeSpeed(swipe)) Main.this.playSwipeRelease(pointerId,swipe);
+                    if (swipe!=null && !isSwipeSpeed(swipe)) dispatchSwipe(pointerId,swipe,provisional);
                     PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
                     if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
                         playTouchRemove.track(fX, fY);
-                        if (playTouchRemove.tapTurn != null) {
+                        if (playTouchRemove.virtualBounds != null) {
+                            if (playTouchRemove.virtualBounds.contains(fX,fY) && !playTouchRemove.dragged)
+                                Main.this.playPress(pointerId,playTouchRemove.action);
+                        } else if (playTouchRemove.tapTurn != null) {
                             if (TouchControls.shortSideRelease(motionEvent.getEventTime() - playTouchRemove.downMs, playTouchRemove.dragged, playTouchRemove.heldStarted, !(fX < 0.0f || fX >= this.W || fY < 0.0f || fY >= Math.min(this.H, this.H - 108.0f)))) {
                                 Main.this.playPress(pointerId, playTouchRemove.tapTurn);
                             }

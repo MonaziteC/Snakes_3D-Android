@@ -229,6 +229,67 @@ final class Game {
     final int pathAward;
     float peek;
     final OriginalPickupRetirement pickupRetirements;
+    // A render receipt, not a change to the settlement score or authored rule.
+    private final java.util.IdentityHashMap<Rule, SettlementPickup> settlementPickups =
+            new java.util.IdentityHashMap<>();
+
+    private static final class SettlementPickup {
+        final int born;
+        final int touched;
+        SettlementPickup(int born, int touched) {
+            this.born=born;
+            this.touched=touched;
+        }
+    }
+
+    // 382dc–38320: only an authored, timed pickup has a shrinking intact
+    // mesh. Advance its presentation TTL with world, not compositor, ticks.
+    int settlementTimedPickupScaleQ12(Rule rule) {
+        return settlementTimedPickupScaleQ12(rule,0);
+    }
+
+    private int settlementTimedPickupScaleQ12(Rule rule,int worldStepAhead) {
+        if (!completionActive() || bonus || training || ending || !rule.on || rule.mode!='t'
+                || rule.point<0 || routes[rule.point].length!=1 || style[rule.point]!=0
+                || tile(routes[rule.point][0])!=15) return 4096;
+        double atWin=(rule.deadline-(double)clock)*1_000_000_000.0/OriginalWorldClock.PERIOD_NS;
+        int remaining=(int)Math.ceil(atWin-1e-5)-completionScene.updates-worldStepAhead;
+        return Math.max(0,Math.min(8,remaining))<<9;
+    }
+
+    int settlementPickupAge(Rule rule) {
+        if (!completionActive()) return -1;
+        SettlementPickup receipt=this.settlementPickups.get(rule);
+        return receipt==null || receipt.born!=rule.pickupBorn ? -1 : this.ticks-receipt.touched;
+    }
+
+    private boolean settleGreenPickup(Rule rule, int cell) {
+        if (rule==null || this.bonus || !completionActive() || this.completionScene.phase>=2
+                || this.runtimeCamera==null || this.style[rule.point]!=0
+                || this.routes[rule.point].length!=1) {
+            return false;
+        }
+        if (this.white!=null) {
+            OriginalWhiteOccupancy.Item item=this.white.slots.get(cell);
+            if (item==null || item.owner!=rule || item.type!=OriginalWhiteOccupancy.RULE) return false;
+        }
+        int type=tile(cell);
+        if (type>=24 || type==8 || type==9) return false;
+        // SIS 267dc runs 37fc4 (TTL decrement) before moving the head.
+        // The Java cinematic update counter advances after the mover.
+        if (settlementTimedPickupScaleQ12(rule,1)==0) return true;
+        if (settlementPickupAge(rule)<0) {
+            this.settlementPickups.put(rule,new SettlementPickup(rule.pickupBorn,this.ticks));
+            this.pickupRetirements.addSettlementGreen(cell,OriginalEnergyPose.angle(pickupVisualAge(rule)));
+        }
+        return true;
+    }
+
+    private void settleGreenPickupAt(int cell) {
+        if (!this.bonus && completionActive() && this.completionScene.phase<2) {
+            settleGreenPickup(active(cell),cell);
+        }
+    }
     private int pickupWorldUpdates;
     final int[] pools;
     int power;
@@ -394,6 +455,7 @@ final class Game {
 
     void nativeOpeningTrialTarget(int i) {
         updateReservedSpeed(i);
+        settleGreenPickupAt(i);
     }
 
     void nativeOpeningTrialVisit() throws NumberFormatException {
@@ -847,11 +909,14 @@ final class Game {
     }
 
     void reset() {
+        seekerBodyHitTick=-1;
+        detachedTail=null;
         recapAttemptElapsedNs=0;
         recapCompletedAttemptSeconds=-1;
         SisEffects.reset(this);
         this.wordHud.clearAnimation();
         this.pickupRetirements.reset();
+        this.settlementPickups.clear();
         this.previousCommittedHead = -1;
         this.presentationLegFrom = -1;
         this.head = this.spawn;
@@ -938,6 +1003,7 @@ final class Game {
             rule.progress = TURN_NONE;
             rule.on = true;
             rule.deadline = this.clock + rule.amount;
+            this.settlementPickups.remove(rule);
             rule.pickupBorn = this.pickupWorldUpdates;
             if (this.white != null) {
                 this.white.rule(rule, true);
@@ -1158,6 +1224,30 @@ final class Game {
         this.repeats = TURN_NONE;
     }
 
+    // Only the current contact owns an unfinished slot. A reused pointer ID
+    // cannot edit a released command or an already-latched native reservation.
+    void editUnfinishedTouchTurn(int owner,int relative) {
+        if (owner<0) return;
+        if (queue!=0 && queueOwner==owner && !queueTouchFinished) {
+            if (relative==0) shiftTurns(); else queue=relative;
+            return;
+        }
+        if (second!=0 && secondOwner==owner && !secondTouchFinished) {
+            if (relative==0) takeRepeatOrClearSecond(); else second=relative;
+            return;
+        }
+        for (int i=0;i<repeats;i++) {
+            if (repeatOwner[i]!=owner || repeatFinished[i]) continue;
+            if (relative!=0) repeatTurn[i]=relative;
+            else {
+                for (int j=i+1;j<repeats;j++)
+                    storeRepeat(j-1,repeatTurn[j],repeatOwner[j],repeatPhysicalTurn[j],repeatFinished[j]);
+                repeats--;
+            }
+            return;
+        }
+    }
+
     void finishTouchPointer(int i) {
         if (i < 0) {
             return;
@@ -1304,6 +1394,7 @@ final class Game {
             return;
         }
         stopChannelPickupAudio();
+        detachedTail=null;
         clearTurns();
         if (this.nativeOpeningTrial != null) {
             this.nativeOpeningTrial.clearInput();
@@ -1561,7 +1652,7 @@ final class Game {
                 this.pickupRetirements.addPlate(item, face(i2));
             } else if (!this.training && this.runtimeCamera != null && iArr.length == TURN_HOLE && iTile >= 24 && iTile <= 34) {
                 this.pickupRetirements.addLetter(i2, iTile, OriginalEnergyPose.angle(pickupVisualAge(rule)), face(i2));
-            } else if (iArr.length == TURN_HOLE || this.white == null) {
+            } else if ((iArr.length == TURN_HOLE || this.white == null) && !settleGreenPickup(rule,i2)) {
                 effect(i2, TURN_NONE, (iArr.length != TURN_HOLE || iTile >= 24) ? -1 : OriginalPickupBurstPalette.rgb(this.style[rule.point]));
             }
             if (iArr.length > TURN_HOLE) {
@@ -1687,6 +1778,80 @@ final class Game {
                 this.completionCampaignEntryScore,this.runtimeCamera.chain.camera.view.f1b4,this.limit);
     }
 
+    private int seekerBodyHitTick = -1;
+    private DetachedSnakeTail detachedTail;
+    DetachedSnakeTail detachedSnakeTail() {
+        return detachedTail!=null && detachedTail.scaleQ12(ticks)>0?detachedTail:null;
+    }
+
+    // SIS 45ca8: body contact is a separate Snake Seeker capability.
+    // Keep the current head collision, food-stealing and movement routes.
+    void checkSnakeSeekerBodies(OriginalLiveOpeningBody motion, OriginalLiveOpeningBody.Point headPose) {
+        if (foes.isEmpty() || wait || training || ending || done || over || respawn!=null
+                || dying() || invulnerable>0f || seekerBodyHitTick==ticks) return;
+        int sourceFace=motion==null?RuntimeCamera.precedingFace(this):motion.sourceFace();
+        for (int i=0;i<foes.size();i++) {
+            int cell=foes.get(i);
+            if (!onMap(cell) || cell==head || face(cell)!=sourceFace || isThief(i)) continue;
+            int age=motion==null?legacySeekerBodyAge(cell):motion.seekerBodyAge(cell,headPose);
+            if (age<0) continue;
+            if (shield>0f) {
+                encounter(i); // same +200, removal and soft impact cue
+                continue;
+            }
+            seekerBodyHitTick=ticks;
+            sound.play("break_wall3_2"); // SIS audio slot 9
+            if (units<=4) {
+                die();
+                return;
+            }
+            // 44c38 preserves the head-side portion, with a four-unit floor.
+            int cut=Math.max(4,age);
+            detachedTail=DetachedSnakeTail.capture(this,motion,cut);
+            units=cut;
+            energy=units;
+            goal=(units+3)/4;
+            length=Math.min(length,goal);
+            fill=false;
+            grow=0;
+            flash=8;
+            hitTint=8f/60;
+            if (motion!=null) motion.seekerCut(units);
+            return;
+        }
+    }
+
+    private int legacySeekerBodyAge(int cell) {
+        if (length<2) return -1;
+        int x=Math.round(x(cell)*4096f), z=Math.round(z(cell)*4096f), y=face(cell)==0?-4096:4096;
+        int hx=Math.round(RuntimeCamera.headX(this)*4096f), hz=Math.round(RuntimeCamera.headZ(this)*4096f);
+        if (seekerDistance(this,x-hx,0,z-hz)<454) return -1;
+        int cursor=Math.max(0,Math.min(3,(int)(frac*4f)));
+        // The legacy mover stores committed cell legs, not the native
+        // micro-ring. Sample those legs at the same quarter-cell spacing.
+        for (int age=0;age<units-1;age++) {
+            int q=cursor-age, leg=-Math.floorDiv(q,4), phase=Math.floorMod(q,4);
+            if (leg+1>=length) break;
+            int to=body[leg], from=body[leg+1];
+            int px=Math.round((x(from)+dx(to,from)*phase*.25f)*4096f);
+            int pz=Math.round((z(from)+dz(to,from)*phase*.25f)*4096f);
+            int py=(face(from)==0?-4096:4096)
+                    + (face(to)-face(from))*2048*phase;
+            if (seekerDistance(this,x-px,y-py,z-pz)<=250) return age;
+        }
+        return -1;
+    }
+
+    // SIS topology difference 3957c + integer Q12 squares in 45bfc.
+    static long seekerDistance(Game game,int dx,int dy,int dz) {
+        if (!game.edgeMode()) {
+            int px=game.n<<12, pz=OriginalLiveOpeningBody.chartZPeriod(game);
+            dx=Math.floorMod(dx+px/2,px)-px/2;
+            dz=Math.floorMod(dz+pz/2,pz)-pz/2;
+        }
+        return (((long)dx*dx)>>12)+(((long)dy*dy)>>12)+(((long)dz*dz)>>12);
+    }
+
     void encounter(int i) {
         if (this.invulnerable > 0.0f || dying() || this.over) {
             return;
@@ -1807,7 +1972,11 @@ final class Game {
             this.curvedWallTo=-1;
             this.curvedWallFrom=-1;
         }
-        if (finishing) { updateReservedSpeed(this.head); return; }
+        if (finishing) {
+            updateReservedSpeed(this.head);
+            settleGreenPickupAt(this.head);
+            return;
+        }
         if (this.white!=null) {
             OriginalWhiteOccupancy.Item item=this.white.touch(this.previousCommittedHead,this.head);
             if (item!=null) this.pickupRetirements.addPlate(item,face(this.head));
@@ -2032,6 +2201,7 @@ final class Game {
         }
         int i2 = this.ticks + TURN_HOLE;
         this.ticks = i2;
+        if(detachedTail!=null && detachedTail.scaleQ12(i2)==0) detachedTail=null;
         if (nativeRecordedTimedOpening()) this.nativeOpeningTrial.advanceFuelCadence();
         else if ((i2 & 7) == 0) this.fuel = Math.min(100.0f, this.fuel + 1.0f);
     }
@@ -2369,6 +2539,7 @@ final class Game {
                     z = false;
                 }
             }
+            checkSnakeSeekerBodies(null,null);
         }
         if (ordinaryCompletionEnabled)
             finishTurns.active(beforeTurns==turnEvents ? 0 : lastRelativeTurn<0 ? 2 : 1);

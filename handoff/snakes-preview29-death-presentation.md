@@ -1,0 +1,5 @@
+# Preview29 — death terrain and timer
+The original state-10 renderer uses the shared terrain pass, which enables projected depth shading; phase 0 calls the normal status renderer (one clock sprite, no remaining-time digits), then death phases 1–5 draw no clock. The pre-state-10 shrink/explosion remains in state 2, which still draws the dial where present. Retry and level-completion timers are separate.
+Android keeps its existing gameplay far fade through states 10/3 and drops the numeric fallback during live collapse. The phase-0 dial is preserved in both compositor and direct Canvas; later death phases do not draw the old live status strip. Opening and time bonus code are unchanged.
+Signed-DEX desktop EGL: controlled death on L01/L09/L20 through actual Continue and Select, all six death phases; HUD and no-native-compositor fallback checks. Life-scatter pixel content was not tested in the desktop fixture. Cinematic skip and scoring regression passed 10 routes. No physical device test.
+APK SHA-256: d3e43f0006687830f8e4ab01d244126664679148d936f1ce79fdd3a9c9262984.

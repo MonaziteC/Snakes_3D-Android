@@ -1,0 +1,16 @@
+PASS no-Z gestures level-01 Continue
+PASS no-Z gestures level-01 Select
+PASS no-Z gestures level-09 Continue
+PASS no-Z gestures level-09 Select
+PASS no-Z gestures level-20 Continue
+PASS no-Z gestures level-20 Select
+PASS level-01 240x320 11 controls, wide steering, insets, DOWN/UP/CANCEL
+PASS level-09 240x320 11 controls, wide steering, insets, DOWN/UP/CANCEL
+PASS level-01 1088x2432 11 controls, wide steering, insets, DOWN/UP/CANCEL
+PASS level-09 1088x2432 11 controls, wide steering, insets, DOWN/UP/CANCEL
+PASS three-mode HUD isolation level-01 false
+PASS three-mode HUD isolation level-01 true
+PASS three-mode HUD isolation level-09 false
+PASS three-mode HUD isolation level-09 true
+PASS three-mode HUD isolation level-20 false
+PASS three-mode HUD isolation level-20 true
