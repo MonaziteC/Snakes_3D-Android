@@ -1032,6 +1032,17 @@ public class Main extends Activity {
         tune("menu_1");
     }
 
+    void retryAfterGameOver() {
+        if (this.screen != OVER || this.game == null || !this.game.over) return;
+        if (isOrdinaryCampaign(this.game)) {
+            // The result's Retry button starts a new run, just like New Game
+            // from the chapter selector. Do not reuse the old in-memory ledger.
+            startFreshCampaign(this.index);
+        } else {
+            open(this.index);
+        }
+    }
+
     private boolean isOrdinaryCampaign(Game attempt) {
         return !this.practice && attempt.campaignScoring
                 && !attempt.bonus && !attempt.training && !attempt.ending;

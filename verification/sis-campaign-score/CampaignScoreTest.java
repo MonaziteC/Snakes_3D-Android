@@ -74,6 +74,14 @@ public final class CampaignScoreTest {
         restarted.startSelectedStage();
         if(restarted.screen==Main.INTRO)restarted.open(started); // confirm the authored briefing
         check(restarted.game.score==0&&restarted.game.lives==3,"re-enter reached chapter as a new game");
+
+        // Same persisted result, separate original Game Over instance: hit
+        // the action directly instead of going via the New Game selector.
+        m.retryAfterGameOver();
+        check(m.screen==Main.PLAY&&m.index==started&&m.game.score==0&&m.game.lives==3,
+                "results Retry must start fresh at the current chapter");
+        check(m.prefs.getInt("top0",0)==9000&&m.prefs.getInt("top1",0)==8900
+                &&!m.prefs.contains("top2"),"retry leaves the leaderboard intact");
     }
     static void practice()throws Exception{
         Main m=continued("level-20");

@@ -164,7 +164,7 @@ final class SisPages {
         case 196:leave();m.startSelectedStage();break;
 
         case 211:leave();m.next();break;
-        case 115:leave();m.open(m.index);break;
+        case 115:leave();m.retryAfterGameOver();break;
         default:throw new IllegalArgumentException("unknown menu action "+cmd);
         }
     }

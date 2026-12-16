@@ -8,6 +8,8 @@ here=pathlib.Path(__file__).resolve().parent
 root=here.parents[1]
 src=root/'src/io/monazite/snakes'
 source=(src/'Main.java').read_text()
+menu=(src/'SisPages.java').read_text()
+assert re.search(r'case\s+115:\s*leave\(\);\s*m\.retryAfterGameOver\(\);\s*break;',menu), 'wire the result menu Retry command'
 def method(signature):
     start=source.index('\n    '+signature)+1
     end=source.index('\n    }', start)+6
@@ -20,7 +22,7 @@ methods = [
     'private int selectionWatermark(', 'private void rememberSelectionProgress(',
     'void collectSelectableStages(', 'void enterSelect(', 'void startSelectedStage(',
     'private void startFreshCampaign(', 'void choose(', 'private boolean isOrdinaryCampaign(',
-    'private void finishGameOver(', 'void record(', 'private void writeRecord(',
+    'private void finishGameOver(', 'void retryAfterGameOver(', 'void record(', 'private void writeRecord(',
 ]
 harness = '''
 package io.monazite.snakes;
