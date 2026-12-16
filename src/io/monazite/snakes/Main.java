@@ -984,7 +984,7 @@ public class Main extends Activity {
             this.hud.cinematicTarget = null; // Keep swallowing any release from the old stream.
             this.hud.menuTouches.clear();
             this.hud.playTouches.clear();
-            this.hud.clearSwipeTaps();
+            this.hud.swipeTouch.clear();
             this.hud.swipeSpeedRelease.clear();
         }
         if (this.game != null) {
@@ -1211,41 +1211,6 @@ public class Main extends Activity {
         final SwipeTouch swipeTouch = new SwipeTouch();
         final HashMap<Integer,Integer> swipeSpeedRelease = new HashMap<>();
         private static final int MIN_SWIPE_SPEED_TICKS=3;
-
-        private final Runnable pendingSwipeTurn=() -> {
-            synchronized (Main.this) {
-                resolveSwipeTap(android.os.SystemClock.uptimeMillis());
-            }
-        };
-
-        void clearSwipeTaps() {
-            swipeTouch.clear();
-            if (pendingSwipeTurn!=null) Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
-        }
-
-        private void cancelSwipeTapCandidates() {
-            swipeTouch.multitouch();
-            Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
-        }
-
-        void resolveSwipeTap(long now) {
-            Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
-            Game stage=Main.this.game;
-            if (Main.this.screen!=Main.PLAY || !Main.this.running || stage==null
-                    || stage.done || stage.over || stage.wait || stage.dying()
-                    || (stage.runtimeCamera!=null && stage.runtimeCamera.opening())) {
-                swipeTouch.clear();
-                return;
-            }
-            SwipeTouch.Tap tap;
-            while ((tap=swipeTouch.takeSideTurn(now))!=null) {
-                Main.this.playPress(tap.owner,tap.turn());
-                stage.finishTouchPointer(tap.owner);
-            }
-            long deadline=swipeTouch.sideDeadline();
-            if (deadline>=0) Main.this.worldHandler.postAtTime(pendingSwipeTurn,deadline);
-        }
-
 
         void expireSwipeSpeeds(int tick) {
             if (swipeSpeedRelease.isEmpty()) return;
@@ -2500,7 +2465,7 @@ public class Main extends Activity {
                     Main.this.controls.releaseTouch();
                     this.menuTouches.clear();
                     this.playTouches.clear();
-                    this.clearSwipeTaps();
+                    this.swipeTouch.clear();
                     this.swipeSpeedRelease.clear();
                     if (Main.this.game != null) {
                         Main.this.game.cancelTouchTurns();
@@ -2518,14 +2483,14 @@ public class Main extends Activity {
                 float fY = this.viewport.y(motionEvent.getY(actionIndex));
                 boolean useSwipe = Main.this.screen == Main.PLAY;
                 if (actionMasked == 0 || actionMasked == Main.OPTIONS) {
-                    if (useSwipe && actionMasked == Main.OPTIONS) this.cancelSwipeTapCandidates();
+                    if (useSwipe && actionMasked == Main.OPTIONS) this.swipeTouch.multitouch();
                     if (this.swipeSpeedRelease.remove(pointerId)!=null) Main.this.releaseInput(pointerId);
                     if (this.layoutScreen == Main.this.screen || Main.this.screen == Main.PLAY) {
                         for (int size = this.layoutScreen == Main.this.screen ? this.bounds.size() - Main.PLAY : -1; size >= 0; size--) {
                             RectF rectF = this.bounds.get(size);
                             if (rectF.contains(fX, fY)) {
                                 if (Main.this.screen == Main.PLAY) {
-                                    if (useSwipe) this.cancelSwipeTapCandidates();
+                                    if (useSwipe) this.swipeTouch.multitouch();
                                     TouchControls.Action action = this.playBindings.get(size);
                                     if (action != null) {
                                         startPlayTouch(pointerId, action, fX, fY, motionEvent.getEventTime());
@@ -2556,10 +2521,7 @@ public class Main extends Activity {
                     for (int i = Main.MENU; i < motionEvent.getPointerCount(); i += Main.PLAY) {
                         int id=motionEvent.getPointerId(i);
                         if (useSwipe) {
-                            long priorTapDeadline=this.swipeTouch.sideDeadline();
                             TouchControls.Action swipe=this.swipeTouch.move(id,this.viewport.x(motionEvent.getX(i)),this.viewport.y(motionEvent.getY(i)));
-                            if (priorTapDeadline>=0 && this.swipeTouch.sideDeadline()<0)
-                                Main.this.worldHandler.removeCallbacks(pendingSwipeTurn);
                             if (swipe!=null) {
                                 Main.this.playPress(id,swipe);
                                 if (isSwipeSpeed(swipe)) this.swipeTouch.speedStarted(id,Main.this.game.ticks);
@@ -2581,7 +2543,6 @@ public class Main extends Activity {
                         this.swipeSpeedRelease.put(pointerId,speedTick+MIN_SWIPE_SPEED_TICKS);
                     else Main.this.releaseInput(pointerId);
                     if (swipe!=null && !isSwipeSpeed(swipe)) Main.this.playSwipeRelease(pointerId,swipe);
-                    if (useSwipe) resolveSwipeTap(motionEvent.getEventTime());
                     PlayTouch playTouchRemove = this.playTouches.remove(Integer.valueOf(pointerId));
                     if (playTouchRemove != null && Main.this.screen == Main.PLAY && playTouchRemove.target == Main.this.game) {
                         playTouchRemove.track(fX, fY);

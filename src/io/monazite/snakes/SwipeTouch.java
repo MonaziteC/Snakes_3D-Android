@@ -5,20 +5,13 @@ import java.util.HashMap;
 /** Swipe and tap recognizer in GameViewport units. */
 final class SwipeTouch {
     private final HashMap<Integer, Finger> fingers = new HashMap<>();
-    private Tap pending, ready;
-    static final class Tap {
-        final int owner, zone;
-        final long up;
-        final float x, y;
-        Tap(int owner,int zone,long up,float x,float y) {
-            this.owner=owner; this.zone=zone; this.up=up; this.x=x; this.y=y;
-        }
-        long deadline() { return up+(zone==1?CENTER_DOUBLE_MS:SIDE_DOUBLE_MS); }
-        TouchControls.Action turn() { return zone==0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT; }
-    }
+    // Five non-overlapping tap zones. All zones still accept swipes.
+    private static final int HARD_LEFT=0, LEFT=1, ITEM=2, RIGHT=3, HARD_RIGHT=4;
     private static final float TAP_SLOP = 12, TURN_DISTANCE = 24, SPEED_DISTANCE = 64;
-    private static final long TAP_MS = 220, CENTER_DOUBLE_MS = 300;
-    static final long SIDE_DOUBLE_MS = 160;
+    private static final long TAP_MS = 220, DOUBLE_MS = 300;
+    private int pendingZone=-1;
+    private long pendingUp;
+    private float pendingX,pendingY;
 
     private static final class Finger {
         final float x, y;
@@ -30,10 +23,10 @@ final class SwipeTouch {
         }
     }
 
-    void clear() { fingers.clear(); pending=ready=null; }
+    void clear() { fingers.clear(); pendingZone=-1; }
 
     void multitouch() {
-        pending=ready=null;
+        pendingZone=-1;
         for (Finger finger : fingers.values()) finger.tap=false;
     }
 
@@ -48,7 +41,7 @@ final class SwipeTouch {
         Finger f=fingers.get(id);
         if (f==null || f.used) return null;
         float dx=x-f.x, dy=y-f.y, ax=Math.abs(dx), ay=Math.abs(dy);
-        if (ax>TAP_SLOP || ay>TAP_SLOP) { f.tap=false; pending=ready=null; }
+        if (ax>TAP_SLOP || ay>TAP_SLOP) { f.tap=false; pendingZone=-1; }
         TouchControls.Action action=null;
         if (ax>=TURN_DISTANCE && ax>=ay*1.35f)
             action=dx<0?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
@@ -68,8 +61,12 @@ final class SwipeTouch {
         return f==null?-1:f.speedTick;
     }
 
-    private static int zone(float x,float width) {
-        return x<width/3?0:x>=2*width/3?2:1;
+    static int zone(float x,float width) {
+        if (x<width*.14f) return HARD_LEFT;
+        if (x<width*.40f) return LEFT;
+        if (x<width*.60f) return ITEM;
+        if (x<width*.86f) return RIGHT;
+        return HARD_RIGHT;
     }
 
     TouchControls.Action up(int id,float x,float y,float width,float height,long now) {
@@ -79,36 +76,21 @@ final class SwipeTouch {
         if (f==null) return null;
         if (!f.tap || f.used || now-f.down>TAP_MS || now<f.down
                 || x<0 || y<0 || x>=width || y>=height) {
-            pending=ready=null; return null;
+            pendingZone=-1; return null;
         }
+        // Use the DOWN zone; a few pixels of movement are normal on release.
         int z=zone(f.x,width);
-        if (z!=zone(x,width)) { pending=ready=null; return null; }
-        Tap previous=pending;
-        if (previous!=null && previous.zone==z && f.down>=previous.up && now<=previous.deadline()
-                && Math.abs(f.x-previous.x)<=36 && Math.abs(f.y-previous.y)<=36) {
-            pending=null;
-            return z==0?TouchControls.Action.HARD_LEFT:z==2?TouchControls.Action.HARD_RIGHT:TouchControls.Action.ACTIVATE;
+        if (z==LEFT || z==RIGHT) {
+            pendingZone=-1;
+            return z==LEFT?TouchControls.Action.LEFT:TouchControls.Action.RIGHT;
         }
-        // A valid, nonmatching tap proves the previous tap was single.
-        // A swipe/cancel never enters this branch.
-        ready=previous!=null && previous.zone!=1?previous:null;
-        pending=new Tap(id,z,now,x,y);
+        if (pendingZone==z && f.down>=pendingUp && now-pendingUp<=DOUBLE_MS
+                && Math.abs(f.x-pendingX)<=36 && Math.abs(f.y-pendingY)<=36) {
+            pendingZone=-1;
+            return z==HARD_LEFT?TouchControls.Action.HARD_LEFT:
+                    z==HARD_RIGHT?TouchControls.Action.HARD_RIGHT:TouchControls.Action.ACTIVATE;
+        }
+        pendingZone=z;pendingUp=now;pendingX=f.x;pendingY=f.y;
         return null;
-    }
-
-    long sideDeadline() {
-        return pending!=null && pending.zone!=1?pending.deadline()+1:-1;
-    }
-
-    Tap takeSideTurn(long now) {
-        if (ready!=null) {
-            Tap tap=ready;
-            ready=null;
-            return tap;
-        }
-        if (sideDeadline()<0 || now<sideDeadline()) return null;
-        Tap tap=pending;
-        pending=null;
-        return tap;
     }
 }

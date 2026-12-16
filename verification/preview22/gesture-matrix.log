@@ -1,0 +1,6 @@
+PASS real HUD level-01 Continue dirs=4 immediate left/right at UP; outer double only; no timer
+PASS real HUD level-01 Select dirs=4 immediate left/right at UP; outer double only; no timer
+PASS real HUD level-09 Continue dirs=6 immediate left/right at UP; outer double only; no timer
+PASS real HUD level-09 Select dirs=6 immediate left/right at UP; outer double only; no timer
+PASS real HUD level-20 Continue dirs=6 immediate left/right at UP; outer double only; no timer
+PASS real HUD level-20 Select dirs=6 immediate left/right at UP; outer double only; no timer
