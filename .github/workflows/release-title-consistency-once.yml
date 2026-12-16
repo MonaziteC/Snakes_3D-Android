@@ -1,0 +1,32 @@
+name: Normalize historical Snakes release titles
+on:
+  push:
+    branches: [develop]
+    paths: [.github/workflows/release-title-consistency-once.yml]
+permissions:
+  contents: write
+jobs:
+  title:
+    if: github.repository == 'MonaziteC/Snakes_3D-Android' && github.ref == 'refs/heads/develop' && github.event.before == '0d6a82f1cd8d679e00173ea50a2ea182ffaba2c8'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Normalize and verify existing release titles without changing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ep="repos/$GITHUB_REPOSITORY/releases"
+          for version in 1.0.0 1.0.1 1.0.2; do
+            gh api "$ep/tags/v$version" > "$RUNNER_TEMP/before.json"
+            jq -e --arg tag "v$version" '.tag_name==$tag and .draft==false' "$RUNNER_TEMP/before.json" >/dev/null
+            id="$(jq -er '.id' "$RUNNER_TEMP/before.json")"
+            if [[ "$(jq -r '.name' "$RUNNER_TEMP/before.json")" != "$version" ]]; then
+              gh api -X PATCH "$ep/$id" -f name="$version" --silent
+            fi
+            gh api "$ep/$id" > "$RUNNER_TEMP/after.json"
+            jq -e --arg version "$version" '.name==$version' "$RUNNER_TEMP/after.json" >/dev/null
+            compare='{tag_name,body,target_commitish,draft,prerelease,assets:[.assets[]|{id,name,digest,size}]}'
+            diff -u <(jq -S "$compare" "$RUNNER_TEMP/before.json") <(jq -S "$compare" "$RUNNER_TEMP/after.json")
+            jq -r '[.name,.html_url]|@tsv' "$RUNNER_TEMP/after.json"
+          done
