@@ -1,43 +1,84 @@
-# Snakes 3D · Android 0.12.0
+<p align="center">
+  <img src="design/work-hd-0.12.3/mainlogo.svg" width="334" alt="Snakes">
+</p>
 
-0.12 removes per-vertex wrapping from periodic terrain meshes, bounds nonperiodic cell traversal, preserves tile-edge continuity, corrects orthographic depth and moves the undistorted 240x320 original projection above the tall-screen controls. Adds CPU seam/projection tests and an Android API 35 emulator screenshot gate for level 3, all four manual camera modes, opening and curved level 17. The screenshot checks are coarse visibility tests, not pixel equality against S60; body pose, timing, flip and framebuffer integration remain adaptations. Private releases attach the screenshots and signed APK only after tests pass. Debug APK includes a deterministic emulator frame-selection extra.
+<h1 align="center">Snakes 3D for Android</h1>
 
-# Snakes 3D · Android 0.11.0 runtime integration preview
+<p align="center">
+  <a href="README.md">English</a> · <a href="README_zh-CN.md">简体中文</a>
+</p>
 
-0.11 integrates the recovered original camera chain, DAT-selected camera modes, 133-update opening, Q12 terrain columns and homogeneous GL projection into actual gameplay. The Android body producer, mapping of ticks to Game.HZ, GL depth/fog, wireframe-to-color blend and deformation timing are still adaptations; exact original pixels/trajectory are not claimed. Menu/select previews retain the previous camera. Build: `bash test.sh && bash build.sh`; APK: `build/Snakes-0.11.apk`. GitHub Actions builds main automatically.
+<p align="center">
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-30855b?logo=android&logoColor=white">
+  <img alt="Java" src="https://img.shields.io/badge/Java-8-b95927">
+  <img alt="OpenGL ES 2.0" src="https://img.shields.io/badge/OpenGL_ES-2.0-366995">
+  <img alt="Preview" src="https://img.shields.io/badge/Status-Preview-8057ab">
+</p>
 
-## Previous research checkpoints
+**Play Nokia’s classic 3D snake game on Android.**
 
-# Snakes 3D · 摄像机与投影反编译 0.10 research checkpoint（Android runtime 0.5.0）
+This unofficial native Android port brings *Snakes* from Symbian to modern phones. It pairs the original level designs, music and sound effects with high-resolution rendering, a vector interface and one-handed touch controls. No emulator is required.
 
-以 S60v3 SIS 为实现依据，N-Gage 实机视频仅供视觉校准。保留原始地图、资源和已恢复的定点数学；修订地图网格、六边形墙体、能量块光照、路径光带、BIX 模型插值、视角/翻面、特效与底部 HUD。精确动态地形变换及 S60 原始渲染器仍未完整恢复。详细证据、校准参数及限制见 `verification/PORT-0.5.md`；此前版本的审计记录保留。
+<!-- Gameplay screenshots -->
 
-## 构建与验证
+## How to play
 
-JDK 21、Android SDK Platform 35、Build Tools 35.0.0。当前环境无 Android SDK，本版仅提供源码，没有生成 APK 或真机截图。
+Your snake keeps moving. Collect energy before the clock runs out, dodge hunters and steer clear of walls. Following a chain of energy blocks through a channel earns you more points. When time runs short, you’ll have to decide whether that last detour is worth it.
+
+Play through the story or revisit a favorite map in level select. Across the 37 original levels, flat boards give way to waves, rings and honeycomb patterns. What looks like the edge of the board may wrap around to the other side. Switch cameras to see where your next turn will take you.
+
+## Installation
+
+Check [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) for available APKs and release notes. The game runs in portrait orientation and requires Android 8.0 (API 26) or later, OpenGL ES 2.0 and a touchscreen.
+
+## Controls
+
+Use the on-screen buttons or play directly on the game surface.
+
+| Gesture or button | Action |
+| --- | --- |
+| Swipe left or right | Turn left or right |
+| Tap the left or right steering zone | Turn left or right |
+| Swipe up or down | Speed up or slow down |
+| Double-tap the far left or right edge | Make a sharp turn in that direction |
+| Double-tap the center | Use an item |
+| Camera button | Change the view |
+| Pause button | Pause the game |
+
+## Development status
+
+The game is in **Preview**. Most gameplay features are in place. Current work focuses on performance and device compatibility.
+
+| Area | Status |
+| --- | --- |
+| Levels, story, level select and bonus stages | Largely complete |
+| Energy channels, scoring, hunters and items | Largely complete |
+| 3D terrain, cameras and snake movement | Largely complete |
+| Menus, HD HUD, transitions and audio | Largely complete |
+| Touch gestures and on-screen controls | Largely complete |
+| Frame pacing on complex maps, high refresh rates and device compatibility | In progress |
+
+Some animation timings and movement details may still differ from the original. Comparison footage from Symbian devices is welcome.
+
+## Build from source
+
+We recommend Linux or WSL with JDK 21, Android SDK Platform 35, Build-Tools 35.0.0, Bash, zip and unzip. Adjust `ANDROID_HOME` to match your SDK installation.
 
 ```bash
-python3 tools/curve_path_audit.py
-sha256sum -c verification/original.sha256
-bash test.sh
+git clone https://github.com/MonaziteC/Snakes_3D-Android.git
+cd Snakes_3D-Android
+export ANDROID_HOME="$HOME/Android/Sdk"
 bash build.sh
-python3 tools/audit.py
-adb install -r build/Snakes-0.5.apk
 ```
 
-GitHub Actions 手动触发 Android 工作流可在具备 SDK 的环境构建。不同签名 APK 无法覆盖原调试安装。原始资源仅供个人研究，不建议公开分发。
+The locally signed debug APK appears in `build/`. See [src](src/) for game code, [assets](assets/) for game data and [res](res/) for Android resources. Tests and regression checks live in [tests](tests/) and [verification](verification/). See the [development guide](docs/development-workflow.md) for the contribution workflow.
 
-## 开场反编译检查点
-新增 `OriginalIntro` 与 SIS Q12 查表、原版状态轨迹及测试。尚未接入 Android 渲染器；完整基础镜头及线框/彩色合成待恢复。详见 `verification/PORT-0.6-intro.md`。运行 `python3 tools/intro_audit.py` 复核。
+## Report a problem
 
-## 0.7 摄像机矩阵与帧缓冲反编译检查点
-新增 `OriginalView`、`OriginalFrameBuffer`，恢复原始 Q12 矩阵组合与 RGB444 颜色查找表。`python3 tools/view_audit.py`（需 NumPy）可执行原始 ARM 的两个计算内核，复核全部颜色表项和矩阵乘法。详情见 `verification/PORT-0.7-view.md`。完整开场摄像机状态及原版地图绘制仍未恢复，因此未接入运行时；Android runtime 仍为 0.5。
+Open an [issue](https://github.com/MonaziteC/Snakes_3D-Android/issues) with the game version, device model, Android version, level, camera view and steps to reproduce. For frame drops, mention whether you were moving straight, turning or crossing to the reverse side of a map. A short recording helps.
 
-## 0.8 摄像机模式与投影
-新增 `OriginalCamera`，恢复独立 DAT 摄像机字段、四种模式的前半段控制、原始分辨率缩放及定点角度追踪。运行 `python3 tools/camera_audit.py` 与 `bash test.sh` 核验。精确蛇身位置/角度输入和地形矩阵仍待恢复，未接入运行时。详情 `verification/PORT-0.8-camera.md`。
+## Credits and rights
 
-## 0.9 摄像机与动态地形完整常规计算链
-新增 `OriginalCameraTarget`、`OriginalTerrainMatrices`；直接回放原版 ARM 验证蛇身插值、地形局部坐标、曲面列矩阵、四种常规摄像机模式、初始矩阵及切换，修正旧版三角表插值。运行 `python3 tools/camera_target_audit.py`、`python3 tools/terrain_matrix_audit.py`、`python3 tools/camera_chain_audit.py`、`python3 tools/camera_lifecycle_audit.py`。证据和剩余特殊分支见 `verification/PORT-0.9-camera-chain.md`。研究模块未接入 Android runtime 0.5；未编译 APK。
+Thanks to Nokia and the original *Snakes* team, and to everyone who has helped preserve, study, port and test the game.
 
-## 0.10 全部摄像机二级分支、屏幕投影与开场连续调用
-新增 `OriginalCameraSpecial`、`OriginalProjection`、`OriginalIntroCamera`，将九种二级分支接入统一 `completeView` 入口。恢复原版目标扫描、蛇尾选择、定点开方/角度反查、三种顶点投影及裁剪标志、普通开场摄像机调用顺序。新增 1338 组原版 ARM 调用/扫描测试；修复 ARM 解释器 RSBS 标志并复验旧测试。详细限制与复现命令见 `verification/PORT-0.10-camera-projection.md`。当前仍未接入 Android Scene、未编译 APK；研究模块输入为原版结构体测试数据，非原游戏全流程。
+This independent, non-commercial fan project is unaffiliated with and is not endorsed by Nokia or the original rights holders. The original names, trademarks, artwork, music, sound effects, maps and other game assets belong to their respective owners. Any license for the project’s code excludes those third-party assets.

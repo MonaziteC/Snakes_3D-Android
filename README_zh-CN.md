@@ -1,0 +1,84 @@
+<p align="center">
+  <img src="design/work-hd-0.12.3/mainlogo.svg" width="334" alt="Snakes">
+</p>
+
+<h1 align="center">Snakes 3D for Android</h1>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="README_zh-CN.md">简体中文</a>
+</p>
+
+<p align="center">
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-30855b?logo=android&logoColor=white">
+  <img alt="Java" src="https://img.shields.io/badge/Java-8-b95927">
+  <img alt="OpenGL ES 2.0" src="https://img.shields.io/badge/OpenGL_ES-2.0-366995">
+  <img alt="Preview" src="https://img.shields.io/badge/Status-Preview-8057ab">
+</p>
+
+**在 Android 上重温诺基亚经典的 3D 贪食蛇。**
+
+这是诺基亚 Symbian 游戏《Snakes》的非官方原生 Android 移植版，无需模拟器。项目保留了原版的关卡设计、音乐和音效，并为现代手机适配了高清画面、矢量界面和单手触控。
+
+<!-- 实机截图 -->
+
+## 游戏玩法
+
+蛇会一直向前移动。你要在倒计时结束前收集能量，避开墙壁和猎人。沿着能量通道连续吞下能量块，可以获得更高的分数。追求高分时，你得在绕路拿奖励和赶在时间耗尽前过关之间做出选择。
+
+游戏收录原版 37 个关卡。你可以跟随剧情推进，也可以从选关菜单重玩喜欢的地图。进入波浪、环形和蜂巢地形后，眼前的边缘可能正是一条通往背面的路。切换摄像机视角，看看下一次转弯会把你带到哪里。
+
+## 下载安装
+
+在 [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) 查看可用的 APK 和版本说明。需要 Android 8.0（API 26）或更高版本、OpenGL ES 2.0 和触摸屏。游戏采用竖屏显示。
+
+## 操作方式
+
+可以使用屏幕虚拟按键，也可以直接在游戏画面上操作。
+
+| 手势或按钮 | 动作 |
+| --- | --- |
+| 向左或向右滑动 | 左转或右转 |
+| 点按左侧或右侧转向区 | 左转或右转 |
+| 向上或向下滑动 | 加速或减速 |
+| 双击屏幕最左侧或最右侧 | 向对应方向大角度转向 |
+| 双击屏幕中央 | 使用道具 |
+| 摄像机按钮 | 切换视角 |
+| 暂停按钮 | 暂停游戏 |
+
+## 开发状态
+
+当前为 **Preview 预览版**。主要游戏内容已基本完成，接下来的重点是性能优化和设备兼容性。
+
+| 模块 | 进度 |
+| --- | --- |
+| 关卡、剧情、选关与奖励关 | 基本完成 |
+| 能量通道、计分、猎人及道具 | 基本完成 |
+| 三维地形、摄像机与蛇身运动 | 基本完成 |
+| 菜单、高清 HUD、过场动画及音效 | 基本完成 |
+| 触屏手势与虚拟按键 | 基本完成 |
+| 复杂地形帧率、高刷新率体验与设备适配 | 持续优化 |
+
+部分动画时序和运动细节仍可能与原版有差异。欢迎提供原版对照录像。
+
+## 从源码构建
+
+建议在 Linux 或 WSL 下使用 JDK 21、Android SDK Platform 35、Build-Tools 35.0.0、Bash、zip 和 unzip。请根据本机 SDK 安装位置调整 `ANDROID_HOME`。
+
+```bash
+git clone https://github.com/MonaziteC/Snakes_3D-Android.git
+cd Snakes_3D-Android
+export ANDROID_HOME="$HOME/Android/Sdk"
+bash build.sh
+```
+
+本地调试签名的 APK 位于 `build/`。源码、游戏数据和 Android 资源分别位于 [src](src/)、[assets](assets/) 和 [res](res/)。测试与回归检查见 [tests](tests/) 和 [verification](verification/)。参与开发前请阅读[开发流程](docs/development-workflow.md)。
+
+## 问题反馈
+
+请在 [Issues](https://github.com/MonaziteC/Snakes_3D-Android/issues) 中注明游戏版本、设备型号、Android 版本、关卡、摄像机视角和复现步骤。遇到卡顿时，请说明发生在直行、转弯还是翻面时，并尽量附上录屏。
+
+## 致谢与版权
+
+感谢诺基亚和《Snakes》原版开发团队，也感谢参与游戏保存、技术研究、移植与测试的贡献者。
+
+本项目是独立、非商业的爱好者项目，与 Nokia 及原版游戏权利人无隶属或授权背书关系。原版名称、商标、美术、音乐、音效、地图及其他游戏资源归各自权利人所有。项目代码的许可不涵盖这些第三方资产。
