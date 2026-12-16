@@ -7,8 +7,9 @@ import static io.monazite.snakes.Main.*;
 
 /** Pages reached through the SIS 1000 menu. All geometry is in the HUD safe rectangle. */
 final class SisPages {
-    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5;
+    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6;
     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
+    private static final int TOUCH_PICKER=902, SET_SWIPE=903, SET_TAP=904, SET_BUTTONS=905;
     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
     final Main m;
     final Main.Hud h;
@@ -102,6 +103,7 @@ final class SisPages {
         if(m.screen==CREDITS && staffFromOptions){staffFromOptions=false;options(4);return true;}
         if(m.screen==OPTIONS && sub!=NORMAL){
             if(sub==RESET||sub==ERASE)show(OPTIONS,DATA,sub==RESET?0:1);
+            else if(sub==TOUCH)show(OPTIONS,CONTROL,0);
             else options(sub==CONTROL?0:sub==SOUND?1:3);
             return true;
         }
@@ -134,6 +136,13 @@ final class SisPages {
         case 94:m.volume=(m.volume+1)%11;m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);break;
         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
         case CHANGE_VIEW:m.camera();break;
+        case TOUCH_PICKER:
+            show(OPTIONS,TOUCH,m.touchMode()==TouchMode.SWIPE?0:m.touchMode()==TouchMode.TAP?1:2);
+            break;
+        case SET_SWIPE:case SET_TAP:case SET_BUTTONS:
+            m.setTouchMode(cmd==SET_SWIPE?TouchMode.SWIPE:cmd==SET_TAP?TouchMode.TAP:TouchMode.BUTTONS);
+            show(OPTIONS,CONTROL,0);
+            break;
         case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,0);break;
         case 203:
             if(screen!=OPTIONS || (sub!=RESET&&sub!=ERASE))break;
@@ -254,13 +263,28 @@ final class SisPages {
         }
         return values;
     }
+    private String touchModeName(TouchMode mode){
+        switch(mode){
+        case SWIPE:return tr("滑动","Swipe");
+        case BUTTONS:return tr("虚拟按键","Virtual buttons");
+        default:return tr("点按","Tap");
+        }
+    }
     String[] instructions(){
-        return new String[]{
-            tr("按屏幕左右侧：立即转向；从中间短划也可转向","Press a side to steer; swipe from the center for a clean turn."),
-            tr("双击左下或右下角：向该侧急转","Double-tap a lower corner for a sharp turn."),
-            tr("从中间向上长划加速，向下长划减速","Swipe farther up or down from the center to boost or brake."),
-            tr("双击中间：使用道具","Double-tap the center to use a power-up."),
-            tr("视角和暂停使用屏幕按钮","Use the on-screen camera and pause buttons.")};
+        switch(m.touchMode()){
+        case SWIPE:return new String[]{
+            tr("左右短划转向；屏幕左右侧双击急转","Swipe left or right to steer. Double-tap a side for a sharp turn."),
+            tr("向上长划加速，向下长划减速","Long swipe up to accelerate or down to brake."),
+            tr("中间双击使用道具","Double-tap the center to use an item.")};
+        case BUTTONS:return new String[]{
+            tr("使用屏幕下方的半透明按键","Use the translucent controls at the bottom."),
+            tr("点按转向；按住加减速或观察，松手恢复","Tap to turn. Hold speed or look controls and release to stop."),
+            tr("下方也有道具、视角和暂停按键","Item, camera and pause are also on the pad.")};
+        default:return new String[]{
+            tr("左右侧按下转向；同侧连点两次连续转向","Press a side to turn immediately. Tap twice to turn twice."),
+            tr("从中间向上长划加速、向下长划减速","Long swipe up or down from the center to change speed."),
+            tr("中间双击使用道具","Double-tap the center to use an item.")};
+        }
     }
     void options(){
         float gap=24*u;
@@ -274,9 +298,18 @@ final class SisPages {
                 (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
             row(202,start+(paused?3:6)*gap);
         }else if(sub==CONTROL){
-            title(t(72),top);prose(instructions(),top+18*u,btm-44*u,8.2f,false);
+            title(t(72),top);prose(instructions(),top+18*u,btm-68*u,8.2f,false);
+            row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-48*u);
             row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
             row(202,btm);
+        }else if(sub==TOUCH){
+            float cy=H*.5f-36*u;
+            title(tr("操控方式","Control mode"),cy-34*u);
+            TouchMode mode=m.touchMode();
+            add(SET_SWIPE,(mode==TouchMode.SWIPE?"✓  ":"")+touchModeName(TouchMode.SWIPE),cy,60,mode==TouchMode.SWIPE);
+            add(SET_TAP,(mode==TouchMode.TAP?"✓  ":"")+touchModeName(TouchMode.TAP),cy+gap,60,mode==TouchMode.TAP);
+            add(SET_BUTTONS,(mode==TouchMode.BUTTONS?"✓  ":"")+touchModeName(TouchMode.BUTTONS),cy+gap*2,60,mode==TouchMode.BUTTONS);
+            row(GO_BACK,t(GO_BACK),cy+gap*3);
         }else if(sub==SOUND){
             float cy=H*.5f-30*u;
             title(t(90),cy-36*u);

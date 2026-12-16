@@ -1,0 +1,24 @@
+PASS three-mode HUD isolation level-01 false
+PASS three-mode HUD isolation level-01 true
+PASS three-mode HUD isolation level-09 false
+PASS three-mode HUD isolation level-09 true
+PASS three-mode HUD isolation level-20 false
+PASS three-mode HUD isolation level-20 true
+OPTIONS 240x320 tap default, three choices, keyboard/Back, persistence, zh/en PASS
+OPTIONS 1088x2432 tap default, three choices, keyboard/Back, persistence, zh/en PASS
+PAUSE_OPTIONS 240x320 picker and resume same game PASS
+PAUSE_OPTIONS 1088x2432 picker and resume same game PASS
+PASS level-01 240x320 11 controls nonoverlap, insets, DOWN/UP/CANCEL
+PASS level-09 240x320 11 controls nonoverlap, insets, DOWN/UP/CANCEL
+PASS level-01 1088x2432 11 controls nonoverlap, insets, DOWN/UP/CANCEL
+PASS level-09 1088x2432 11 controls nonoverlap, insets, DOWN/UP/CANCEL
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-09 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-09 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-26 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=738
+CINEMATIC_SKIP level-26 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
