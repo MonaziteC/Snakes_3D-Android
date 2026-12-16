@@ -1,0 +1,100 @@
+HUD level-01/continue/live composite=false dial=true stable_same_dial=true
+HUD level-01/continue/shrink composite=false dial=true stable_same_dial=true
+HUD level-01/continue/p0 composite=false dial=true stable_same_dial=true
+HUD level-01/continue/p0 composite=true dial=true stable_same_dial=true
+FOG level-01/continue p0 live-at-6=1.0000 horizon=true dim-vertices=0 world=13596
+FOG level-01/continue p1 live-at-6=1.0000 horizon=true dim-vertices=3066 world=306
+HUD level-01/continue/p2 composite=false dial=false stable_same_dial=true
+HUD level-01/continue/p2 composite=true dial=false stable_same_dial=true
+FOG level-01/continue p2 live-at-6=1.0000 horizon=true dim-vertices=3136 world=306
+FOG level-01/continue p3 live-at-6=1.0000 horizon=true dim-vertices=3152 world=306
+HUD level-01/continue/p4 composite=false dial=false stable_same_dial=true
+HUD level-01/continue/p4 composite=true dial=false stable_same_dial=true
+FOG level-01/continue p4 live-at-6=1.0000 horizon=true dim-vertices=3188 world=318
+FOG level-01/continue p5 live-at-6=1.0000 horizon=true dim-vertices=3128 world=210
+PASS death lifecycle level-01/continue
+HUD level-01/select/live composite=false dial=true stable_same_dial=true
+HUD level-01/select/shrink composite=false dial=true stable_same_dial=true
+HUD level-01/select/p0 composite=false dial=true stable_same_dial=true
+HUD level-01/select/p0 composite=true dial=true stable_same_dial=true
+FOG level-01/select p0 live-at-6=1.0000 horizon=true dim-vertices=0 world=13596
+FOG level-01/select p1 live-at-6=1.0000 horizon=true dim-vertices=3066 world=306
+HUD level-01/select/p2 composite=false dial=false stable_same_dial=true
+HUD level-01/select/p2 composite=true dial=false stable_same_dial=true
+FOG level-01/select p2 live-at-6=1.0000 horizon=true dim-vertices=3136 world=306
+FOG level-01/select p3 live-at-6=1.0000 horizon=true dim-vertices=3152 world=306
+HUD level-01/select/p4 composite=false dial=false stable_same_dial=true
+HUD level-01/select/p4 composite=true dial=false stable_same_dial=true
+FOG level-01/select p4 live-at-6=1.0000 horizon=true dim-vertices=3188 world=318
+FOG level-01/select p5 live-at-6=1.0000 horizon=true dim-vertices=3128 world=210
+PASS death lifecycle level-01/select
+HUD level-09/continue/live composite=false dial=true stable_same_dial=true
+HUD level-09/continue/shrink composite=false dial=true stable_same_dial=true
+HUD level-09/continue/p0 composite=false dial=true stable_same_dial=true
+HUD level-09/continue/p0 composite=true dial=true stable_same_dial=true
+FOG level-09/continue p0 live-at-6=1.0000 horizon=true dim-vertices=0 world=21702
+FOG level-09/continue p1 live-at-6=1.0000 horizon=true dim-vertices=5220 world=144
+HUD level-09/continue/p2 composite=false dial=false stable_same_dial=true
+HUD level-09/continue/p2 composite=true dial=false stable_same_dial=true
+FOG level-09/continue p2 live-at-6=1.0000 horizon=true dim-vertices=5190 world=432
+FOG level-09/continue p3 live-at-6=1.0000 horizon=true dim-vertices=5306 world=210
+HUD level-09/continue/p4 composite=false dial=false stable_same_dial=true
+HUD level-09/continue/p4 composite=true dial=false stable_same_dial=true
+FOG level-09/continue p4 live-at-6=1.0000 horizon=true dim-vertices=5322 world=390
+FOG level-09/continue p5 live-at-6=1.0000 horizon=true dim-vertices=5342 world=432
+PASS death lifecycle level-09/continue
+HUD level-09/select/live composite=false dial=true stable_same_dial=true
+HUD level-09/select/shrink composite=false dial=true stable_same_dial=true
+HUD level-09/select/p0 composite=false dial=true stable_same_dial=true
+HUD level-09/select/p0 composite=true dial=true stable_same_dial=true
+FOG level-09/select p0 live-at-6=1.0000 horizon=true dim-vertices=0 world=21702
+FOG level-09/select p1 live-at-6=1.0000 horizon=true dim-vertices=5220 world=144
+HUD level-09/select/p2 composite=false dial=false stable_same_dial=true
+HUD level-09/select/p2 composite=true dial=false stable_same_dial=true
+FOG level-09/select p2 live-at-6=1.0000 horizon=true dim-vertices=5190 world=432
+FOG level-09/select p3 live-at-6=1.0000 horizon=true dim-vertices=5306 world=210
+HUD level-09/select/p4 composite=false dial=false stable_same_dial=true
+HUD level-09/select/p4 composite=true dial=false stable_same_dial=true
+FOG level-09/select p4 live-at-6=1.0000 horizon=true dim-vertices=5322 world=390
+FOG level-09/select p5 live-at-6=1.0000 horizon=true dim-vertices=5342 world=432
+PASS death lifecycle level-09/select
+HUD level-20/continue/live composite=false dial=true stable_same_dial=true
+HUD level-20/continue/shrink composite=false dial=true stable_same_dial=true
+HUD level-20/continue/p0 composite=false dial=true stable_same_dial=true
+HUD level-20/continue/p0 composite=true dial=true stable_same_dial=true
+FOG level-20/continue p0 live-at-6=1.0000 horizon=false dim-vertices=0 world=18900
+FOG level-20/continue p1 live-at-6=1.0000 horizon=false dim-vertices=3242 world=0
+HUD level-20/continue/p2 composite=false dial=false stable_same_dial=true
+HUD level-20/continue/p2 composite=true dial=false stable_same_dial=true
+FOG level-20/continue p2 live-at-6=1.0000 horizon=false dim-vertices=3010 world=0
+FOG level-20/continue p3 live-at-6=1.0000 horizon=false dim-vertices=2858 world=0
+HUD level-20/continue/p4 composite=false dial=false stable_same_dial=true
+HUD level-20/continue/p4 composite=true dial=false stable_same_dial=true
+FOG level-20/continue p4 live-at-6=1.0000 horizon=false dim-vertices=2862 world=0
+FOG level-20/continue p5 live-at-6=1.0000 horizon=false dim-vertices=3042 world=0
+PASS death lifecycle level-20/continue
+HUD level-20/select/live composite=false dial=true stable_same_dial=true
+HUD level-20/select/shrink composite=false dial=true stable_same_dial=true
+HUD level-20/select/p0 composite=false dial=true stable_same_dial=true
+HUD level-20/select/p0 composite=true dial=true stable_same_dial=true
+FOG level-20/select p0 live-at-6=1.0000 horizon=false dim-vertices=0 world=18900
+FOG level-20/select p1 live-at-6=1.0000 horizon=false dim-vertices=3242 world=0
+HUD level-20/select/p2 composite=false dial=false stable_same_dial=true
+HUD level-20/select/p2 composite=true dial=false stable_same_dial=true
+FOG level-20/select p2 live-at-6=1.0000 horizon=false dim-vertices=3010 world=0
+FOG level-20/select p3 live-at-6=1.0000 horizon=false dim-vertices=2858 world=0
+HUD level-20/select/p4 composite=false dial=false stable_same_dial=true
+HUD level-20/select/p4 composite=true dial=false stable_same_dial=true
+FOG level-20/select p4 live-at-6=1.0000 horizon=false dim-vertices=2862 world=0
+FOG level-20/select p5 live-at-6=1.0000 horizon=false dim-vertices=3042 world=0
+PASS death lifecycle level-20/select
+CINEMATIC_SKIP level-01 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=903
+CINEMATIC_SKIP level-01 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP bonus_01 continue opening+input=PASS death/retry=n/a settlement+save=PASS result=353
+CINEMATIC_SKIP bonus_01 select opening+input=PASS death/retry=n/a settlement+save=PASS result=180
+CINEMATIC_SKIP level-09 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-09 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-20 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=703
+CINEMATIC_SKIP level-20 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530
+CINEMATIC_SKIP level-26 continue opening+input=PASS death/retry=PASS settlement+save=PASS result=738
+CINEMATIC_SKIP level-26 select opening+input=PASS death/retry=PASS settlement+save=PASS result=530

@@ -4529,8 +4529,10 @@ final class Scene implements GLSurfaceView.Renderer {
                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
             }
             case 2196: {
-                o[1]=((io.monazite.snakes.Game)o[0]).respawn; n[1]=0;
-                if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+                Game round=(Game)o[0];
+                // SIS death draws through the same terrain/projection pass as play.
+                // Do not let the state-10/3 palette change cut off the far fade.
+                if (round.respawn!=null && !SisTransitionPalette.deathActive(round)) { pc2 = 2236; continue; }
             }
             case 2204: {
                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
@@ -4543,7 +4545,8 @@ final class Scene implements GLSurfaceView.Renderer {
                 if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
             }
             case 2228: {
-                if (n[37]!=0 && !((Game)o[0]).completionActive()) { pc2 = 2236; continue; }
+                Game round=(Game)o[0];
+                if (n[37]!=0 && !round.completionActive() && !SisTransitionPalette.deathActive(round)) { pc2 = 2236; continue; }
             }
             case 2232: {
                 n[1]=(int)(1L); o[1]=null;

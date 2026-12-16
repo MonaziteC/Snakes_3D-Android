@@ -1953,14 +1953,21 @@ public class Main extends Activity {
                             && !game.done && !game.over));
         }
 
+        private void drawPlayClock(Canvas c,PlayStatusPlacement p,float size) {
+          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
+              p.clockLeft,p.clockTop,size,15);
+        }
+
         private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
           float clockSize=28;
-          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
-              p.clockLeft,p.clockTop,clockSize,15);
-          if (!livePlayStatus()) {
+          boolean live=livePlayStatus();
+          drawPlayClock(c,p,clockSize);
+          // The native live HUD (also used during the death flash) draws a
+          // clock sprite, not the old Android fallback countdown digits.
+          if (!live && !game.dying() && game.respawn==null) {
             hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
                 p.centerY,56,game.time<10?0xffff7451:white);
-          } else if (game.power==Main.PLAY) {
+          } else if (live && game.power==Main.PLAY) {
             // Original SIS draws shield/window 32 pixels to the right of the 22-pixel clock's left edge.
             float nativeScale=clockSize/22f;
             float badgeX=p.clockLeft+32*nativeScale;
@@ -2298,6 +2305,18 @@ public class Main extends Activity {
             }
         }
 
+        private void drawDeathOverlay(Canvas canvas,boolean withBinding) {
+            OriginalRespawnTimeline death=game.respawn;
+            // SIS state 10 phase 0 keeps the clock sprite under the white flash.
+            // Subsequent phases draw the lives effect instead of the live timer.
+            if (death.state==10 && death.phase==0)
+                drawPlayClock(canvas,playStatus(H),28f);
+            drawNativeDeathLives(canvas);
+            if (withBinding) drawPlayPause(canvas);
+            else buttonInk(canvas,"Ⅱ",GameViewport.pauseLeft(W),GameViewport.pauseTop(H),
+                    42f,41f,false,false);
+        }
+
         void drawNativeTransitionInk(Canvas canvas, GameViewport gameViewport, boolean z) {
             int iSave = canvas.save();
             try {
@@ -2307,8 +2326,7 @@ public class Main extends Activity {
                 if (z) {
                     drawCompletionOverlay(canvas, false);
                 } else if (SisTransitionPalette.deathActive(Main.this.game)) {
-                    drawNativeDeathLives(canvas);
-                    buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(W), GameViewport.pauseTop(H), 42f, 41f, false, false);
+                    drawDeathOverlay(canvas,false);
                 } else {
                     drawOpeningOverlay(canvas);
                 }
@@ -2514,6 +2532,8 @@ public class Main extends Activity {
                         }
                     } else if (Main.this.game.completionActive()) {
                         drawCompletionOverlay(canvas);
+                    } else if (SisTransitionPalette.deathActive(Main.this.game)) {
+                        drawDeathOverlay(canvas,true);
                     } else if (Main.this.game.runtimeCamera == null || !Main.this.game.runtimeCamera.opening()) {
                         play(canvas);
                     } else {
