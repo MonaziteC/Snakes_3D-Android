@@ -1080,24 +1080,20 @@ final class Game {
         return enqueueTouchTurns(relative, owner, this.nativeOpeningTrial != null, 2);
     }
 
-    // One diagonal cell, then recover the original heading. Both commands
-    // enter the FIFO together or neither enters; no reversal or teleport.
-    boolean zigzagTouchTurn(int relative, int owner) {
-        return dirs==6 && enqueueTouchTurns(relative,owner,nativeOpeningTrial!=null,2,true);
+    // Compose two native 120° turns on successive movement cells, never
+    // a single wrapped heading change. Admit both slots or leave play alone.
+    boolean zigzagTouchTurn(int sign, int owner) {
+        return dirs==6 && Math.abs(sign)==1
+                && enqueueTouchTurns(2*sign,owner,nativeOpeningTrial!=null,2);
     }
 
     private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count) {
-        return enqueueTouchTurns(relative,owner,physical,count,false);
-    }
-
-    private boolean enqueueTouchTurns(int first, int owner, boolean physical, int count, boolean zigzag) {
         if (dying()) return false;
         int free=(queue==0?1:0)+(second==0?1:0)+repeatOwner.length-repeats;
         // Bound latency and never replace an accepted turn. A square hard
         // turn needs two contiguous slots or it would degrade to a soft one.
         if (count>free) return false;
         for (int j=0;j<count;j++) {
-            int relative=zigzag && j==1 ? -first : first;
             if (queue==0) {
                 queue=relative;
                 queueOwner=owner;
