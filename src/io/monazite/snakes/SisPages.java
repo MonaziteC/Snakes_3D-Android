@@ -7,11 +7,10 @@ import static io.monazite.snakes.Main.*;
 
 /** Pages reached through the SIS 1000 menu. All geometry is in the HUD safe rectangle. */
 final class SisPages {
-    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6,END_CONFIRM=7;
+    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6;
     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
     private static final int TOUCH_PICKER=902, SET_SWIPE=903, SET_TAP=904, SET_BUTTONS=905;
     private static final int TOUCH_VIBRATION=906;
-    private static final int HELP_NEXT=907,HELP_PREV=908;
     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
     final Main m;
     final Main.Hud h;
@@ -32,14 +31,9 @@ final class SisPages {
     double since;
     private final RootMenuInk pageInk=new RootMenuInk(8);
     private int inkSub=-1,pendingSelectArrow;
-    private double staffStart=-1;
-    private final RectF staffTouch=new RectF();
-    private final RectF languageList=new RectF();
-    private final Runnable closeStaff=()->back();
     SisPages(Main main,SisMenu menu){m=main;h=m.hud;parent=menu;}
     static final class Label {
         String value; float x,y,size;int color; boolean strong;
-        Paint.Align align=Paint.Align.CENTER;
     }
     final class Key implements Runnable{
         final int command,id,stamp;
@@ -51,9 +45,7 @@ final class SisPages {
             id=keys.size(); stamp=gen;command=cmd;checked=selected;
             hit.set(cx-hitHalf,y-11.8f*u,cx+hitHalf,y+11.8f*u);
             float neck=5.8f*u,line=1.85f*u,L=cx-half,R=cx+half;
-            boolean compact=cmd==HELP_NEXT || cmd==HELP_PREV;
-            float left=arrow==0&&!compact?0:Math.max(0,L-neck);
-            float right=arrow==0&&!compact?w:Math.min(w,R+neck);
+            float left=arrow==0?0:L-neck,right=arrow==0?w:R+neck;
             for(int i=-1;i<=1;i+=2){
                 float a=y+line*i,b=y+radius*i;
                 border.moveTo(left,a);border.lineTo(L-neck,a);border.lineTo(L,b);
@@ -82,7 +74,6 @@ final class SisPages {
         h.layoutScreen=-1;h.menuTouches.clear();h.invalidate();
     }
     void options(int idx){show(OPTIONS,NORMAL,idx);}
-    boolean staffRollActive(){return m.screen==CREDITS && staffFromOptions;}
     int optionsMotionPage(){
         return sub==NORMAL?SisMenu.OPTIONS_PAGE:sub==SOUND?SisMenu.SOUND_PAGE:0;
     }
@@ -111,9 +102,7 @@ final class SisPages {
     boolean back(){
         if(m.screen==SELECT){leave();parent.selectBack();return true;}
         if(m.screen==LANG){options(2);return true;}
-        if(m.screen==PAUSE && sub==END_CONFIRM){show(PAUSE,NORMAL,2);return true;}
-        if(m.screen==HELP && m.page>0){m.page--;show(HELP,NORMAL,0);return true;}
-        if(staffRollActive()){staffFromOptions=false;staffStart=-1;options(4);return true;}
+        if(m.screen==CREDITS && staffFromOptions){staffFromOptions=false;options(4);return true;}
         if(m.screen==OPTIONS && sub!=NORMAL){
             if(sub==RESET||sub==ERASE)show(OPTIONS,DATA,sub==RESET?0:1);
             else if(sub==TOUCH)show(OPTIONS,CONTROL,0);
@@ -123,12 +112,7 @@ final class SisPages {
         return false;
     }
     void act(int cmd){
-        if(cmd==GO_BACK||cmd==HELP_PREV){m.onBackPressed();return;}
-        if(cmd==HELP_NEXT){
-            Runnable next=()->{m.page=(m.page+1)%5;show(HELP,NORMAL,0);};
-            if(!parent.deferHelp(next))next.run();
-            return;
-        }
+        if(cmd==GO_BACK){m.onBackPressed();return;}
         if(cmd==PREV||cmd==NEXT){
             int d=cmd==PREV?-1:1;
             if(screen==SELECT){m.choose(m.selection+d);preferred=1;pendingSelectArrow=d;}
@@ -137,7 +121,6 @@ final class SisPages {
         }
         if(cmd>=LANGUAGE){
             String key=m.languages[cmd-LANGUAGE];
-            if(m.language.equals(key))return;
             m.strings=m.read("lang/"+key);m.language=key;
             m.prefs.edit().putString("language",key).apply();options(2);return;
         }
@@ -146,13 +129,13 @@ final class SisPages {
         case 73:show(OPTIONS,SOUND,0);break;
         case 74:
             m.page=0;
-            int selectedLanguage=0;
-            for(int i=0;i<m.languages.length;i++)if(m.language.equals(m.languages[i]))selectedLanguage=i;
-            m.page=Math.min(selectedLanguage,Math.max(0,m.languages.length-5));
-            show(LANG,NORMAL,selectedLanguage-m.page);break;
+            for(int i=0;i<m.languages.length;i++)if(m.language.equals(m.languages[i]))m.page=i/6;
+            show(LANG,NORMAL,-1);break;
         case 106:show(OPTIONS,DATA,0);break;
-        case 219:staffFromOptions=true;staffStart=-1;m.page=1;show(CREDITS,NORMAL,-1);break;
-        case 92:case 93:case 94:setSound(cmd,soundValue(cmd)==1f?0f:1f);break;
+        case 219:staffFromOptions=true;m.page=1;show(CREDITS,NORMAL,-1);break;
+        case 92:m.sfx=!m.sfx;m.prefs.edit().putBoolean("fx",m.sfx).apply();break;
+        case 93:m.music=!m.music;m.prefs.edit().putBoolean("music",m.music).apply();m.tune(m.track);break;
+        case 94:m.volume=(m.volume+1)%11;m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);break;
         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
         case CHANGE_VIEW:m.camera();break;
         case TOUCH_VIBRATION:m.cycleTouchVibration();break;
@@ -163,9 +146,8 @@ final class SisPages {
             m.setTouchMode(cmd==SET_SWIPE?TouchMode.SWIPE:cmd==SET_TAP?TouchMode.TAP:TouchMode.BUTTONS);
             show(OPTIONS,CONTROL,0);
             break;
-        case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,1);break;
+        case 100:case 104:show(OPTIONS,cmd==100?RESET:ERASE,0);break;
         case 203:
-            if(screen==PAUSE && sub==END_CONFIRM){leave();m.menu();return;}
             if(screen!=OPTIONS || (sub!=RESET&&sub!=ERASE))break;
             SharedPreferences.Editor edit=m.prefs.edit();
             for(int i=0;i<CampaignLeaderboard.CAPACITY;i++)
@@ -178,7 +160,7 @@ final class SisPages {
         case 112: m.onBackPressed();break;
         case 113: m.returnTo=PAUSE;options(0);break;
         case 119: m.returnTo=PAUSE;m.page=0;show(HELP,NORMAL,-1);break;
-        case 114:show(PAUSE,END_CONFIRM,1);break;
+        case 114:leave();m.menu();break;
         case 118:leave();if(!m.leaveEpiloguePreview())m.menu();break;
         case 196:leave();m.startSelectedStage();break;
 
@@ -322,87 +304,17 @@ final class SisPages {
             default:return tr("标准","Normal");
         }
     }
-    // Layout mode 2, SIS 0x54e10: a title is one authored 24px slot.
-    private float stacked(int count,int slot) {
-        return H*.5f+(12-12*count+24*slot)*u;
-    }
-
-    private void nativeTextTitle(String value,float cy) {
-        label(value,x,cy,12,150,Color.WHITE,false);
-    }
-
-    private boolean soundSelector(Key key) {
-        return screen==OPTIONS && sub==SOUND && key.command>=92 && key.command<=94;
-    }
-
-    private float soundValue(int cmd) {
-        return cmd==92?(m.sfx?1f:0f):cmd==93?(m.music?1f:0f):m.volume/10f;
-    }
-
-    private void setSound(int cmd,float v) {
-        v=Math.max(0f,Math.min(1f,v));
-        if(cmd==92){m.sfx=v>=.5f;m.prefs.edit().putBoolean("fx",m.sfx).apply();}
-        else if(cmd==93){
-            m.music=v>=.5f;m.prefs.edit().putBoolean("music",m.music).apply();m.tune(m.track);
-        } else {
-            m.volume=Math.round(v*10);m.prefs.edit().putInt("vol",m.volume).apply();m.tune(m.track);
-        }
-        h.invalidate();
-    }
-
-    boolean adjustSoundFocus(int dx,int dy) {
-        if(dx==0||dy!=0||dirty||screen!=m.screen||h.focus<0||h.focus>=keys.size())return false;
-        Key key=keys.get(h.focus);
-        if(!soundSelector(key))return false;
-        setSound(key.command,soundValue(key.command)+Math.signum(dx)*(key.command==94?.1f:1f));
-        return true;
-    }
-
-    boolean adjustSoundTouch(Runnable action,float px) {
-        if(!(action instanceof Key)||dirty||screen!=m.screen)return false;
-        Key key=(Key)action;
-        if(key.stamp!=gen||!soundSelector(key))return false;
-        h.focus=key.id;h.focusScreen=screen;
-        if(px<x)setSound(key.command,soundValue(key.command)==1f?0f:1f);
-        else setSound(key.command,(px-x)/(60*u));
-        return true;
-    }
-
-    private void drawSoundSelector(Canvas c,Key key,boolean active,double elapsed) {
-        float cy=key.hit.centerY();
-        int ink=active?Color.WHITE:SisLeaderboardLayout.rgb(0x669);
-        write(c,make(t(key.command),x-32*u,cy,12*u,57*u,ink,false),ink);
-        float right=x+60*u, top=cy-8*u,bottom=cy+8*u;
-        float t=active?Math.max(0f,Math.min(1f,(float)((elapsed-since)/.187496))):0f;
-        int track=android.graphics.Color.rgb((int)(136*t),(int)(136*t),170+(int)(85*t));
-        float filled=x+(right-x)*soundValue(key.command);
-        if(filled>x){
-            int start=Color.rgb((int)(136*t),(int)(136*t),136+(int)(119*t));
-            int end=Color.rgb((int)(136*t),(int)(136*t),255);
-            p.setShader(new LinearGradient(x,top,filled,top,start,end,Shader.TileMode.CLAMP));
-            c.drawRect(x,top,filled,bottom,p);
-            p.setShader(null);
-        }
-        p.setColor(track);p.setStrokeWidth(u);p.setStyle(Paint.Style.STROKE);
-        c.drawRect(x,top,right,bottom,p);p.setStyle(Paint.Style.FILL);
-    }
-
     void options(){
-        u=Math.min(w/176f,H/268f);
         float gap=24*u;
         if(sub==NORMAL){
             boolean paused=m.returnTo==PAUSE;
-            int count=paused?4:8; // native title+rows, plus Android-only Skip intro.
-            int i=0;
-            nativeTextTitle(t(71),stacked(count,i++));
-            add(72,t(72),stacked(count,i++),paused?50:60,false);
-            add(73,t(73),stacked(count,i++),paused?50:60,false);
-            if(!paused){
-                row(74,stacked(count,i++));row(106,stacked(count,i++));row(219,stacked(count,i++));
-                row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+
-                    (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),stacked(count,i++));
-            }
-            add(202,t(202),stacked(count,i),paused?50:60,false);
+            float start=H*.5f-(paused?1.5f:3f)*gap;
+            title(t(71),start-34*u);
+            row(72,start);row(73,start+gap);
+            if(!paused){row(74,start+2*gap);row(106,start+3*gap);row(219,start+4*gap);}
+            row(SKIP_LOGO,tr("跳过启动标志","Skip intro")+"    "+
+                (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:5)*gap);
+            row(202,start+(paused?3:6)*gap);
         }else if(sub==CONTROL){
             title(t(72),top);prose(instructions(),top+18*u,btm-92*u,8.2f,false);
             row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-72*u);
@@ -418,20 +330,21 @@ final class SisPages {
             add(SET_BUTTONS,(mode==TouchMode.BUTTONS?"✓  ":"")+touchModeName(TouchMode.BUTTONS),cy+gap*2,60,mode==TouchMode.BUTTONS);
             row(GO_BACK,t(GO_BACK),cy+gap*3);
         }else if(sub==SOUND){
-            nativeTextTitle(t(90),stacked(5,0));
-            add(92,t(92),stacked(5,1),64,false);
-            add(93,t(93),stacked(5,2),64,false);
-            add(94,t(94),stacked(5,3),64,false);
-            add(GO_BACK,t(95),stacked(5,4),64,false);
+            float cy=H*.5f-30*u;
+            title(t(90),cy-36*u);
+            String yes=tr("开","ON"),no=tr("关","OFF");
+            row(92,t(92)+"    "+(m.sfx?yes:no),cy);
+            row(93,t(93)+"    "+(m.music?yes:no),cy+gap);
+            row(94,t(94)+"    "+m.volume+" / 10",cy+gap*2);
+            row(GO_BACK,t(95),cy+gap*3);
         }else if(sub==DATA){
-            nativeTextTitle(t(103),stacked(4,0));
-            row(100,stacked(4,1));
-            row(104,stacked(4,2));
-            row(202,stacked(4,3));
+            title(t(103),H*.5f-51*u);row(100,H*.5f-16*u);
+            row(104,tr("清除进度和最高分","Clear progress and scores"),H*.5f+8*u);
+            row(202,H*.5f+32*u);
         }else{
-            nativeTextTitle(t(sub==RESET?101:105),stacked(3,0));
-            add(203,t(203),stacked(3,1),50,false);
-            add(GO_BACK,t(204),stacked(3,2),50,false);
+            title(t(103),H*.5f-54*u);
+            label(sub==RESET?t(101):tr("清除存档、通关记录和最高分？","Clear progress, mastery and scores?"),x,H*.5f-20*u,9,149*u,INK,true);
+            row(GO_BACK,t(204),H*.5f+11*u);row(203,H*.5f+35*u);
         }
     }
     private final RectF briefingHit=new RectF();
@@ -463,94 +376,6 @@ final class SisPages {
         briefingHit.set(v.x(0),v.y(0),v.x(v.pixelWidth),v.y(v.pixelHeight));
     }
 
-    private void buildLanguage() {
-        // Native 1004 is one continuous 140x100 list, five 20px rows.
-        u=Math.min(w/176f,H/208f);
-        nativeTextTitle(t(88),H*.5f-69*u);
-        languageList.set(x-71*u,H*.5f-51*u,x+69*u,H*.5f+49*u);
-        for(int i=0;i<5 && page+i<m.languages.length;i++){
-            int at=page+i;
-            String key=m.languages[at];
-            String name=t(410+Integer.parseInt(key));
-            keys.add(new Key(LANGUAGE+at,x-u,languageList.top+(10+20*i)*u,70*u,10*u,70*u,
-                    name.isEmpty()?h.langName(key):name,key.equals(m.language),0));
-        }
-        add(GO_BACK,t(202),H*.5f+71*u,50,false);
-    }
-
-    boolean languageListContains(float px,float py) {
-        return m.screen==LANG && screen==LANG && !dirty && languageList.contains(px,py);
-    }
-
-    float languageRowHeight() {return 20*u;}
-
-    boolean shiftLanguage(int by) {
-        if(m.screen!=LANG||by==0)return false;
-        int next=Math.max(0,Math.min(Math.max(0,m.languages.length-5),m.page+by));
-        if(next==m.page)return false;
-        m.page=next;dirty=true;h.invalidate();
-        return true;
-    }
-
-    boolean moveLanguageFocus(int dy){
-        if(m.screen!=LANG||screen!=LANG||dirty||dy==0)return false;
-        int focus=h.focus;
-        if(focus==0 && dy<0 && shiftLanguage(-1))return true;
-        if(focus==4 && dy>0 && shiftLanguage(1))return true;
-        return false;
-    }
-
-    private void instructionsPage() {
-        // SIS pages 1009–1013. Text is already split into authored rows,
-        // so blank locale rows still occupy their original positions.
-        u=Math.min(w/176f,H/208f);
-        int first=120+Math.floorMod(page,5)*10;
-        label(t(first),x,H*.5f-89*u,12,170,Color.WHITE,false);
-        for(int i=0;i<9;i++)
-            label(t(first+1+i),x,H*.5f+(-59+i*15)*u,10,170,Color.WHITE,false);
-        float cy=H*.5f+86*u;
-        keys.add(new Key(HELP_NEXT,x-44*u,cy,30*u,10*u,34*u,t(200),false,0));
-        keys.add(new Key(HELP_PREV,x+44*u,cy,30*u,10*u,34*u,t(201),false,0));
-    }
-
-    private void copyrightPage() {
-        // SIS 1025: copyright notices are their own screen, not a staff page.
-        u=Math.min(w/176f,H/208f);
-        label(t(396),x,H*.5f-89*u,12,170,Color.WHITE,false);
-        int[] ids={397,398,399,400,401,402,407,408,409};
-        for(int i=0;i<ids.length;i++)
-            label(t(ids[i]),x,H*.5f+(-59+i*15)*u,10,170,Color.WHITE,false);
-        add(GO_BACK,t(202),H*.5f+86*u,50,false);
-    }
-
-    private void leaderboardLabel(String text,float x,float y,float size,float width,int color,
-                                  Paint.Align alignment) {
-        Label a=make(text,x,y,size,width,color,false);
-        a.align=alignment;
-        labels.add(a);
-    }
-
-    private void leaderboard() {
-        SisLeaderboardLayout layout=new SisLeaderboardLayout(w,H,Math.round(w*h.viewport.unit));
-        CampaignLeaderboard.Entry[] board=m.leaderboard();
-        u=layout.scale;
-        leaderboardLabel(t(197),w*.5f,layout.titleY()+10*u,12*u,w-12*u,
-                Color.WHITE,Paint.Align.CENTER);
-        for(int i=0;i<CampaignLeaderboard.VISIBLE_ROWS;i++){
-            CampaignLeaderboard.Entry r=board[i];
-            float cy=layout.rowY(i)+10*u;
-            leaderboardLabel(t(52+i),layout.x(10),cy,10*u,10*u,
-                    SisLeaderboardLayout.rankColor(i),Paint.Align.LEFT);
-            leaderboardLabel(CampaignLeaderboard.scoreText(r.score),layout.x(106),cy,13*u,80*u,
-                    SisLeaderboardLayout.scoreColor(i),Paint.Align.RIGHT);
-            leaderboardLabel(t(205).replace("%U",Integer.toUnsignedString(r.level)),
-                    layout.x(104),cy-6*u,8*u,70*u,SisLeaderboardLayout.levelColor(i),Paint.Align.LEFT);
-            leaderboardLabel(t(58).replace("%U",Integer.toUnsignedString(r.elapsedSeconds)),
-                    layout.x(104),cy+6*u,8*u,70*u,SisLeaderboardLayout.timeColor(i),Paint.Align.LEFT);
-        }
-        add(GO_BACK,t(202),layout.backY()+.5f*layout.backHeight(),50,false);
-    }
-
     void build(){
         int old=screen,oldPage=page;
         screen=m.screen;page=m.page;lang=m.language;level=m.selection;
@@ -563,19 +388,45 @@ final class SisPages {
         ornaments.rewind();frame.rewind();labels.clear();keys.clear();
         int initial=0;
         switch(screen){
-        case OPTIONS: options();if(sub==RESET||sub==ERASE)initial=1;break;
+        case OPTIONS: options();break;
         case HIGH:
-            leaderboard();
-            break;
+            title(t(197),top);
+            float cy=H*.49f;
+            box(cy-67*u,cy+67*u);
+            label(tr("排名","Rank"),x-56*u,cy-51*u,8,35*u,DIM,true);
+            label(t(216),x-6*u,cy-51*u,8,54*u,DIM,true);
+            label(t(214),x+49*u,cy-51*u,8,46*u,DIM,true);
+            for(int i=0;i<5;i++){
+                float y=cy+(i*21-29)*u;
+                int points=m.prefs.getInt("top"+i,0);
+                int color=i==0?0xffffffff:DIM;
+                label(m.pad(i+1),x-56*u,y,10,34*u,color,true);
+                label(points==0?"—":m.pad(m.prefs.getInt("lv"+i,0)),x-6*u,y,10,45*u,color,true);
+                label(points==0?"0":Integer.toString(points),x+49*u,y,10,49*u,color,true);
+            }
+            add(202,t(202),btm,50,false);break;
         case LANG:
-            buildLanguage();
-            break;
+            title(t(88),top);
+            for(int i=0;i<6 && page*6+i<m.languages.length;i++){
+                int at=page*6+i;String key=m.languages[at];
+                boolean current=key.equals(m.language);
+                if(current)initial=i;
+                String name=t(410+Integer.parseInt(key));
+                add(LANGUAGE+at,(current?"✓  ":"")+(name.isEmpty()?h.langName(key):name), (top+btm)*.5f+(i*24-70)*u,60,current);
+            }
+            pager((m.languages.length+5)/6);break;
         case HELP:
-            instructionsPage();
-            break;
+            title(t(119),top);
+            String[] content=page<5?span(121+page*10,129+page*10):span(242+(page-5)*7,248+(page-5)*7);
+            prose(content,top+19*u,btm-44*u,9.1f,false);
+            pager(20);initial=1;break;
         case CREDITS:
-            if(!staffFromOptions)copyrightPage();
-            break;
+            title(t(page==0?396:219),top);
+            if(page==0){
+                String[] info=span(397,409);info[6]="";
+                prose(info,top+19*u,btm-44*u,8.3f,true);
+            }else prose(span(12+(page-1)*10,21+(page-1)*10),top+19*u,btm-44*u,9,true);
+            pager(5);initial=1;break;
         case SELECT:
             // Menu 1018: title, two text entries, spacers, CLeftRightButton (76), back (5).
             boolean preview=m.selectionPreviewUnlocked();
@@ -586,15 +437,8 @@ final class SisPages {
             float selectRow=H*(preview?.807f:.65f);
             arrows(selectRow,true);add(202,t(202),preview?selectRow+24*u:H*.725f,50,false);initial=1;break;
         case PAUSE:
-            if(sub==END_CONFIRM){
-                nativeTextTitle(t(69),stacked(3,0));
-                add(203,t(203),stacked(3,1),50,false);
-                add(GO_BACK,t(204),stacked(3,2),50,false);
-                initial=1;
-            }else{
-                nativeTextTitle(t(111),stacked(5,0));row(112,stacked(5,1));
-                row(119,stacked(5,2));row(113,stacked(5,3));row(114,stacked(5,4));
-            }
+            title(t(111),H*.5f-69*u);row(112,H*.5f-32*u);
+            row(119,H*.5f-8*u);row(113,H*.5f+16*u);row(114,H*.5f+40*u);
             break;
         case INTRO:
             briefing();break;
@@ -622,44 +466,12 @@ final class SisPages {
     }
     void write(Canvas c,Label a,int color){
         p.setColor(color);p.setTextSize(a.size);SisMenu.letters(p,a.strong);
-        p.setTextAlign(a.align);c.drawText(a.value,a.x,a.y,p);p.setStyle(Paint.Style.FILL);
-        p.setTextAlign(Paint.Align.CENTER);
+        c.drawText(a.value,a.x,a.y,p);p.setStyle(Paint.Style.FILL);
     }
-    private void drawStaffRoll(Canvas c,double elapsed) {
-        if(staffStart<0)staffStart=elapsed;
-        int tick=(int)((elapsed-staffStart)*1e9/OriginalWorldClock.PERIOD_NS);
-        float scale=Math.min(w/240f,H/320f);
-        float y=320f-2f*tick;
-        int saved=c.save();
-        c.translate((w-240f*scale)*.5f,(H-320f*scale)*.5f);
-        c.scale(scale,scale);
-        c.clipRect(0f,0f,240f,320f);
-        p.setTextAlign(Paint.Align.CENTER);
-        for(int i=0;i<EpiloguePostlude.CREDITS_IDS.length;i++) {
-            int id=EpiloguePostlude.CREDITS_IDS[i];
-            String text=t(id);
-            if(!EpiloguePostlude.hasCreditRow(i,text))continue;
-            int row=EpiloguePostlude.rowHeight(i);
-            if(id!=10 && y>=-30f && y<320f)
-                write(c,make(text,120,y,row==20?12:17,232,Color.WHITE,false),Color.WHITE);
-            y+=row;
-        }
-        c.restoreToCount(saved);
-        if(y+30f<0f){
-            staffFromOptions=false;staffStart=-1;
-            m.menu();parent.home(0);
-            return;
-        }
-        // Original Select/Back key dismissal, mapped to a tap when no keys exist.
-        staffTouch.set(0,0,w,H);
-        h.bounds.add(staffTouch);h.actions.add(closeStaff);
-    }
-
     void render(Canvas c,double elapsed){
         if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection) build();
         if(m.running && !SisMenu.world(m))h.postInvalidateOnAnimation();
         p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
-        if(staffRollActive()){drawStaffRoll(c,elapsed);return;}
         if(screen==INTRO){
             h.bounds.add(briefingHit);
             h.actions.add(advanceBriefing);
@@ -690,29 +502,15 @@ final class SisPages {
         if(previous!=h.focus){previous=h.focus;since=elapsed;}
         double pulse=.5+.5*Math.cos((elapsed-since)*Math.PI*2/1.35);
         int mark=down?142:78+(int)(pulse*27),light=170+(int)(pulse*42);
-        boolean nativeColors=screen==OPTIONS||screen==SELECT||screen==HIGH||screen==HELP||screen==CREDITS||screen==PAUSE||screen==LANG;
+        boolean nativeColors=screen==OPTIONS||screen==SELECT;
         if(nativeColors){
             pageInk.advance(screen==SELECT&&h.focus<3?1:h.focus,elapsed);
             if(pendingSelectArrow!=0){pageInk.flashArrow(pendingSelectArrow);pendingSelectArrow=0;}
         }
-        if(screen==LANG && !moving){
-            p.setColor(SisLeaderboardLayout.rgb(0x106));c.drawRect(languageList,p);
-            p.setColor(SisLeaderboardLayout.rgb(0x888));p.setStyle(Paint.Style.STROKE);
-            p.setStrokeWidth(u);c.drawRect(languageList,p);p.setStyle(Paint.Style.FILL);
-        }
         for(int j=0;j<keys.size();j++){
             Key key=keys.get(j);
             if(!outgoing){h.bounds.add(key.hit);h.actions.add(key);}
-            if(screen==LANG && key.command>=LANGUAGE){
-                if(!moving){
-                    int ink=SisLeaderboardLayout.rgb(h.focus==j?0xaaa:0x888);
-                    Label a=make(key.caption.value,languageList.left+6*u,key.hit.centerY(),12*u,128*u,ink,false);
-                    a.align=Paint.Align.LEFT;write(c,a,ink);
-                }
-                continue;
-            }
             if(screen==SELECT && (j==0||j==2))continue;
-            if(soundSelector(key) && !moving){drawSoundSelector(c,key,h.focus==j,elapsed);continue;}
             if(moving){c.save();parent.moveSubmenuInk(c,key.hit.centerY(),10*u);}
             boolean active=h.focus==j||(screen==SELECT&&j==1&&h.focus<3);
             p.setColor(nativeColors?pageInk.body(j):active?Color.rgb(mark+17,mark,mark+90):key.checked?0xff342782:BLUE);

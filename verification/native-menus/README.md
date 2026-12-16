@@ -1,5 +1,7 @@
 # S60v3 menu parity audit
 
+Historical audit: the experimental menu layouts below are not the shipping UI. The port restored the earlier menu renderer while retaining the ranking logic.
+
 Reference: the S60v3 SIS E32 executable, SHA-256
 `b9c9898ca0e4bbb8f5f9b513d5a59e8f304acb1f97d42848c4d5a5ea0a34fb02`.
 The table separates verified original behavior from Android adaptations. It is

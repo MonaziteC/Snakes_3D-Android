@@ -1724,8 +1724,6 @@ public class Main extends Activity {
             }
             if (Main.this.screen == Main.SELECT && this.sisMenu != null
                     && this.sisMenu.moveSelectFocus(i, i2)) return;
-            if (this.sisMenu!=null && this.sisMenu.adjustSoundFocus(i,i2))return;
-            if (this.sisMenu!=null && this.sisMenu.moveLanguageFocus(i2))return;
             float[] fArr = new float[this.bounds.size()];
             float[] fArr2 = new float[this.bounds.size()];
             for (int i3 = Main.MENU; i3 < this.bounds.size(); i3 += Main.PLAY) {
@@ -2889,36 +2887,6 @@ public class Main extends Activity {
             return false;
         }
 
-        private boolean languageDragCandidate,languageDragging;
-        private float languageDragY;
-
-        private boolean languageDrag(MotionEvent e,int action) {
-            if (action==MotionEvent.ACTION_DOWN) {
-                languageDragging=false;
-                languageDragCandidate=Main.this.screen==Main.LANG && sisMenu!=null && viewport!=null
-                        && sisMenu.languageListContains(viewport.x(e.getX()),viewport.y(e.getY()));
-                if (languageDragCandidate)languageDragY=viewport.y(e.getY());
-                return false; // keep normal tap activation for language items
-            }
-            if(!languageDragCandidate || viewport==null || sisMenu==null || Main.this.screen!=Main.LANG)return false;
-            if(action==MotionEvent.ACTION_MOVE){
-                float y=viewport.y(e.getY()),height=sisMenu.languageRowHeight();
-                int rows=(int)((languageDragY-y)/height);
-                if(rows!=0){
-                    languageDragging=true;
-                    menuTouches.clear();
-                    sisMenu.shiftLanguage(rows);
-                    languageDragY-=rows*height;
-                }
-            }
-            boolean consume=languageDragging;
-            if(action==MotionEvent.ACTION_UP || action==MotionEvent.ACTION_CANCEL) {
-                languageDragCandidate=false;
-                languageDragging=false;
-            }
-            return consume;
-        }
-
         @Override // android.view.View
         public boolean onTouchEvent(MotionEvent motionEvent) {
             synchronized (Main.this) {
@@ -2929,7 +2897,6 @@ public class Main extends Activity {
                     return true;
                 }
                 if (selectTitleTouch(motionEvent,actionMasked)) return true;
-                if (languageDrag(motionEvent,actionMasked)) return true;
                 if (cinematicTouch(motionEvent,actionMasked)) return true;
                 if (Main.this.epiloguePostlude!=null && Main.this.showingSisEpilogue()) {
                     if (actionMasked==android.view.MotionEvent.ACTION_UP) Main.this.leaveEpiloguePostlude();
@@ -3054,8 +3021,7 @@ public class Main extends Activity {
                     MenuTouch menuTouchRemove = this.menuTouches.remove(Integer.valueOf(pointerId));
                     if (menuTouchRemove != null && Main.this.screen == menuTouchRemove.screen && menuTouchRemove.bounds.contains(fX, fY)) {
                         Main.this.sound("select2_1");
-                        if(this.sisMenu==null || !this.sisMenu.adjustSoundTouch(menuTouchRemove.action,fX))
-                            menuTouchRemove.action.run();
+                        menuTouchRemove.action.run();
                         performClick();
                     }
                 }
