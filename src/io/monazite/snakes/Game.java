@@ -82,6 +82,45 @@ final class Game {
     int letters;
     int levelCamera;
     final String levelName;
+    final boolean polarHive;
+    private int hiveChannels, hivePhase;
+    private boolean hiveCrown;
+
+    private void completeHiveChannel(int point) {
+        if (!polarHive || point >= 18) return;
+        ++hiveChannels;
+        if (point >= 16) hiveCrown=true;
+        if (hiveChannels == 2) {
+            hivePhase=1;
+            openHiveRoutes(3, 9);
+            openHiveRoutes(19, 20); // fuel
+        } else if (hiveChannels == 4) {
+            hivePhase=2;
+            openHiveRoutes(9, 12);
+            openHiveRoutes(18, 19); // shield
+            for (int i=0;i<2;i++) foes.set(i,routes[21+i][0]);
+            for (int i=23;i<routes.length;i++) map[routes[i][0]]=0;
+        } else if (hiveChannels == 8) {
+            hivePhase=3;
+            openHiveRoutes(12, 16);
+            openHiveRoutes(20, 21); // central bonus
+        } else if (hiveChannels == 12) {
+            hivePhase=4;
+            openHiveRoutes(16, 18);
+        }
+    }
+
+    private void openHiveRoutes(int from, int until) {
+        for (Rule rule : rules)
+            if (rule.point >= from && rule.point < until) activate(rule, TURN_NONE);
+    }
+
+    // The authored target is earned score, including channel multipliers,
+    // not the ordinary levels' unmultiplied progress sum.
+    private void updateHiveProgress() {
+        int earned=Math.max(0, score-completionCampaignEntryScore);
+        progress=hiveCrown?earned:Math.min(target-1,earned);
+    }
     final int limit;
     int lives;
     byte[] map;
@@ -485,6 +524,7 @@ final class Game {
         this.rng = random;
         this.sound = audio;
         this.levelName = str;
+        this.polarHive = "level-38".equals(str);
         this.bonus = str.startsWith("bonus");
         this.training = str.startsWith("intro");
         this.ending = str.equals("level-37");
@@ -544,7 +584,7 @@ final class Game {
                 }
                 int iTile = tile(iArr2[TURN_NONE]);
                 if (iTile == 8 || iTile == 9) {
-                    this.foes.add(Integer.valueOf(iArr2[TURN_NONE]));
+                    this.foes.add(polarHive ? -1 : iArr2[TURN_NONE]);
                 }
             }
             this.colors = new int[this.area * TURN_OUTSIDE];
@@ -1445,7 +1485,8 @@ final class Game {
 
     void reward(int i) {
         this.score += this.multi * i;
-        this.progress += i;
+        if (polarHive) updateHiveProgress();
+        else this.progress += i;
     }
 
     /* JADX WARN: Removed duplicated region for block: B:48:0x009f  */
@@ -1581,6 +1622,10 @@ final class Game {
                 this.multi += TURN_HOLE;
                 SisEffects.finishPath(this);
                 this.sound.play("ppath_comp1_3");
+                if (polarHive) {
+                    completeHiveChannel(rule.point);
+                    updateHiveProgress();
+                }
             } else if (iTile >= 24 && iTile <= 29) {
                 this.letters |= TURN_HOLE << (iTile - 24);
                 this.wordHud.hit(iTile, this.letters);
@@ -1648,6 +1693,7 @@ final class Game {
         if (this.done || this.over || dying() || this.training || this.ending) {
             return;
         }
+        if (polarHive && !hiveCrown) return;
         if (this.bonus) {
             if (this.nativeBonusSettlementEnabled()) {
                 checkAuditedBonusFinish(false);
@@ -1955,6 +2001,10 @@ final class Game {
                         int next2 = next(iIntValue, i5);
                         if (!wall(next2) && !gap(next2) && !this.foes.contains(Integer.valueOf(next2)) && (zIsThief || (active(next2) == null && tile(next2) != TURN_OUTSIDE && tile(next2) != 3))) {
                             float fAbs2 = Math.abs(dx(next2, i2)) + Math.abs(dz(next2, i2)) + (this.rng.nextFloat() * 0.6f);
+                            if (polarHive && hivePhase>=3) {
+                                int core=routes[20][0];
+                                fAbs2+=0.30f*(Math.abs(dx(next2,core))+Math.abs(dz(next2,core)));
+                            }
                             if (fAbs2 < f) {
                                 i4 = next2;
                                 f = fAbs2;

@@ -704,6 +704,8 @@ public class Main extends Activity {
     }
 
     void begin(int i, boolean z, boolean z2) {
+        // The extension is a Select-only stage, not a campaign checkpoint.
+        z2 = z2 || "level-38".equals(this.order[i]);
         this.practice = z2;
         this.campaignElapsedSeconds=z2 ? -1 : z ? this.prefs.getInt(CAMPAIGN_ELAPSED_KEY,-1) : 0;
         int i2 = MENU;
@@ -762,6 +764,20 @@ public class Main extends Activity {
         return following >= 0 && following < this.order.length && name.equals(this.order[following]);
     }
 
+    static boolean polarHive(Game stage) {
+        return stage != null && "level-38".equals(stage.levelName);
+    }
+
+    String levelTitle(Game stage) {
+        if (!polarHive(stage)) return t(stage.nameId);
+        return "31".equals(language) ? "极巢回路"
+                : ("29".equals(language) || "30".equals(language)) ? "極巢迴路" : "POLAR HIVE";
+    }
+
+    String levelNumber(Game stage) {
+        return polarHive(stage) ? "H01" : t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter));
+    }
+
     static boolean supportsFlatNativeRound(Game stage) {
         return OriginalLiveOpeningBody.supportsAuthoredFlatOpening(stage);
     }
@@ -803,13 +819,16 @@ public class Main extends Activity {
         }
         this.chapter = Integer.parseInt(str2.substring(HELP, COMPLETE));
         this.screen = PLAY;
-        this.game.ordinaryCompletionEnabled = OrdinaryCompletionSequence.hasFollowingStage(this.order, this.index);
+        this.game.ordinaryCompletionEnabled = polarHive(this.game)
+                || OrdinaryCompletionSequence.hasFollowingStage(this.order, this.index);
         this.game.enableOriginalWhitePreview(str2);
         configureCampaignOpening(this.game, str2);
         this.game.runtimeCamera = new RuntimeCamera(this.game, this.game.levelCamera, this.camera);
         save();
         if (this.game.bonus) {
             str = "final_seq_8";
+        } else if (polarHive(this.game)) {
+            str = "full_beat_seq_7";
         } else {
             String[] strArr = this.tracks;
             int i3 = (this.chapter - PLAY) % HELP;
@@ -1690,14 +1709,17 @@ public class Main extends Activity {
           c.clipRect(0,0,240,320);
           try {
             if(title>=0){
-              String name=t(game.nameId);
-              openingLabel(c,t(OriginalOpeningOverlay.TITLE).replace("%U",Integer.toString(chapter)),
+              String name=Main.this.levelTitle(game);
+              openingLabel(c,Main.this.levelNumber(game),
                   OpeningTextSlots.TITLE,title);
               if(!name.isEmpty())openingLabel(c,"\""+name+"\"",OpeningTextSlots.NAME,title);
             }
             if(guide>=0){
-              openingLabel(c,t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
-              openingLabel(c,t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
+              boolean hive=polarHive(game);
+              boolean zh="31".equals(language)||"29".equals(language)||"30".equals(language);
+              boolean traditional=zh&&!"31".equals(language);
+              openingLabel(c,hive?(traditional?"通道由外環向核心逐層解鎖":zh?"通道由外环向核心逐层解锁":"Unlock the rings from outside in"):t(OriginalOpeningOverlay.HINT1),OpeningTextSlots.HINT1,guide);
+              openingLabel(c,hive?(traditional?"達到 22000 分並走完一條王冠通道":zh?"达到 22000 分并走完一条王冠通道":"Score 22,000 and finish a crown route"):t(OriginalOpeningOverlay.HINT2),OpeningTextSlots.HINT2,guide);
             }
             if(seconds>=0){
               int value=OriginalOpeningOverlay.displaySeconds(phase,tick,game.limit);

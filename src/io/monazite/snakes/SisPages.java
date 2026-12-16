@@ -378,9 +378,9 @@ final class SisPages {
         case SELECT:
             // Menu 1018: title, two text entries, spacers, CLeftRightButton (76), back (5).
             title(t(195),H*.11f);
-            String num=t(205).replace("%U",Integer.toString(m.chapter));
+            String num=polarHive(m.game)?m.levelNumber(m.game)+"  ·  48 × 48":t(205).replace("%U",Integer.toString(m.chapter));
             label(m.game.bonus?t(206):num,x,H*.195f,9,151*u,DIM,false);
-            label(t(m.game.nameId),x,H*.195f+15*u,11,151*u,INK,true);
+            label(polarHive(m.game)?m.levelTitle(m.game):t(m.game.nameId),x,H*.195f+15*u,11,151*u,INK,true);
             arrows(H*.807f,true);add(202,t(202),H*.807f+24*u,50,false);initial=1;break;
         case PAUSE:
             title(t(111),H*.5f-69*u);row(112,H*.5f-32*u);
@@ -391,7 +391,7 @@ final class SisPages {
         case COMPLETE:case OVER:
             boolean win=screen==COMPLETE;
             title(t(win?(m.game.bonus?212:211):115),top);
-            label(t(m.game.nameId),x,H*.33f,11,150*u,INK,true);
+            label(polarHive(m.game)?m.levelTitle(m.game):t(m.game.nameId),x,H*.33f,11,150*u,INK,true);
             if(win){
                 OrdinaryCompletionSequence result=m.game.completionScene;
                 int award=result!=null&&!result.active()

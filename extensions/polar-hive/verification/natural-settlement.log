@@ -1,0 +1,3 @@
+evidence	level	route	win_tick	state	phase_counts	line_filter_first	body_moving_callbacks	body_moving_p0p1	clock_updates	start_time	end_time	dial_seconds	bonus_score	start_score	score_p0t12	end_score	score_cues	end_len	exit	briefing_to	final_level	save_ok	letters_fixture	recap_award
+BOT level-38 select p=0 step=716 scoring=67335/22000 moves=278 turns=46 score=67335 lives=3 won=true over=false
+natural_bot_inputs	level-38	select	716	6	48/16/16/40/41/88	65	249	64	0	122.67188	122.67188	121	1230	67335	67335	68565	2	4	level-38	-	level-38	true	-1	1230
