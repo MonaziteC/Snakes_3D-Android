@@ -1148,11 +1148,23 @@ final class Game {
                 : enqueueTurn(relative, owner, physical);
     }
 
+    private static final int KEYBOARD_TURN_OWNER = -2;
+
+    boolean turnFromKeyboard(int relative, int steps) {
+        // A key-down is final: share the bounded FIFO, without touch cancel/edit.
+        return enqueueTouchTurns(relative, KEYBOARD_TURN_OWNER,
+                this.nativeOpeningTrial != null, steps, true);
+    }
+
     boolean largeSwipeTurn(int relative, int owner) {
         return enqueueTouchTurns(relative, owner, this.nativeOpeningTrial != null, 2);
     }
 
     private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count) {
+        return enqueueTouchTurns(relative, owner, physical, count, false);
+    }
+
+    private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count, boolean finished) {
         if (dying()) return false;
         int free=(queue==0?1:0)+(second==0?1:0)+repeatOwner.length-repeats;
         // Bound latency and never replace an accepted turn. A square hard
@@ -1163,14 +1175,14 @@ final class Game {
                 queue=relative;
                 queueOwner=owner;
                 queuePhysicalTurn=physical;
-                queueTouchFinished=false;
+                queueTouchFinished=finished;
             } else if (second==0) {
                 second=relative;
                 secondOwner=owner;
                 secondPhysicalTurn=physical;
-                secondTouchFinished=false;
+                secondTouchFinished=finished;
             } else {
-                storeRepeat(repeats++,relative,owner,physical,false);
+                storeRepeat(repeats++,relative,owner,physical,finished);
             }
         }
         wait=false;
@@ -1195,9 +1207,10 @@ final class Game {
 
     // The forced geometry still wins. An Android touch waits at the head
     // until a playable cell instead of spending a turn on an automatic flip.
-    // Keep native bonus playback and hardware/recorded input rules intact.
+    // Live keyboard commands share this policy; recorded/bonus rules stay intact.
     private boolean bufferedTouchTurn() {
-        return this.queueOwner >= 0 && !this.training && !this.bonus;
+        return (this.queueOwner >= 0 || this.queueOwner == KEYBOARD_TURN_OWNER)
+                && !this.training && !this.bonus;
     }
 
     private boolean enqueueTurn(int i, int i2, boolean physical) {

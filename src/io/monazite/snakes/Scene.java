@@ -931,6 +931,22 @@ final class Scene implements GLSurfaceView.Renderer {
         }
     }
 
+    private void settlementWallBursts(Game g, int anchorCell, float subX, float subZ) {
+        // The SIS line-terrain draw still submits the wall explosion model from
+        // the active effect pool. Keep the same material and playback as play.
+        int type = Game.TURN_HOLE; // The existing wall-explosion slot.
+        for (int slot = 0; slot < g.fx.length; slot++) {
+            int cell = g.fx[slot];
+            if (g.fxType[slot] != type || g.fxTime[slot] <= 0f || cell < 0
+                    || g.face(cell) != drawFace) continue;
+            float progress = VisualMotion.clamp(1f - g.fxTime[slot] / g.fxDuration[slot]);
+            float brightness = 1f - VisualMotion.ease((progress - .82f) / .18f);
+            float x = renderDx(g, cell, anchorCell) - subX;
+            float z = renderDz(g, cell, anchorCell) - subZ;
+            mesh(FX_NAMES[type], x, .5f, z, 0f, 1f, FX_COLORS[type], progress, false, brightness);
+        }
+    }
+
     private boolean nativeRetirement(OriginalPickupRetirement.Burst burst, int i, float f, float f2) {
         boolean z;
         Mesh mesh = this.models.get("pickup_explosion");
@@ -4615,10 +4631,9 @@ final class Scene implements GLSurfaceView.Renderer {
                 if ((n[1]==0 && o[1]==null)) { pc2 = 2236; continue; }
             }
             case 2212: {
-                o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
-                retN=(((io.monazite.snakes.RuntimeCamera)o[1]).opening())?1:0;
-                n[1]=(int)(retN); o[1]=null;
-                if ((!(n[1]==0 && o[1]==null))) { pc2 = 2236; continue; }
+                // Keep the world edge fade through opening, then use the same
+                // radius at the first live frame. This includes wire terrain.
+                if (((Scene)o[13]).original.opening()) { pc2 = 2232; continue; }
             }
             case 2228: {
                 Game round=(Game)o[0];
@@ -5601,9 +5616,14 @@ final class Scene implements GLSurfaceView.Renderer {
             }
             case 4364: {
                 // Both terrain exits have saved the outer face loop registers.
-                // Skip the separate colored actors, route objects and debris in outline mode.
+                // Skip unrelated colored actors/debris in outline mode, not soft-wall bursts.
                 if (terrainWire) {
                     terrainWire = false;
+                    Game round = (Game)o[0];
+                    if (round.completionActive()) {
+                        settlementWallBursts(round, (int)n[39], Float.intBitsToFloat((int)n[35]),
+                                Float.intBitsToFloat((int)n[33]));
+                    }
                     n[14]=n[39]; o[14]=null;
                     n[25]=Float.floatToRawIntBits(1f); o[25]=null;
                     pc2=6880; continue;

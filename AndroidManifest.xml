@@ -10,6 +10,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <activity android:name="io.monazite.snakes.Main" android:exported="false" android:screenOrientation="portrait" android:configChanges="screenSize|orientation|keyboardHidden|smallestScreenSize"/>
+        <activity android:name="io.monazite.snakes.Main" android:exported="false" android:screenOrientation="portrait" android:configChanges="screenSize|orientation|keyboard|keyboardHidden|smallestScreenSize"/>
     </application>
 </manifest>
