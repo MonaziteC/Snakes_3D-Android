@@ -7,17 +7,15 @@ import static io.monazite.snakes.Main.*;
 
 /** Pages reached through the SIS 1000 menu. All geometry is in the HUD safe rectangle. */
 final class SisPages {
-    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6;
+    private static final int NORMAL=0,CONTROL=1,SOUND=2,DATA=3,RESET=4,ERASE=5,TOUCH=6,KEYBOARD=7;
     private static final int PREV=-1,NEXT=-2,LANGUAGE=1000,SKIP_LOGO=901,CHANGE_VIEW=900,GO_BACK=202;
     private static final int TOUCH_PICKER=902, SET_SWIPE=903, SET_TAP=904, SET_BUTTONS=905;
-    private static final int TOUCH_VIBRATION=906;
+    private static final int TOUCH_VIBRATION=906, KEYBOARD_HELP=907;
     private static final int INK=SisMenu.INK, DIM=SisMenu.DIM, BLUE=0xff110066;
     final Main m;
     final Main.Hud h;
     final SisMenu parent;
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-    final Typeface heading=SisMenu.BUTTON;
-    final Typeface normal=Typeface.create("sans-serif",Typeface.NORMAL);
     final ArrayList<Label> labels=new ArrayList<>();
     final ArrayList<Key> keys=new ArrayList<>();
     final Path ornaments=new Path();
@@ -26,6 +24,7 @@ final class SisPages {
     private final RectF titleBounds=new RectF();
     int screen=-1,page=-1,sub,preferred=-1,previous=-1,total,gen,level=-1;
     float w,H,x,u,top,btm,headingY;
+    private float labelScale;
     String lang;
     boolean dirty=true,hasPanel,hasHeading;
     double since;
@@ -83,6 +82,7 @@ final class SisPages {
         case RESET:return SisMenu.RESET_PAGE;
         case ERASE:return SisMenu.ERASE_PAGE;
         case TOUCH:return SisMenu.TOUCH_MODE_PAGE;
+        case KEYBOARD:return 1101;
         default:return SisMenu.OPTIONS_PAGE;
         }
     }
@@ -92,7 +92,7 @@ final class SisPages {
         if(screen!=OPTIONS)return false;
         switch(command){
         case 72:case 73:case 74:case 106:case 100:case 104:
-        case TOUCH_PICKER:case SET_SWIPE:case SET_TAP:case SET_BUTTONS:return true;
+        case KEYBOARD_HELP:case TOUCH_PICKER:case SET_SWIPE:case SET_TAP:case SET_BUTTONS:return true;
         default:return false;
         }
     }
@@ -123,7 +123,7 @@ final class SisPages {
         if(m.screen==LANG){options(2);return true;}
         if(m.screen==OPTIONS && sub!=NORMAL){
             if(sub==RESET||sub==ERASE)show(OPTIONS,DATA,sub==RESET?0:1);
-            else if(sub==TOUCH)show(OPTIONS,CONTROL,0);
+            else if(sub==TOUCH || sub==KEYBOARD)show(OPTIONS,CONTROL,sub==TOUCH?0:m.externalKeyboardAvailable()?3:2);
             else options(sub==CONTROL?0:sub==SOUND?1:3);
             return true;
         }
@@ -156,6 +156,7 @@ final class SisPages {
         case SKIP_LOGO:m.prefs.edit().putBoolean("skipLogo",!m.prefs.getBoolean("skipLogo",false)).apply();break;
         case CHANGE_VIEW:m.camera();break;
         case TOUCH_VIBRATION:m.cycleTouchVibration();break;
+        case KEYBOARD_HELP:show(OPTIONS,KEYBOARD,0);break;
         case TOUCH_PICKER:
             show(OPTIONS,TOUCH,m.touchMode()==TouchMode.SWIPE?0:m.touchMode()==TouchMode.TAP?1:2);
             break;
@@ -195,9 +196,11 @@ final class SisPages {
     String tr(String cn,String en){return m.tr(cn,en);}
     Label make(String s,float cx,float cy,float sz,float max,int color,boolean strong){
         Label a=new Label();a.value=s;a.x=cx;a.color=color;a.strong=strong;
-        p.setTypeface(strong?heading:normal);p.setTextSize(sz);
-        a.size=sz*Math.min(1f,max/Math.max(1,p.measureText(s)));
-        p.setTextSize(a.size);a.y=cy-(p.ascent()+p.descent())*.5f;return a;
+        SisMenu.letters(p,strong);
+        p.setTextSize(sz*labelScale);
+        a.size=sz*Math.min(1f,max*labelScale/Math.max(1,p.measureText(s)));
+        p.setTextSize(a.size*labelScale);
+        a.y=cy-(p.ascent()+p.descent())/(2f*labelScale);return a;
     }
     void label(String s,float cx,float y,float sz,float max,int color,boolean strong){
         labels.add(make(s,cx,y,sz*u,max,color,strong));
@@ -209,7 +212,7 @@ final class SisPages {
     void title(String s,float y){
         hasHeading=true;headingY=y;
         Label a=make(s,x,y,12*u,Math.min(w*.73f,132*u),INK,true);labels.add(a);
-        float half=p.measureText(s)*.5f;
+        float half=p.measureText(s)*.5f/labelScale;
         titleBounds.set(x-half-3*u,y-10*u,x+half+3*u,y+10*u);
         float gap=half+8*u;
         for(int sign=-1;sign<=1;sign+=2){
@@ -250,16 +253,16 @@ final class SisPages {
     }
     void prose(String[] words,float from,float to,float font,boolean centered){
         ArrayList<String> lines=new ArrayList<>();
-        p.setTypeface(normal);p.setTextSize(font*u);
-        float max=143*u;
+        SisMenu.letters(p,false);p.setTextSize(font*u*labelScale);
+        float max=143*u, maxPx=max*labelScale;
         for(String s:words){
             s=s.trim();
             if(s.isEmpty()){
                 if(!lines.isEmpty()&&!lines.get(lines.size()-1).isEmpty())lines.add("");
                 continue;
             }
-            while(p.measureText(s)>max){
-                int n=p.breakText(s,true,max,null);
+            while(p.measureText(s)>maxPx){
+                int n=p.breakText(s,true,maxPx,null);
                 if(n<1||n>=s.length())break;
                 int split=s.lastIndexOf(' ',n);
                 if(split>n/2)n=split;
@@ -278,8 +281,8 @@ final class SisPages {
         float sz=Math.min(font,dy/u/1.29f);
         for(String s:lines){
             if(s.isEmpty()){cy+=dy*.48f;continue;}
-            p.setTextSize(sz*u);p.setTypeface(normal);
-            float cx=centered?x:x-max*.5f+p.measureText(s)*.5f;
+            p.setTextSize(sz*u*labelScale);SisMenu.letters(p,false);
+            float cx=centered?x:x-max*.5f+p.measureText(s)*.5f/labelScale;
             label(s,cx,cy,sz,max,INK,false);cy+=dy;
         }
     }
@@ -313,6 +316,10 @@ final class SisPages {
             tr("中间双击使用道具","Double-tap the center to use an item.")};
         }
     }
+    void keyboardDevicesChanged(){
+        if (m.screen==OPTIONS && (sub==KEYBOARD || sub==CONTROL)) dirty=true;
+    }
+
     String touchVibrationName(){
         switch(m.touchVibration){
             case OFF:return tr("关闭","Off");
@@ -333,10 +340,27 @@ final class SisPages {
                 (m.prefs.getBoolean("skipLogo",false)?tr("开","ON"):tr("关","OFF")),start+(paused?2:4)*gap);
             row(202,start+(paused?3:5)*gap);
         }else if(sub==CONTROL){
-            title(t(72),top);prose(instructions(),top+18*u,btm-92*u,8.2f,false);
-            row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-72*u);
-            row(TOUCH_VIBRATION,tr("震动强度","Vibration strength")+"    "+touchVibrationName(),btm-48*u);
-            row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u);
+            boolean keyboard=m.externalKeyboardAvailable();
+            float keyboardsRow=keyboard?24*u:0;
+            title(t(72),top);prose(instructions(),top+18*u,btm-92*u-keyboardsRow,8.2f,false);
+            row(TOUCH_PICKER,tr("操控方式","Control mode")+"    "+touchModeName(m.touchMode()),btm-72*u-keyboardsRow);
+            row(TOUCH_VIBRATION,tr("震动强度","Vibration strength")+"    "+touchVibrationName(),btm-48*u-keyboardsRow);
+            row(CHANGE_VIEW,tr("视角","Camera")+"    "+(m.camera==0?tr("自动","Auto"):m.camera),btm-24*u-keyboardsRow);
+            if(keyboard) row(KEYBOARD_HELP,tr("外接键盘","External keyboard"),btm-24*u);
+            row(202,btm);
+        }else if(sub==KEYBOARD){
+            title(tr("外接键盘","External keyboard"),top);
+            String[] lines = m.externalKeyboardAvailable() ? new String[]{tr("已连接","Connected"),
+                    tr("A / D 或 ← / →  左右转向","A / D or ← / →  Turn"),
+                    tr("按住 W / S 或 ↑ / ↓  加速 / 减速","Hold W / S or ↑ / ↓  Speed up / brake"),
+                    tr("Shift + 转向  急转","Shift + turn  Sharp turn"),
+                    tr("空格  道具     C  切换视角","Space  Item     C  Switch camera"),
+                    tr("按住 Q / E  左右观察","Hold Q / E  Look left / right"),
+                    tr("P 或 Esc  暂停 / 恢复","P or Esc  Pause / resume"),
+                    tr("回车  开始 / 确认；过场按回车推进","Enter  Start / confirm / advance cutscene"),
+                    tr("在菜单中，方向键或 WASD 移动，Esc 返回","Menus: arrows or WASD to move, Esc to go back")}
+                    : new String[]{tr("外接键盘已断开","External keyboard disconnected")};
+            prose(lines,top+18*u,btm-18*u,8.2f,false);
             row(202,btm);
         }else if(sub==TOUCH){
             float cy=H*.5f-36*u;
@@ -484,11 +508,14 @@ final class SisPages {
         h.focusScreen=screen;h.focus=initial;preferred=-1;
     }
     void write(Canvas c,Label a,int color){
-        p.setColor(color);p.setTextSize(a.size);SisMenu.letters(p,a.strong);
-        c.drawText(a.value,a.x,a.y,p);p.setStyle(Paint.Style.FILL);
+        p.setColor(color);p.setTextSize(a.size*labelScale);SisMenu.letters(p,a.strong);
+        PixelText.draw(c,p,a.value,a.x,a.y*labelScale,labelScale,h.viewport.top);
     }
     void render(Canvas c,double elapsed){
-        if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection) build();
+        if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection||labelScale!=h.unit) {
+            labelScale=h.unit;
+            build();
+        }
         if(m.running && !SisMenu.world(m))h.postInvalidateOnAnimation();
         p.setStyle(Paint.Style.FILL);p.setTextAlign(Paint.Align.CENTER);
         if(screen==INTRO){

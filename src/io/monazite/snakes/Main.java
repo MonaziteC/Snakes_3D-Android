@@ -17,6 +17,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
+import android.hardware.input.InputManager;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.SoundPool;
@@ -87,6 +88,7 @@ public class Main extends Activity {
     int page;
     private Runnable pendingWorldTick;
     private boolean playTouchStream;
+    private ExternalKeyboard externalKeyboard;
     MediaPlayer player;
     boolean practice;
     SharedPreferences prefs;
@@ -704,6 +706,8 @@ public class Main extends Activity {
     @Override // android.app.Activity
     protected void onResume() {
       super.onResume();
+      if (externalKeyboard == null) externalKeyboard = new ExternalKeyboard(getSystemService(InputManager.class), this);
+      externalKeyboard.start(worldHandler);
       running = true;
       gl.onResume();
       hud.last = 0;
@@ -715,6 +719,7 @@ public class Main extends Activity {
     protected void onPause() {
       synchronized (this) {
         running = false;
+        if (externalKeyboard != null) externalKeyboard.stop();
         SisMenu.pauseRootMotion(this);
         if (this.hud!=null) this.hud.cancelSelectTitlePress();
         stopWorldClock();
@@ -1204,6 +1209,7 @@ public class Main extends Activity {
     }
 
     public void clearInput() {
+        if (externalKeyboard != null) externalKeyboard.reset();
         this.controls.clear();
         if (this.hud != null) {
             this.hud.cinematicTarget = null; // Keep swallowing any release from the old stream.
@@ -1284,8 +1290,12 @@ public class Main extends Activity {
               ?magnitude:-magnitude;
           // Ordinary touch turns accepted just before a forced step are buffered.
           boolean nextForced=game.queue==0&&game.forcedTurnReason()!=0
-              && (owner<0 || game.training || game.bonus);
-          enqueued=game.turnFromControls(relative,owner);
+              && (game.training || game.bonus);
+          if (owner < 0) {
+            boolean two = game.dirs==4 && (action==TouchControls.Action.HARD_LEFT
+                || action==TouchControls.Action.HARD_RIGHT);
+            enqueued=game.turnFromKeyboard(relative,two?2:1);
+          } else enqueued=game.turnFromControls(relative,owner);
           accepted=enqueued&&!nextForced;
           break;
         }
@@ -1314,87 +1324,68 @@ public class Main extends Activity {
         applyHolds(actionSpeed, actionLook);
     }
 
-    @Override // android.app.Activity, android.view.KeyEvent.Callback
-    public synchronized boolean onKeyDown(int i, KeyEvent keyEvent) {
-        if (showingSisEpilogue() && (i==KeyEvent.KEYCODE_DPAD_CENTER ||
-                i==KeyEvent.KEYCODE_ENTER || i==KeyEvent.KEYCODE_NUMPAD_ENTER ||
-                i==KeyEvent.KEYCODE_BUTTON_A)) {
-            leaveEpiloguePostlude();
-            return true;
-        }
-        TouchControls.Action actionSnapshotTurn;
-        this.hud.invalidate();
-        if (this.screen == PLAY) {
-            switch (i) {
-                case 19:
-                    actionSnapshotTurn = TouchControls.Action.BOOST;
-                    break;
-                case 20:
-                    actionSnapshotTurn = TouchControls.Action.SLOW;
-                    break;
-                case 21:
-                case 29:
-                    actionSnapshotTurn = this.controls.snapshotTurn(TouchControls.Action.LEFT, this.game.dirs, keyEvent.isShiftPressed());
-                    break;
-                case 22:
-                case 32:
-                    actionSnapshotTurn = this.controls.snapshotTurn(TouchControls.Action.RIGHT, this.game.dirs, keyEvent.isShiftPressed());
-                    break;
-                case 23:
-                case 62:
-                    actionSnapshotTurn = TouchControls.Action.ACTIVATE;
-                    break;
-                case 31:
-                    actionSnapshotTurn = TouchControls.Action.CAMERA;
-                    break;
-                case 33:
-                    actionSnapshotTurn = TouchControls.Action.LOOK_RIGHT;
-                    break;
-                case 45:
-                    actionSnapshotTurn = TouchControls.Action.LOOK_LEFT;
-                    break;
-                case 66:
-                    actionSnapshotTurn = TouchControls.Action.START;
-                    break;
-                default:
-                    actionSnapshotTurn = null;
-                    break;
-            }
-            if (actionSnapshotTurn != null) {
-                if (keyEvent.getRepeatCount() == 0) {
-                    playPress(TouchControls.keyOwner(i), actionSnapshotTurn);
-                }
-                return NATIVE_OPENING_PREVIEW_BUILD;
-            }
-        } else {
-            switch (i) {
-                case 19:
-                    this.hud.moveFocus(MENU, -1);
-                    return NATIVE_OPENING_PREVIEW_BUILD;
-                case 20:
-                    this.hud.moveFocus(MENU, PLAY);
-                    return NATIVE_OPENING_PREVIEW_BUILD;
-                case 21:
-                    this.hud.moveFocus(-1, MENU);
-                    return NATIVE_OPENING_PREVIEW_BUILD;
-                case 22:
-                    this.hud.moveFocus(PLAY, MENU);
-                    return NATIVE_OPENING_PREVIEW_BUILD;
-                case 23:
-                case 66:
-                    if (keyEvent.getRepeatCount() == 0) {
-                        this.hud.confirmFocus();
-                    }
-                    return NATIVE_OPENING_PREVIEW_BUILD;
-            }
-        }
-        return super.onKeyDown(i, keyEvent);
+    boolean externalKeyboardAvailable() {
+        return externalKeyboard != null && externalKeyboard.available();
     }
 
-    @Override // android.app.Activity, android.view.KeyEvent.Callback
-    public synchronized boolean onKeyUp(int i, KeyEvent keyEvent) {
-        releaseInput(TouchControls.keyOwner(i));
-        return super.onKeyUp(i, keyEvent);
+    synchronized void keyboardDevicesChanged() {
+        if (hud == null) return;
+        if (!externalKeyboardAvailable()) hud.keyFocus = false;
+        if (hud.sisMenu != null) hud.sisMenu.keyboardDevicesChanged();
+        hud.invalidate();
+    }
+
+    // Route gameplay before View focus navigation. No wait for key-up, double-click,
+    // repeat delay, or posted Runnable; the first legally steerable world step turns.
+    @Override
+    public synchronized boolean dispatchKeyEvent(KeyEvent event) {
+        if (externalKeyboard == null || hud == null || !running)
+            return super.dispatchKeyEvent(event);
+        if (event.getAction() == KeyEvent.ACTION_UP && externalKeyboard.release(event))
+            return true;
+        if (!externalKeyboard.accepts(event) || event.getAction() != KeyEvent.ACTION_DOWN)
+            return super.dispatchKeyEvent(event);
+        int key = event.getKeyCode();
+        boolean confirm = ExternalKeyboard.confirmKey(key);
+        boolean first = event.getRepeatCount() == 0 && !event.isCanceled();
+        if (showingSisEpilogue() && confirm) {
+            if (first) leaveEpiloguePostlude();
+            return true;
+        }
+        if (screen == PLAY) {
+            Cinematic phase = cinematic();
+            if (confirm && phase != null) {
+                if (first) skipCinematic(game,phase,phase==Cinematic.SETTLEMENT
+                        ?game.completionScene.confirmWindow():null);
+                return true;
+            }
+            TouchControls.Action action = ExternalKeyboard.playAction(key,event.isShiftPressed());
+            if (action != null) {
+                if (first) playPress(TouchControls.heldAction(action)
+                        ? externalKeyboard.pressOwner(event) : -1, action);
+                return true;
+            }
+        } else {
+            switch (ExternalKeyboard.directionKey(key)) {
+                case KeyEvent.KEYCODE_DPAD_UP: hud.moveFocus(0,-1); return true;
+                case KeyEvent.KEYCODE_DPAD_DOWN: hud.moveFocus(0,1); return true;
+                case KeyEvent.KEYCODE_DPAD_LEFT: hud.moveFocus(-1,0); return true;
+                case KeyEvent.KEYCODE_DPAD_RIGHT: hud.moveFocus(1,0); return true;
+                case KeyEvent.KEYCODE_P:
+                    if (screen != PAUSE) break;
+                    if (first) onBackPressed();
+                    return true;
+                case KeyEvent.KEYCODE_ESCAPE:
+                    if (first) onBackPressed();
+                    return true;
+                default:
+                    if (confirm) {
+                        if (first) hud.confirmFocus();
+                        return true;
+                    }
+            }
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     final class Hud extends View {
@@ -1433,6 +1424,7 @@ public class Main extends Activity {
         final HashMap<Integer, MenuTouch> menuTouches;
         final int muted;
         private final Rect openingInk;
+        private final Paint openingText = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
         final LightingColorFilter[] openingShades;
         final Paint paint;
         final ArrayList<TouchControls.Action> playBindings;
@@ -1625,6 +1617,9 @@ public class Main extends Activity {
             this.wordShapes = new Path[128];
             setFocusable(Main.NATIVE_OPENING_PREVIEW_BUILD);
             setClickable(Main.NATIVE_OPENING_PREVIEW_BUILD);
+            // Menus paint their own focused item. Android's default focus
+            // drawable would cover the entire transparent, full-screen HUD.
+            setDefaultFocusHighlightEnabled(false);
         }
 
         void rect(Canvas canvas, float f, float f2, float f3, float f4, float f5, int i) {
@@ -1930,6 +1925,8 @@ public class Main extends Activity {
                 c.translate(p.originalLeft, p.originalTop);
                 c.scale(p.scale, p.scale);
                 c.clipRect(0, 0, 240, 320);
+                float textScale = viewport.unit * p.scale;
+                float textOriginY = viewport.top + viewport.unit * p.originalTop;
                 if (frame.titleShade >= 0) {
                     String title = t(frame.titleId);
                     String subtitle = t(frame.subtitleId);
@@ -1937,12 +1934,12 @@ public class Main extends Activity {
                         title = title.replace("%U", Integer.toString(chapter));
                         if (!subtitle.isEmpty()) subtitle = "\"" + subtitle + "\"";
                     }
-                    openingLabel(c, title, OpeningTextSlots.TITLE, frame.titleShade);
-                    openingLabel(c, subtitle, OpeningTextSlots.NAME, frame.titleShade);
+                    openingLabel(c, title, OpeningTextSlots.TITLE, frame.titleShade, textScale, textOriginY);
+                    openingLabel(c, subtitle, OpeningTextSlots.NAME, frame.titleShade, textScale, textOriginY);
                 }
                 if (frame.hintShade >= 0) {
-                    openingLabel(c, t(OriginalOpeningOverlay.HINT1), OpeningTextSlots.HINT1, frame.hintShade);
-                    openingLabel(c, t(OriginalOpeningOverlay.HINT2), OpeningTextSlots.HINT2, frame.hintShade);
+                    openingLabel(c, t(OriginalOpeningOverlay.HINT1), OpeningTextSlots.HINT1, frame.hintShade, textScale, textOriginY);
+                    openingLabel(c, t(OriginalOpeningOverlay.HINT2), OpeningTextSlots.HINT2, frame.hintShade, textScale, textOriginY);
                 }
                 if (frame.secondsShade >= 0) {
                     int value = frame.seconds;
@@ -1950,7 +1947,7 @@ public class Main extends Activity {
                         hudVectors.digit(c, value % 10, OpeningTextSlots.DIGITS_LEFT + n * 15,
                                 OpeningTextSlots.DIGITS_TOP, 15, OpeningTextSlots.DIGITS_HEIGHT, 0, frame.secondsShade);
                     }
-                    openingLabel(c, t(OriginalOpeningOverlay.SECONDS), OpeningTextSlots.SECONDS, frame.secondsShade);
+                    openingLabel(c, t(OriginalOpeningOverlay.SECONDS), OpeningTextSlots.SECONDS, frame.secondsShade, textScale, textOriginY);
                     if (frame.showLives) drawOpeningLives(c, phase, tick, game.lives);
                 }
             } finally {
@@ -1982,28 +1979,26 @@ public class Main extends Activity {
           }
         }
 
-        private void openingLabel(Canvas canvas, String str, int i, int i2) {
-            if (str.isEmpty()) {
-                return;
-            }
-            this.paint.setStyle(Paint.Style.FILL);
-            this.paint.setColor((i2 * 1118481) | (-16777216));
-            this.paint.setTextAlign(Paint.Align.LEFT);
-            this.paint.setTypeface(i <= Main.PLAY ? this.titleFace : this.bodyFace);
-            this.paint.setTextSize(OpeningTextSlots.nominal(i));
-            for (int i3 = Main.MENU; i3 < Main.PAUSE; i3 += Main.PLAY) {
-                this.paint.getTextBounds(str, Main.MENU, str.length(), this.openingInk);
-                float fFit = OpeningTextSlots.fit(i, this.openingInk.width(), this.openingInk.height(), this.paint.measureText(str));
-                if (fFit >= 1.0f) {
-                    break;
+        private void openingLabel(Canvas canvas, String text, int slot, int shade,
+                                  float scale, float originY) {
+            if (text.isEmpty()) return;
+            Paint ink = this.openingText;
+            ink.setColor(0xff000000 | shade * 0x111111);
+            ink.setTypeface(slot <= OpeningTextSlots.NAME ? titleFace : bodyFace);
+            ink.setTextSize(OpeningTextSlots.nominal(slot) * scale);
+            for (int attempt = 0; attempt < 4; attempt++) {
+                ink.getTextBounds(text, 0, text.length(), openingInk);
+                float fit = OpeningTextSlots.fit(slot, openingInk.width() / scale,
+                        openingInk.height() / scale, ink.measureText(text) / scale);
+                if (fit >= 1f) {
+                    float x = OpeningTextSlots.x(openingInk.left / scale, openingInk.right / scale);
+                    float baselinePx = OpeningTextSlots.baseline(slot,
+                            openingInk.top / scale, openingInk.bottom / scale) * scale;
+                    PixelText.draw(canvas, ink, text, x, baselinePx, scale, originY);
+                    return;
                 }
-                this.paint.setTextSize(this.paint.getTextSize() * fFit * 0.97f);
+                ink.setTextSize(ink.getTextSize() * fit * .97f);
             }
-            this.paint.getTextBounds(str, Main.MENU, str.length(), this.openingInk);
-            if (OpeningTextSlots.fit(i, this.openingInk.width(), this.openingInk.height(), this.paint.measureText(str)) < 1.0f) {
-                return;
-            }
-            canvas.drawText(str, OpeningTextSlots.x(this.openingInk.left, this.openingInk.right), OpeningTextSlots.baseline(i, this.openingInk.top, this.openingInk.bottom), this.paint);
         }
 
         private LinearGradient bottomStatusShade(float f) {

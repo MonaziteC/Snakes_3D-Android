@@ -414,6 +414,22 @@ final class Game {
         this.launching = false;
     }
 
+    boolean settlementBreaksSoftWalls() {
+        // SIS states 6 and 15 share 2994c. Their phase-2 transition sets
+        // actor +0x1508/+0x1509 before the world update (29c44..29c5c).
+        // Keep the native bonus actor's existing colored-phase impacts.
+        return completionActive() && (!this.bonus
+                || this.nativeBonusSettlementEnabled() && this.completionScene.phase >= 2);
+    }
+
+    void shatterSoftWall(int cell) {
+        if (tile(cell) != 0) return;
+        // SIS 3a7c0 clears just the hit tile (including its face) and
+        // activates the wall explosion even while impact sound is disabled.
+        this.map[cell] = 0;
+        effect(cell, TURN_HOLE);
+    }
+
     void breakSettlementSoftWall(int i) {
         // SIS 26bf8 disables length loss, not the 42e68 wall effect.
         if (this.completionScene.phase<2) {
@@ -426,8 +442,7 @@ final class Game {
             }
         }
         // 29c4c sets the silent impact flag before the first line-mode world tick.
-        effect(i,TURN_HOLE);
-        this.map[i]=0;
+        shatterSoftWall(i);
     }
 
     void nativeOpeningTrialWall(int i, boolean z) {
@@ -442,21 +457,31 @@ final class Game {
             this.invulnerable=0;
             hit(z ? 16 : TURN_OUTSIDE);
             this.invulnerable=previousInvulnerability;
-            if (this.dying() && this.death.state==OriginalDeathFlow.SHRINK) {
-                // Native impact arms the burst on this callback, not on the next.
-                this.currentQ=4096;
-                this.units=OriginalDeathFlow.shrinkLength(this.units);
-                this.energy=this.units;
-                this.death.startExplosion();
-                this.death.advanceExplosion();
-                this.sound.play("die2_1");
-            }
+            startNativeBonusWallBurst();
         } else hit(z ? 16 : TURN_OUTSIDE);
         if (z || dying()) {
             return;
         }
-        effect(i, TURN_HOLE);
-        this.map[i] = 0;
+        shatterSoftWall(i);
+    }
+
+    private void startNativeBonusWallBurst() {
+        if (this.death.state != OriginalDeathFlow.SHRINK) return;
+        // The bonus actor advances the explosion directly, not the ordinary
+        // per-update shrink state. Native impacts arm it on this callback.
+        this.currentQ=4096;
+        this.units=OriginalDeathFlow.shrinkLength(this.units);
+        this.energy=this.units;
+        this.death.startExplosion();
+        this.death.advanceExplosion();
+        this.sound.play("die2_1");
+    }
+
+    void nativeOpeningTrialExhaustedHardWall() {
+        die();
+        if (!dying()) return;
+        this.currentQ=4096;
+        if (this.nativeBonusSettlementEnabled()) startNativeBonusWallBurst();
     }
 
     void nativeOpeningTrialTarget(int i) {
@@ -1148,11 +1173,23 @@ final class Game {
                 : enqueueTurn(relative, owner, physical);
     }
 
+    private static final int KEYBOARD_TURN_OWNER = -2;
+
+    boolean turnFromKeyboard(int relative, int steps) {
+        // A key-down is final: share the bounded FIFO, without touch cancel/edit.
+        return enqueueTouchTurns(relative, KEYBOARD_TURN_OWNER,
+                this.nativeOpeningTrial != null, steps, true);
+    }
+
     boolean largeSwipeTurn(int relative, int owner) {
         return enqueueTouchTurns(relative, owner, this.nativeOpeningTrial != null, 2);
     }
 
     private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count) {
+        return enqueueTouchTurns(relative, owner, physical, count, false);
+    }
+
+    private boolean enqueueTouchTurns(int relative, int owner, boolean physical, int count, boolean finished) {
         if (dying()) return false;
         int free=(queue==0?1:0)+(second==0?1:0)+repeatOwner.length-repeats;
         // Bound latency and never replace an accepted turn. A square hard
@@ -1163,14 +1200,14 @@ final class Game {
                 queue=relative;
                 queueOwner=owner;
                 queuePhysicalTurn=physical;
-                queueTouchFinished=false;
+                queueTouchFinished=finished;
             } else if (second==0) {
                 second=relative;
                 secondOwner=owner;
                 secondPhysicalTurn=physical;
-                secondTouchFinished=false;
+                secondTouchFinished=finished;
             } else {
-                storeRepeat(repeats++,relative,owner,physical,false);
+                storeRepeat(repeats++,relative,owner,physical,finished);
             }
         }
         wait=false;
@@ -1195,9 +1232,10 @@ final class Game {
 
     // The forced geometry still wins. An Android touch waits at the head
     // until a playable cell instead of spending a turn on an automatic flip.
-    // Keep native bonus playback and hardware/recorded input rules intact.
+    // Live keyboard commands share this policy; recorded/bonus rules stay intact.
     private boolean bufferedTouchTurn() {
-        return this.queueOwner >= 0 && !this.training && !this.bonus;
+        return (this.queueOwner >= 0 || this.queueOwner == KEYBOARD_TURN_OWNER)
+                && !this.training && !this.bonus;
     }
 
     private boolean enqueueTurn(int i, int i2, boolean physical) {
@@ -1944,7 +1982,7 @@ final class Game {
             candidate=coordinate(gridX(this.head),gridZ(this.head),1-face(this.head));
         }
         boolean across=face(candidate)!=face(this.head), curveWall=false;
-        if (finishing && !this.bonus && tile(candidate)==0) breakSettlementSoftWall(candidate);
+        if (finishing && tile(candidate)==0 && settlementBreaksSoftWalls()) breakSettlementSoftWall(candidate);
         else if (wall(candidate)) {
             boolean hard=solid(candidate);
             if (!finishing) this.sound.play(hard?"solid_wall4_2":"break_wall3_2");
@@ -1959,8 +1997,7 @@ final class Game {
             if (!finishing) hit(hard?16:TURN_OUTSIDE);
             if (this.wait || this.over || dying()) return;
             if (!hard && !finishing) {
-                effect(candidate,TURN_HOLE);
-                this.map[candidate]=0;
+                shatterSoftWall(candidate);
             } else {
                 if (across && !finishing) return;
                 for (int turn=1; turn<=this.dirs/2; turn++) {

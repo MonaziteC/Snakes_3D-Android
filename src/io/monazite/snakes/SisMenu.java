@@ -21,6 +21,8 @@ final class SisMenu {
     private static final int[] RESUME={68,60,195,202};
     private static final int[] RESTART={204,203}, QUIT={204,203};
     private final SisPages pages;
+
+    void keyboardDevicesChanged(){pages.keyboardDevicesChanged();}
     private final Main m;
     private final Main.Hud h;
     private int logoAlpha=66;

@@ -16,20 +16,14 @@ final class OpeningHudFrame {
         showLives = !bonus;
         showBar = !bonus && OriginalOpeningOverlay.evolverVisible(phase, tick);
 
-        // Bonus timing begins at tick 32, not tick 48. Keep its signed ramp,
-        // but never attach a different position to any tick or dial frame.
-        if (bonus) {
-            secondsShade = phase == 1 && tick >= 32 ? Math.min(15, tick - 32)
-                    : phase == 2 && tick < 16 ? 15 - tick : -1;
-            int signed = phase == 1 && tick < 64 ? limit * (tick - 48) >> 5 : limit;
-            seconds = Math.abs(signed);
-            dial = phase == 1 && tick < 64
-                    ? Math.max(0, Math.min(8, 8 - signed / Math.max(1, limit >> 3))) : 0;
-        } else {
-            secondsShade = OriginalOpeningOverlay.secondsShade(phase, tick);
-            seconds = OriginalOpeningOverlay.displaySeconds(phase, tick, limit);
-            dial = OriginalOpeningOverlay.displayClockFrame(phase, tick);
-        }
+        // Both intro counters use one monotone 32-update sweep; the bonus HUD
+        // starts it earlier. Derive seconds and sprite frame from the same age
+        // rather than using a signed countdown and abruptly forcing frame 0.
+        int start = bonus ? 32 : 48;
+        secondsShade = OriginalOpeningOverlay.secondsShade(phase, phase == 1 ? tick + 48 - start : tick);
+        int age = phase == 1 ? Math.max(0, Math.min(32, tick - start)) : 32;
+        seconds = phase != 2 && (phase != 1 || tick < start) ? -1 : (int) ((long) limit * age / 32);
+        dial = seconds < 0 ? -1 : 8 - age / 4;
         // The numbers disappear before the dial moves to the live status row.
         dialShade = phase == 2 ? 15 : secondsShade;
     }
