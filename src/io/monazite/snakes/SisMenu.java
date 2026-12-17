@@ -53,7 +53,7 @@ final class SisMenu {
         int save=c.saveLayerAlpha(dest,logoAlpha);
         try{c.drawPicture(p,dest);}finally{c.restoreToCount(save);}
     }
-    private float w, height, pitch, centerY, half, size;
+    private float w,height,pitch,centerY,half,size,viewportDensity;
     private long last;
     private double elapsed;
     private String locale;
@@ -366,9 +366,9 @@ final class SisMenu {
     }
 
     private void layout(){
-        w=h.W; height=h.H; locale=m.language;
+        w=h.W; height=h.H; locale=m.language; viewportDensity=h.viewport.density;
         // Original geometry has 120 x 20 bodies, centres 24 units apart and 4-high rails.
-        float u=Math.min(w/176f,height/264f);
+        float u=h.viewport.menuScale(Math.min(w/176f,height/264f));
         pitch=u*24; half=60*u; size=10*u;
         centerY=(height-(list.length-1)*pitch)*.5f;
         float end=w*.5f+1f, neck=half+6*u, thin=2*u;
@@ -407,7 +407,7 @@ final class SisMenu {
             h.focusScreen=Main.MENU;h.focus=0;return;
         }
         letters(text,true);
-        if(locale==null || !locale.equals(m.language) || h.W!=w || h.H!=height) layout();
+        if(locale==null || !locale.equals(m.language) || h.W!=w || h.H!=height || viewportDensity!=h.viewport.density) layout();
         if(h.focusScreen!=Main.MENU || h.focus<0 || h.focus>=list.length){
             h.focus=list==ROOT?rootFocus:0; h.focusScreen=Main.MENU;
         }

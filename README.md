@@ -17,7 +17,7 @@
 
 **Play Nokia’s classic 3D snake game on Android.**
 
-This unofficial native Android port brings *Snakes* from Symbian to modern phones. It pairs the original level designs, music and sound effects with high-resolution rendering, a vector interface and one-handed touch controls. No emulator is required.
+This unofficial native Android port brings *Snakes* from Symbian to Android phones, foldables and tablets. It pairs the original level designs, music and sound effects with high-resolution rendering, a vector interface and one-handed touch controls. No emulator is required.
 
 <p align="center">
   <a href="docs/screenshots/menu.webp"><img src="docs/screenshots/menu.webp" width="24%" alt="Main menu"></a>
@@ -37,7 +37,12 @@ Play through the story or revisit a favorite map in level select. Across the 37 
 
 ## Installation
 
-Check [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) for available APKs and release notes. The game runs in portrait orientation and requires Android 8.0 (API 26) or later, OpenGL ES 2.0 and a touchscreen.
+Check [Releases](https://github.com/MonaziteC/Snakes_3D-Android/releases) for available APKs and release notes. The game requires Android 8.0 (API 26) or later, OpenGL ES 2.0 and a touchscreen.
+
+### Device compatibility
+
+- **Phones and foldable cover screens:** The compact layout stays in portrait. Terrain visibility adjusts to the game window’s aspect ratio.
+- **Foldable inner screens and tablets:** The game adapts to wider windows, keeps the HUD clear of system bars and cutouts, and puts virtual buttons on both sides. On eligible large screens it follows the system rotation setting.
 
 ## Controls
 
@@ -55,7 +60,7 @@ Use the on-screen buttons or play directly on the game surface.
 
 ## Development status
 
-The game is in **Preview**. Most gameplay features are in place. Current work focuses on performance and device compatibility.
+Most gameplay features and core device layouts are in place. Current work focuses on performance and fidelity to the original.
 
 | Area | Status |
 | --- | --- |
@@ -64,7 +69,8 @@ The game is in **Preview**. Most gameplay features are in place. Current work fo
 | 3D terrain, cameras and snake movement | Largely complete |
 | Menus, HD HUD, transitions and audio | Largely complete |
 | Touch gestures and on-screen controls | Largely complete |
-| Frame pacing on complex maps, high refresh rates and device compatibility | In progress |
+| Device compatibility and large-screen layouts | Largely complete |
+| Frame pacing on complex maps and high refresh rates | In progress |
 
 Some animation timings and movement details may still differ from the original. Comparison footage from Symbian devices is welcome.
 

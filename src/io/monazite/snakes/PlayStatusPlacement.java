@@ -12,20 +12,36 @@ final class PlayStatusPlacement {
     final float centerY;
     final float clockLeft;
     final float clockTop;
+    final float clockSize;
     final float columnWidth;
     final float statusCenter;
     final float timerCenter;
+    final float scale;
 
     PlayStatusPlacement(float f, float f2) {
-        this.columnWidth = f / 3.0f;
-        this.timerCenter = this.columnWidth * 0.5f;
-        this.statusCenter = f - this.timerCenter;
-        this.centerY = f2 - 26.0f;
-        this.clockLeft = this.timerCenter - 44.0f;
-        this.clockTop = this.centerY - 14.0f;
-        this.barScale = Math.min(2.0f, (this.columnWidth - 16.0f) / 46.0f);
-        this.boostLeft = this.statusCenter - (this.barScale * 23.0f);
-        this.boostTop = this.centerY - (this.barScale * 7.0f);
+        this(f,f2,Float.POSITIVE_INFINITY);
+    }
+    PlayStatusPlacement(float f, float f2,float columnLimit) {
+        this(f,f2,Math.min(f/3f,columnLimit),0f,1f,0f);
+    }
+
+    static PlayStatusPlacement wide(float w,float centerY,float inset,float scale,float bars) {
+        return new PlayStatusPlacement(w,centerY,2f*inset,inset,scale,bars);
+    }
+
+    private PlayStatusPlacement(float w,float y,float column,float inset,float scale,float bars) {
+        boolean wide=inset>0f;
+        this.columnWidth=column;
+        this.timerCenter=column*.5f;
+        this.statusCenter=w-timerCenter;
+        this.centerY=wide ? y : y-26f;
+        this.clockSize=ROW_HEIGHT*scale;
+        this.clockLeft=timerCenter-(wide ? clockSize*.5f : 44f);
+        this.clockTop=centerY-clockSize*.5f;
+        this.barScale=wide ? bars*scale : Math.min(2f,(column-16f)/46f);
+        this.boostLeft=statusCenter-barScale*23f;
+        this.boostTop=centerY-barScale*7f;
+        this.scale=scale;
     }
 
     float healthLeft() {

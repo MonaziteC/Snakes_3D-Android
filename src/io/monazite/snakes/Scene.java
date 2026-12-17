@@ -81,6 +81,8 @@ final class Scene implements GLSurfaceView.Renderer {
     private float terrainFadeRow;
     private final SisPresentationMath.Horizon horizon = new SisPresentationMath.Horizon();
     private boolean useHorizon;
+    private final SisTerrainDistance sisRange=new SisTerrainDistance();
+    private boolean nativeGroundRange, inGroundCell, emissiveGround, actorHorizon;
 
     boolean localTile(Game game,int dx,int dz) {
         // The extended horizon repeats the floor, never the player's trail.
@@ -126,8 +128,8 @@ final class Scene implements GLSurfaceView.Renderer {
     int vertex;
     int width;
     int worldBeforeSnake;
-    private static final FloorCorners SQUARE_FLOOR = new FloorCorners(OriginalFloorSurface.ordinary(false));
-    private static final FloorCorners HEX_FLOOR = new FloorCorners(OriginalFloorSurface.ordinary(true));
+    private static final FloorCorners SQUARE_FLOOR = new FloorCorners(false);
+    private static final FloorCorners HEX_FLOOR = new FloorCorners(true);
     static final float[] X = {0.866f, 0.0f, -0.866f, -0.866f, 0.0f, 0.866f, 0.866f};
     static final float[] Z = {0.5f, 1.0f, 0.5f, -0.5f, -1.0f, -0.5f, 0.5f};
     static final int[] TAIL_EDGE = {2, 7, 4, 9};
@@ -350,6 +352,7 @@ final class Scene implements GLSurfaceView.Renderer {
         this.historyNative = false;
         this.width = i;
         this.height = i2;
+        sisRange.viewport(i,i2);
         GLES20.glViewport(0, 0, i, i2);
         if (this.historyTex != 0) {
             this.historyName[0] = this.historyTex;
@@ -531,7 +534,9 @@ final class Scene implements GLSurfaceView.Renderer {
         final int[] indirect;
         final int[] xz;
 
-        FloorCorners(OriginalFloorSurface.Mesh mesh) {
+        final boolean[] outer;
+        FloorCorners(boolean hex) {
+            OriginalFloorSurface.Mesh mesh=OriginalFloorSurface.ordinary(hex);
             int[] iArr = new int[mesh.xz.length];
             this.indirect = new int[mesh.xz.length / 2];
             int i = 0;
@@ -549,11 +554,14 @@ final class Scene implements GLSurfaceView.Renderer {
                 this.indirect[i2 / 2] = i3 * 2;
             }
             this.xz = Arrays.copyOf(iArr, i);
+            outer=new boolean[i/2]; int[] rim=BoardGeometry.terrainRim(hex);
+            for(int k=0;k<i;k+=2) for(int j=0;j<rim.length;j+=2)
+                if(xz[k]==rim[j] && xz[k+1]==rim[j+1])outer[k/2]=true;
         }
     }
 
     void v(float f, float f2, float f3, int i, float f4) {
-        if (this.terrainFadeRadius > 0.0f) {
+        if (!inGroundCell && this.terrainFadeRadius > 0.0f) {
             f4 *= terrainShade(f, f3);
         }
         project(f, f2, f3);
@@ -561,7 +569,13 @@ final class Scene implements GLSurfaceView.Renderer {
     }
 
     void emitWorld(float f, float f2, float f3, int i, float f4) {
-        if (this.count + 6 > this.data.length) {
+        if(inGroundCell){
+            int depth=SisTerrainDistance.depth(vp,f,f2,f3);
+            sisRange.triW[sisRange.triN++]=depth;
+            if(!emissiveGround)i=SisTerrainDistance.rgb(i,sisRange.fogAt(depth));
+        }
+        // A near-straddling triangle may be clipped into two triangles.
+        if (this.count + (inGroundCell?24:6) > this.data.length) {
             this.data = Arrays.copyOf(this.data, this.data.length * 2);
             this.buf = ByteBuffer.allocateDirect(this.data.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         }
@@ -590,6 +604,7 @@ final class Scene implements GLSurfaceView.Renderer {
         int i7 = this.count;
         this.count = i7 + 1;
         fArr6[i7] = Math.min(1.0f, (i & 255) * f5);
+        if(inGroundCell && sisRange.triN==3){sisRange.triN=0;count=sisRange.finishTriangle(data,count);}
     }
 
     void project(float f, float f2, float f3) {
@@ -652,7 +667,10 @@ final class Scene implements GLSurfaceView.Renderer {
         this.lineCount = i3 + 1;
         fArr3[i3] = this.projected[2];
         final float fFade;
-        if (rimShade > 0) {
+        final int nativeDepth=inGroundCell?SisTerrainDistance.depth(vp,projected[0],projected[1],projected[2]):0;
+        if(inGroundCell) {
+            fFade=rimShade>0?rimShade/15f:emissiveGround?wireGray/15f:sisWireFogGray(sisRange.fogAt(nativeDepth),wireGray);
+        } else if (rimShade > 0) {
             fFade = rimShade / 15f;
         } else if (this.original != null && !this.selectionPreview && this.original.chain.camera.mode != 0) {
             // SIS primitive 0x121 fogs each endpoint from projected W, not board-edge distance.
@@ -676,6 +694,7 @@ final class Scene implements GLSurfaceView.Renderer {
         int i6 = this.lineCount;
         this.lineCount = i6 + 1;
         fArr6[i6] = fFade;
+        if(inGroundCell)lineCount=sisRange.finishLine(lines,lineCount,nativeDepth);
     }
 
     static float sisWireGray(int depthQ12) {
@@ -685,8 +704,10 @@ final class Scene implements GLSurfaceView.Renderer {
     private static float sisWireGray(int depthQ12, int wireGray) {
         // 0x24954: default distance 0x28000 / initial F178=16793, native fixed reciprocal.
         // 0x6920: near clip 0xc00; 0x6eb6c: clamp RGB444 lookup index to 0..15.
-        int fogNibble = (int) (((39961L + 0xc00 - depthQ12) * 26869) >> 26);
-        fogNibble = Math.max(0, Math.min(15, fogNibble));
+        return sisWireFogGray(SisTerrainDistance.fog(depthQ12),wireGray);
+    }
+
+    private static float sisWireFogGray(int fogNibble, int wireGray) {
         return (((fogNibble << 12) / 15) * wireGray >> 12) / 15.0f;
     }
 
@@ -757,6 +778,14 @@ final class Scene implements GLSurfaceView.Renderer {
 
     private void terrainRing(float f, float f2, float f3, int i, boolean z, int i2) {
         int[] iArrTerrainRim = BoardGeometry.terrainRim(z);
+        if(inGroundCell && emissiveGround && !terrainWire) {
+            // 0x241/0x261 wire is clipped segment by segment. 0x41/0x61 solid is a whole face.
+            for(int j=0;j<iArrTerrainRim.length;j+=2){
+                project(f+OriginalSpeedTile.local(iArrTerrainRim[j],i2),f3,
+                        f2+OriginalSpeedTile.local(iArrTerrainRim[j+1],i2));
+                if(sisRange.clipsFar(SisTerrainDistance.depth(vp,projected[0],projected[1],projected[2])))return;
+            }
+        }
         int i3 = 0;
         while (i3 < iArrTerrainRim.length) {
             int i4 = i3 + 2;
@@ -806,7 +835,7 @@ final class Scene implements GLSurfaceView.Renderer {
         OriginalFloorSurface.Mesh meshOrdinary = OriginalFloorSurface.ordinary(z);
         int iDarkRgb = OriginalFloorSurface.darkRgb(i);
         int i2 = 0;
-        if (!this.cacheOrdinaryFloor) {
+        if (!inGroundCell && !this.cacheOrdinaryFloor) {
             while (i2 < meshOrdinary.xz.length) {
                 v(f + BoardGeometry.halfWorld(meshOrdinary.xz[i2]), 0.0f, f2 + BoardGeometry.halfWorld(meshOrdinary.xz[i2 + 1]), i2 < meshOrdinary.brightFrom ? iDarkRgb : i, 1.0f);
                 i2 += 2;
@@ -814,11 +843,17 @@ final class Scene implements GLSurfaceView.Renderer {
             return;
         }
         FloorCorners floorCorners = z ? HEX_FLOOR : SQUARE_FLOOR;
+        boolean skipOuter=false,skipInner=false;
         for (int i3 = 0; i3 < floorCorners.xz.length; i3 += 2) {
             float fHalfWorld = BoardGeometry.halfWorld(floorCorners.xz[i3]) + f;
             float fHalfWorld2 = BoardGeometry.halfWorld(floorCorners.xz[i3 + 1]) + f2;
-            float fFade = this.terrainFadeRadius > 0.0f ? terrainShade(fHalfWorld, fHalfWorld2) : 1.0f;
+            float fFade = !inGroundCell && this.terrainFadeRadius > 0.0f ? terrainShade(fHalfWorld, fHalfWorld2) : 1.0f;
             project(fHalfWorld, 0.0f, fHalfWorld2);
+            if(inGroundCell && sisRange.clipsFar(SisTerrainDistance.depth(vp,projected[0],projected[1],projected[2]))){
+                // The SIS submits the outer and inset faces as individual 4/6-gons.
+                if(floorCorners.outer[i3/2])skipOuter=true;
+                else skipInner=true;
+            }
             int i4 = i3 * 2;
             this.floorProjection[i4] = this.projected[0];
             this.floorProjection[i4 + 1] = this.projected[1];
@@ -826,9 +861,33 @@ final class Scene implements GLSurfaceView.Renderer {
             this.floorProjection[i4 + 3] = fFade;
         }
         while (i2 < floorCorners.indirect.length) {
+            if(i2*2 < meshOrdinary.brightFrom ? skipOuter : skipInner){i2++;continue;}
             int i5 = floorCorners.indirect[i2];
             emitWorld(this.floorProjection[i5], this.floorProjection[i5 + 1], this.floorProjection[i5 + 2], i2 * 2 < meshOrdinary.brightFrom ? iDarkRgb : i, this.floorProjection[i5 + 3]);
             i2++;
+        }
+    }
+
+    private void continueWrappedFloor(Game board,int hx,int hz,float fx,float fz,int face) {
+        if(!sisRange.prepareWrappedFloor(original,board,fz,vp))return;
+        int half=board.n/2, last=board.n-half;
+        float row=board.gridRowSpacing(), anchor=board.gridRowOffset(hz);
+        inGroundCell=true;
+        emissiveGround=false;
+        try {
+            for(int dz=sisRange.wrapLoZ;dz<=sisRange.wrapHiZ;dz++){
+                float z=dz*row-fz;
+                float shift=board.gridRowOffset(hz+dz)-anchor-fx;
+                sisRange.wrappedSpan(z,shift);
+                for(int dx=sisRange.wrapLoX;dx<=sisRange.wrapHiX;dx++){
+                    if(dx>=-half&&dx<last&&dz>=-half&&dz<last)continue;
+                    int tile=board.idx(hx+dx,hz+dz,face);
+                    if(OriginalFloorSurface.paintsTerrain(board,tile))
+                        ordinaryTerrainFloor(dx+shift,z,board.colors[tile],board.dirs==6);
+                }
+            }
+        } finally {
+            inGroundCell=false;
         }
     }
 
@@ -4874,6 +4933,13 @@ final class Scene implements GLSurfaceView.Renderer {
                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRadius=Float.intBitsToFloat((int)n[1]);
                 ((io.monazite.snakes.Scene)o[13]).terrainFadeRow=Float.intBitsToFloat((int)n[10]);
                 prepareHorizon();
+                nativeGroundRange= !selectionPreview && host.sceneScreen()==Main.PLAY && !((Game)o[0]).training &&
+                        !((Game)o[0]).ending && sisRange.prepare(original,(Game)o[0],(int)n[12],(int)n[11],
+                        Float.intBitsToFloat((int)n[35]),Float.intBitsToFloat((int)n[33]),vp);
+                actorHorizon=useHorizon;
+                if(nativeGroundRange)useHorizon=false;
+                inGroundCell=false;
+                sisRange.triN=0; sisRange.secondLine=false;
                 o[1]=((io.monazite.snakes.Scene)o[13]).host; n[1]=0;
                 n[1]=(int)(((io.monazite.snakes.Main)o[1]).sceneScreen()); o[1]=null;
                 n[2]=(int)(1L); o[2]=null;
@@ -5008,7 +5074,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=2872; continue;
             }
             case 2870: {
-                n[1]=(int)(useHorizon ? -horizon.extent : -(int)n[15]); o[1]=null;
+                n[1]=(int)(nativeGroundRange ? sisRange.minZ : useHorizon ? -horizon.extent : -(int)n[15]); o[1]=null;
                 // Direct fall-through to 2872
             }
             case 2872: {
@@ -5027,7 +5093,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=2896; continue;
             }
             case 2894: {
-                n[1]=(int)(useHorizon ? horizon.extent : n[15]); o[1]=null;
+                n[1]=(int)(nativeGroundRange ? sisRange.maxZ : useHorizon ? horizon.extent : n[15]); o[1]=null;
                 // Direct fall-through to 2896
             }
             case 2896: {
@@ -5049,7 +5115,7 @@ final class Scene implements GLSurfaceView.Renderer {
                             -Float.intBitsToFloat((int)n[35]);
                     horizon.span(dz,shift,Float.intBitsToFloat((int)n[33]));
                 }
-                n[1]=(int)(useHorizon ? horizon.first : -(int)n[15]); o[1]=null;
+                n[1]=(int)(nativeGroundRange ? sisRange.first((int)n[4]) : useHorizon ? horizon.first : -(int)n[15]); o[1]=null;
                 // Direct fall-through to 2914
             }
             case 2914: {
@@ -5068,7 +5134,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=2938; continue;
             }
             case 2936: {
-                n[1]=(int)(useHorizon ? horizon.last : n[15]); o[1]=null;
+                n[1]=(int)(nativeGroundRange ? sisRange.last((int)n[4]) : useHorizon ? horizon.last : n[15]); o[1]=null;
                 // Direct fall-through to 2938
             }
             case 2938: {
@@ -5393,6 +5459,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 // Direct fall-through to 3704
             }
             case 3704: {
+                inGroundCell=nativeGroundRange; emissiveGround=false;
                 if (!terrainWire && !selectionPreview && host.sceneScreen()==Main.PLAY
                         && localTile((Game)o[0],(int)n[21],(int)n[20]))
                     occupiedRim(Float.intBitsToFloat((int)n[7]), Float.intBitsToFloat((int)n[2]),
@@ -5468,6 +5535,8 @@ final class Scene implements GLSurfaceView.Renderer {
                 n[10]=(int)(n[6]); o[10]=null;
                 n[40]=(int)(n[49]); o[40]=null;
                 n[6]=(int)(n[12]); o[6]=null;
+                // SIS 379d8..379f0 special floor batch disables RGB444 fog, not clipping.
+                emissiveGround=true;
                 ((io.monazite.snakes.Scene)o[1]).terrainRing(Float.intBitsToFloat((int)n[2]), Float.intBitsToFloat((int)n[3]), Float.intBitsToFloat((int)n[4]), (int)n[5], n[6]!=0);
                 n[42]=(int)(n[7]); o[42]=null;
                 n[66]=(int)(n[27]); o[66]=null;
@@ -5505,6 +5574,8 @@ final class Scene implements GLSurfaceView.Renderer {
                 n[27]=(int)(n[19]); o[27]=null;
                 n[19]=(int)(n[66]); o[19]=null;
                 n[7]=(int)(n[41]); o[7]=null;
+                // SIS 379d8..379f0 special floor batch disables RGB444 fog, not clipping.
+                emissiveGround=true;
                 ((io.monazite.snakes.Scene)o[1]).terrainRing(Float.intBitsToFloat((int)n[2]), Float.intBitsToFloat((int)n[3]), Float.intBitsToFloat((int)n[4]), (int)n[5], n[6]!=0, (int)n[7]);
                 // Direct fall-through to 4012
             }
@@ -5523,6 +5594,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 n[2]=(int)(n[42]); o[2]=null;
                 n[3]=(int)(n[32]); o[3]=null;
                 n[5]=(int)(n[12]); o[5]=null;
+                emissiveGround=false;
                 ((io.monazite.snakes.Scene)o[1]).terrainWall(Float.intBitsToFloat((int)n[2]), Float.intBitsToFloat((int)n[3]), (int)n[4], n[5]!=0, n[6]!=0);
                 pc2=4104; continue;
             }
@@ -5544,6 +5616,7 @@ final class Scene implements GLSurfaceView.Renderer {
             case 4112: {
                 o[1]=((io.monazite.snakes.Scene)o[13]).original; n[1]=0;
                 ((io.monazite.snakes.RuntimeCamera)o[1]).endCell();
+                inGroundCell=false; emissiveGround=false;
                 pc2=4170; continue;
             }
             case 4124: {
@@ -5594,6 +5667,9 @@ final class Scene implements GLSurfaceView.Renderer {
                 pc2=2874; continue;
             }
             case 4278: {
+                if(nativeGroundRange)
+                    continueWrappedFloor((Game)o[0],(int)n[12],(int)n[11],
+                            Float.intBitsToFloat((int)n[35]),Float.intBitsToFloat((int)n[33]),(int)n[6]);
                 n[19]=(int)(n[5]); o[19]=null;
                 n[27]=(int)(n[7]); o[27]=null;
                 n[22]=(int)(n[10]); o[22]=null;
@@ -5606,6 +5682,7 @@ final class Scene implements GLSurfaceView.Renderer {
                 n[10]=(int)(n[6]); o[10]=null;
                 n[1]=(int)(0L); o[1]=null;
                 ((io.monazite.snakes.Scene)o[13]).nativeTerrainPass=n[1]!=0;
+                if(nativeGroundRange)useHorizon=actorHorizon;
                 pc2=4364; continue;
             }
             case 4324: {
@@ -7158,7 +7235,7 @@ final class Scene implements GLSurfaceView.Renderer {
             OriginalRespawnTimeline death = SisTransitionPalette.deathActive(g) ? g.respawn : null;
             Object inkOwner = completion != null ? completion : death != null ? death : camera;
             int inkTick = completion != null ? completion.updates : death == null ? introTick
-                    : death.state == 3 ? 96 : death.phase * 16 + death.tickInPhase;
+                    : SisTransitionPalette.deathInkFrame(g, death);
             // During the orbit and palette flash only the pause icon remains
             // once the multiplier has faded. Reuse its full-screen texture.
             if(completion!=null && SisEffects.multiplierFrame(g)<0) {

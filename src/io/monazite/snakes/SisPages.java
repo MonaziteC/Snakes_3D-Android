@@ -424,7 +424,7 @@ final class SisPages {
             pageInk.reset();pendingSelectArrow=0;inkSub=sub;
         }
         dirty=false; gen++;hasPanel=false;hasHeading=false;previous=-1;
-        w=h.W;H=h.H;x=w*.5f;u=Math.min(w/176f,H/268f);
+        w=h.W;H=h.H;x=w*.5f;u=h.viewport.menuScale(Math.min(w/176f,H/268f));
         top=Math.max(25*u,H*.145f);btm=H-Math.max(21*u,H*.106f);
         ornaments.rewind();frame.rewind();labels.clear();keys.clear();
         int initial=0;
@@ -511,9 +511,11 @@ final class SisPages {
         p.setColor(color);p.setTextSize(a.size*labelScale);SisMenu.letters(p,a.strong);
         PixelText.draw(c,p,a.value,a.x,a.y*labelScale,labelScale,h.viewport.top);
     }
+    private float viewportDensity;
     void render(Canvas c,double elapsed){
-        if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection||labelScale!=h.unit) {
+        if(dirty||screen!=m.screen||page!=m.page||!m.language.equals(lang)||w!=h.W||H!=h.H||level!=m.selection||labelScale!=h.unit||viewportDensity!=h.viewport.density) {
             labelScale=h.unit;
+            viewportDensity=h.viewport.density;
             build();
         }
         if(m.running && !SisMenu.world(m))h.postInvalidateOnAnimation();

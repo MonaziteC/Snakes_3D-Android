@@ -31,6 +31,24 @@ final class SisTransitionPalette {
         return g != null && g.respawn != null && (g.respawn.state == 10 || g.respawn.state == 3);
     }
 
+    static int playClockFrame(Game game) {
+        return Math.min(8, (int) (9 * (1 - game.time / game.limit)));
+    }
+
+    // Cache the HUD ink only. The camera, palette flash and history still
+    // advance at every world tick even when this overlay does not change.
+    static int deathInkFrame(Game game, OriginalRespawnTimeline death) {
+        if (death.state == 10) {
+            switch (death.phase) {
+                case 0: return playClockFrame(game); // frozen live clock and pause button
+                case 3: return 16 + death.tickInPhase; // life icons move
+                case 4: return 32 + death.tickInPhase; // life icon scatters
+                default: break;
+            }
+        }
+        return 9; // phases 1, 2, 5 and state 3 draw only the pause button
+    }
+
     void reset() { mode = step = 0; }
     int mode() { return mode; }
     int step() { return step; }

@@ -2,6 +2,8 @@ package io.monazite.snakes;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.res.Configuration;
 import android.content.res.AssetFileDescriptor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -539,9 +541,42 @@ public class Main extends Activity {
       if (focus) immersive();
     }
 
+    private void updateOrientation(Configuration config) {
+        boolean inSplit=isInMultiWindowMode();
+        int w=config.screenWidthDp,h=config.screenHeightDp;
+        boolean stableLarge=config.smallestScreenWidthDp>=600;
+        if (!inSplit && Build.VERSION.SDK_INT>=30) {
+            // The display can widen across a fold even while the current
+            // portrait task is still letterboxed. Do not classify by that letterbox.
+            Rect max=getWindowManager().getMaximumWindowMetrics().getBounds();
+            float density=getResources().getDisplayMetrics().density;
+            w=Math.round(max.width()/density);
+            h=Math.round(max.height()/density);
+        }
+        int target=inSplit ? ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                : (stableLarge || GameViewport.canRotateLargeWindow(w,h)) ? ActivityInfo.SCREEN_ORIENTATION_USER
+                : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        if(getRequestedOrientation()!=target) setRequestedOrientation(target);
+    }
+
+    @Override public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        updateOrientation(config);
+        if(hud!=null) {
+            synchronized(this) { hud.invalidateViewport(); }
+            hud.requestApplyInsets();
+        }
+    }
+
+    @Override public void onMultiWindowModeChanged(boolean inSplit,Configuration config) {
+        super.onMultiWindowModeChanged(inSplit,config);
+        updateOrientation(config);
+    }
+
     @Override // android.app.Activity
     public void onCreate(Bundle bundle) {
         super.onCreate(bundle);
+        updateOrientation(getResources().getConfiguration());
         int i = Build.VERSION.SDK_INT;
         // Draw the GL palette flash under the system navigation area too.
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
@@ -1398,7 +1433,6 @@ public class Main extends Activity {
         final ArrayList<RectF> bounds;
         private OpeningHudPlacement cachedOpeningPlacement;
         private final OpeningHudFrame openingFrame = new OpeningHudFrame();
-        private PlayStatusPlacement cachedPlayStatus;
         LinearGradient cachedStatusShade;
         final int cyan;
         final int dark;
@@ -1555,9 +1589,22 @@ public class Main extends Activity {
             this.safeTop = i2;
             this.safeRight = i3;
             this.safeBottom = i4;
+            invalidateViewport();
+        }
+
+        void invalidateViewport() {
             Main.this.clearInput();
-            this.viewport = null;
+            this.viewport=null;
+            this.layoutScreen=-1;
+            this.cachedOpeningPlacement=null;
             invalidate();
+        }
+
+        @Override protected void onSizeChanged(int w,int h,int oldW,int oldH) {
+            super.onSizeChanged(w,h,oldW,oldH);
+            if (w!=oldW||h!=oldH) {
+                synchronized(Main.this) { invalidateViewport(); }
+            }
         }
 
         final class MenuTouch {
@@ -1881,10 +1928,10 @@ public class Main extends Activity {
         }
 
         private OpeningHudPlacement openingPlacement(boolean pad) {
-            PlayStatusPlacement status = playStatus(pad ? H - PAD_HEIGHT - 5f : H);
+            PlayStatusPlacement status=pad ? viewport.playHud.padStatus : viewport.playHud.status;
             if (cachedOpeningPlacement == null || cachedOpeningPlacement.width != W
                     || cachedOpeningPlacement.height != H || cachedOpeningPlacement.playStatus != status) {
-                cachedOpeningPlacement = new OpeningHudPlacement(W, H, status);
+                cachedOpeningPlacement = new OpeningHudPlacement(W,H,status,viewport.inkScaleLimit());
             }
             return cachedOpeningPlacement;
         }
@@ -2065,6 +2112,7 @@ public class Main extends Activity {
             if (fMin <= 0.0f) {
                 return;
             }
+            if (viewport.wideLayout) fMin=Math.min(fMin,viewport.dp(1.9f));
             OriginalWordHud originalWordHud = Main.this.game.wordHud;
             float f = this.H * 0.47f;
             float f2 = fMin * 40.0f;
@@ -2100,13 +2148,6 @@ public class Main extends Activity {
             }
         }
 
-        private PlayStatusPlacement playStatus(float bottom) {
-            if (this.cachedPlayStatus == null || this.cachedPlayStatus.columnWidth != this.W / 3.0f || this.cachedPlayStatus.centerY != bottom - 26.0f) {
-                this.cachedPlayStatus = new PlayStatusPlacement(this.W, bottom);
-            }
-            return this.cachedPlayStatus;
-        }
-
         private boolean livePlayStatus() {
             return game.livePlayStatus();
         }
@@ -2117,20 +2158,20 @@ public class Main extends Activity {
                             && !game.done && !game.over));
         }
 
-        private void drawPlayClock(Canvas c,PlayStatusPlacement p,float size) {
-          originalClock(c,min(8,(int)(9*(1-game.time/game.limit))),
-              p.clockLeft,p.clockTop,size,15);
+        private void drawPlayClock(Canvas c,PlayStatusPlacement p) {
+          originalClock(c,SisTransitionPalette.playClockFrame(game),
+              p.clockLeft,p.clockTop,p.clockSize,15);
         }
 
         private void drawPlayStatus(Canvas c,PlayStatusPlacement p){
-          float clockSize=28;
+          float clockSize=p.clockSize;
           boolean live=livePlayStatus();
-          drawPlayClock(c,p,clockSize);
+          drawPlayClock(c,p);
           // The native live HUD (also used during the death flash) draws a
           // clock sprite, not the old Android fallback countdown digits.
           if (!live && !game.dying() && game.respawn==null) {
-            hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4,
-                p.centerY,56,game.time<10?0xffff7451:white);
+            hudVectors.remainingLabel(c,(int)ceil(game.time),p.clockLeft+clockSize+4*p.scale,
+                p.centerY,56*p.scale,game.time<10?0xffff7451:white);
           } else if (live && game.power==Main.PLAY) {
             // Original SIS draws shield/window 32 pixels to the right of the 22-pixel clock's left edge.
             float nativeScale=clockSize/22f;
@@ -2160,22 +2201,16 @@ public class Main extends Activity {
         }
 
         private void drawPlayCamera(Canvas canvas) {
-            float fPauseTop = GameViewport.pauseTop(this.H);
-            control(canvas, "", 9.0f, fPauseTop, 42.0f, 41.0f, false, TouchControls.Action.CAMERA);
-            int saved = canvas.save();
-            canvas.translate(30f, fPauseTop + 20.5f);
-            canvas.drawRoundRect(-11f, -7f, 3.5f, 7f, 2.5f, 2.5f, cameraInk);
-            canvas.drawPath(cameraLens, cameraInk);
+            PlayHudLayout.Key key=viewport.playHud.camera;
+            drawPlaySystemButton(canvas,key,"",true);
+            int saved=canvas.save();
+            canvas.translate(key.x+key.w*.5f,key.y+key.h*.5f);
+            canvas.scale(key.scale,key.scale);
+            canvas.drawRoundRect(-11f,-7f,3.5f,7f,2.5f,2.5f,cameraInk);
+            canvas.drawPath(cameraLens,cameraInk);
             canvas.restoreToCount(saved);
         }
 
-        private static final float PAD_BOTTOM_MARGIN = 14f;
-        private static final float PAD_AUX_HEIGHT = 48f, PAD_TURN_HEIGHT = 68f, PAD_GAP = 10f;
-        private static final float PAD_HEIGHT = PAD_BOTTOM_MARGIN + 2*PAD_AUX_HEIGHT+PAD_TURN_HEIGHT+2*PAD_GAP;
-        private final TouchControls.Action[] PAD_MIDDLE = {
-                TouchControls.Action.HARD_LEFT, TouchControls.Action.SLOW,
-                TouchControls.Action.BOOST, TouchControls.Action.HARD_RIGHT
-        };
         private final Paint virtualPadInk = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         private Path padPath(float... xy) {
@@ -2194,9 +2229,10 @@ public class Main extends Activity {
         private final Path padEye=padPath(-12,0,-7,-5,0,-7,7,-5,12,0,7,5,0,7,-7,5,-12,0);
         private final Path padItem=padPath(0,-10,10,0,0,10,-10,0,0,-10,penUp,penUp,0,-4,0,4,penUp,penUp,-4,0,4,0);
 
-        private void drawVirtualPadIcon(Canvas canvas, float cx, float cy, TouchControls.Action action, Paint ink) {
+        private void drawVirtualPadIcon(Canvas canvas,float cx,float cy,TouchControls.Action action,Paint ink,float scale) {
             int saved=canvas.save();
             canvas.translate(cx,cy);
+            canvas.scale(scale,scale);
             if (action==TouchControls.Action.CAMERA) {
                 canvas.drawRoundRect(-11f,-7f,3.5f,7f,2.5f,2.5f,cameraInk);
                 canvas.drawPath(cameraLens,cameraInk);
@@ -2225,7 +2261,9 @@ public class Main extends Activity {
             canvas.restoreToCount(saved);
         }
 
-        private void drawVirtualPadKey(Canvas canvas, float x, float y, float w, float h, TouchControls.Action action) {
+        private void drawVirtualPadKey(Canvas canvas, PlayHudLayout.Key key) {
+            float x=key.x,y=key.y,w=key.w,h=key.h,scale=key.scale;
+            TouchControls.Action action=key.action;
             boolean primary=action==TouchControls.Action.LEFT || action==TouchControls.Action.RIGHT;
             boolean active=action==controls.speed() || action==controls.look()
                     || action==TouchControls.Action.ACTIVATE && game.power!=0;
@@ -2234,36 +2272,26 @@ public class Main extends Activity {
             ink.setTextAlign(Paint.Align.CENTER);
             ink.setStyle(Paint.Style.FILL);
             ink.setColor(active?0xc237737f:primary?0xc0154852:0xa81b2f40);
-            float radius=primary?12f:9f;
+            float radius=(primary?12f:9f)*scale;
             canvas.drawRoundRect(x,y,x+w,y+h,radius,radius,ink);
             ink.setStyle(Paint.Style.STROKE);
-            ink.setStrokeWidth(1.1f);
+            ink.setStrokeWidth(1.1f*scale);
             ink.setColor(primary?0xdc73d1d9:0x998eadc0);
-            canvas.drawRoundRect(x+.55f,y+.55f,x+w-.55f,y+h-.55f,radius,radius,ink);
+            float inset=.55f*scale;
+            canvas.drawRoundRect(x+inset,y+inset,x+w-inset,y+h-inset,radius,radius,ink);
             ink.setStyle(Paint.Style.FILL);
             ink.setColor(0xffe2f5ff);
-            drawVirtualPadIcon(canvas,x+w*.5f,y+h*.5f,action,ink);
-            bind(x,y,w,h,() -> {});
-            playBindings.set(playBindings.size()-1,action);
+            drawVirtualPadIcon(canvas,x+w*.5f,y+h*.5f,action,ink,scale);
+            bindPlayKey(key);
+        }
+
+        private void bindPlayKey(PlayHudLayout.Key key) {
+            bind(key.x,key.y,key.w,key.h,() -> {});
+            playBindings.set(playBindings.size()-1,key.action);
         }
 
         private void drawVirtualPad(Canvas canvas) {
-            float span=Math.min(W,540f), left=(W-span)*.5f+14f, right=left+span-28f;
-            float bottom=H-PAD_BOTTOM_MARGIN-PAD_TURN_HEIGHT, mid=bottom-PAD_GAP-PAD_AUX_HEIGHT;
-            float top=mid-PAD_GAP-PAD_AUX_HEIGHT;
-            drawVirtualPadKey(canvas,left,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.CAMERA);
-            drawVirtualPadKey(canvas,left+56f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_LEFT);
-            drawVirtualPadKey(canvas,right-104f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.LOOK_RIGHT);
-            drawVirtualPadKey(canvas,right-48f,top,48f,PAD_AUX_HEIGHT,TouchControls.Action.PAUSE);
-            TouchControls.Action[] row=PAD_MIDDLE;
-            float gap=10f;
-            float middleKey=(right-left-(row.length-1)*gap)/row.length;
-            for (int i=0;i<row.length;i++)
-                drawVirtualPadKey(canvas,left+i*(middleKey+gap),mid,middleKey,PAD_AUX_HEIGHT,row[i]);
-            float turn=(right-left-64f-24f)*.5f;
-            drawVirtualPadKey(canvas,left,bottom,turn,PAD_TURN_HEIGHT,TouchControls.Action.LEFT);
-            drawVirtualPadKey(canvas,W*.5f-32f,bottom,64f,PAD_TURN_HEIGHT,TouchControls.Action.ACTIVATE);
-            drawVirtualPadKey(canvas,right-turn,bottom,turn,PAD_TURN_HEIGHT,TouchControls.Action.RIGHT);
+            for (PlayHudLayout.Key key:viewport.playHud.pad) drawVirtualPadKey(canvas,key);
         }
 
         void play(Canvas canvas) {
@@ -2307,7 +2335,7 @@ public class Main extends Activity {
             if(hasBar) drawEvolver(canvas,layout.barX,f2,fBarWidth,fBarHeight,
                     Math.max(0f,1f-(float)game.progress/game.target));
             drawPlayStatus(canvas, layout.playStatus);
-            if (pad) f=H-PAD_HEIGHT-36f;
+            if (pad) f=viewport.playHud.padNoticeY;
             if (Main.this.game.wait) {
                 float f3 = this.H * 0.48f;
                 float f4 = f3 - 28.0f;
@@ -2387,8 +2415,23 @@ public class Main extends Activity {
             Main.this.page = (Main.this.page + Main.PLAY) % i;
         }
 
-        private void drawPlayPause(Canvas canvas) {
-            control(canvas, "Ⅱ", GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, false, TouchControls.Action.PAUSE);
+        private void drawPlayPause(Canvas canvas) { drawPlayPause(canvas,true); }
+
+        private void drawPlayPause(Canvas canvas,boolean withBinding) {
+            drawPlaySystemButton(canvas,viewport.playHud.pause,"Ⅱ",withBinding);
+        }
+
+        private void drawPlaySystemButton(Canvas c,PlayHudLayout.Key key,String glyph,boolean withBinding) {
+            if(key.scale==1f) {
+                buttonInk(c,glyph,key.x,key.y,key.w,key.h,false,false);
+            } else {
+                int saved=c.save();
+                c.translate(key.x,key.y);
+                c.scale(key.scale,key.scale);
+                buttonInk(c,glyph,0,0,key.w/key.scale,key.h/key.scale,false,false);
+                c.restoreToCount(saved);
+            }
+            if(withBinding) bindPlayKey(key);
         }
 
         void drawCompletionOverlay(Canvas canvas) {
@@ -2396,27 +2439,28 @@ public class Main extends Activity {
         }
 
         private void drawCompletionOverlay(Canvas canvas, boolean z) {
-            if (z) {
-                drawPlayPause(canvas);
-            } else {
-                buttonInk(canvas, "Ⅱ", GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, false, false);
-            }
+            drawPlayPause(canvas,z);
             OrdinaryCompletionSequence ordinaryCompletionSequence = Main.this.game.completionScene;
             this.recoveredEffects.drawMultiplier(Main.this.game, canvas, this.W, this.H);
             if (ordinaryCompletionSequence.phase < Main.PAUSE) {
                 return;
             }
             OpeningHudPlacement openingHudPlacementOpeningPlacement = openingPlacement(false);
+            if (ordinaryCompletionSequence.phase==Main.PAUSE || ordinaryCompletionSequence.phase==Main.SELECT) {
+                boolean moving=ordinaryCompletionSequence.phase==Main.SELECT;
+                int q=moving ? ordinaryCompletionSequence.transferQ() : 0;
+                int frame=moving ? ordinaryCompletionSequence.clockFrame() : ordinaryCompletionSequence.preTransferClockFrame();
+                OpeningHudPlacement p=openingHudPlacementOpeningPlacement;
+                originalClock(canvas,frame,p.settlementClockX(q),p.settlementClockY(q),p.settlementClockSize(q),15);
+            }
             int iSave = canvas.save();
             try {
                 canvas.translate(openingHudPlacementOpeningPlacement.originalLeft, openingHudPlacementOpeningPlacement.originalTop);
                 canvas.scale(openingHudPlacementOpeningPlacement.scale, openingHudPlacementOpeningPlacement.scale);
                 if (ordinaryCompletionSequence.phase == Main.PAUSE) {
                     completionTitle(canvas, Main.this.t(game.bonus ? 212 : 211), 84, ordinaryCompletionSequence.headerShade());
-                    openingSprite(canvas, "clock", ordinaryCompletionSequence.preTransferClockFrame(), Main.OVER, 3.0f, 294.0f, 22.0f, 22.0f, 15);
                 } else if (ordinaryCompletionSequence.phase == Main.SELECT) {
                     completionTitle(canvas, Main.this.t(213), 84, ordinaryCompletionSequence.headerShade());
-                    openingSprite(canvas, "clock", ordinaryCompletionSequence.clockFrame(), Main.OVER, ordinaryCompletionSequence.clockX(), ordinaryCompletionSequence.clockY(), 22.0f, 22.0f, 15);
                     if (ordinaryCompletionSequence.transferQ() >= 16)
                         timeDigits(canvas, ordinaryCompletionSequence.displaySeconds(), ordinaryCompletionSequence.headerShade());
                 } else {
@@ -2474,11 +2518,9 @@ public class Main extends Activity {
             // SIS state 10 phase 0 keeps the clock sprite under the white flash.
             // Subsequent phases draw the lives effect instead of the live timer.
             if (death.state==10 && death.phase==0)
-                drawPlayClock(canvas,playStatus(H),28f);
+                drawPlayClock(canvas,viewport.playHud.status);
             drawNativeDeathLives(canvas);
-            if (withBinding) drawPlayPause(canvas);
-            else buttonInk(canvas,"Ⅱ",GameViewport.pauseLeft(W),GameViewport.pauseTop(H),
-                    42f,41f,false,false);
+            drawPlayPause(canvas,withBinding);
         }
 
         void drawNativeTransitionInk(Canvas canvas, GameViewport gameViewport, boolean z) {
@@ -2616,11 +2658,12 @@ public class Main extends Activity {
                 long jNanoTime = System.nanoTime();
                 float fMin = this.last == 0 ? Main.MENU : Math.min(0.09f, (jNanoTime - this.last) * 1.0E-9f);
                 this.last = jNanoTime;
-                if (this.viewport == null || this.viewport.pixelWidth != getWidth() || this.viewport.pixelHeight != getHeight()) {
-                    if (this.viewport != null) {
-                        Main.this.clearInput();
-                    }
-                    this.viewport = GameViewport.create(getWidth(), getHeight(), this.safeLeft, this.safeTop, this.safeRight, this.safeBottom);
+                float density=getResources().getDisplayMetrics().density;
+                if(this.viewport==null||this.viewport.pixelWidth!=getWidth()
+                        ||this.viewport.pixelHeight!=getHeight()||this.viewport.density!=density) {
+                    if(this.viewport!=null) invalidateViewport();
+                    this.viewport=GameViewport.create(getWidth(),getHeight(),
+                            safeLeft,safeTop,safeRight,safeBottom,density);
                 }
                 if (this.viewport == null) {
                     return;
@@ -2683,13 +2726,7 @@ public class Main extends Activity {
                 if (Main.this.screen == Main.PLAY) {
                     if (Main.this.scene != null && Main.this.scene.nativeTransition(Main.this.game)) {
                         if (Main.this.game.completionActive() || SisTransitionPalette.deathActive(Main.this.game)) {
-                            bind(GameViewport.pauseLeft(this.W), GameViewport.pauseTop(this.H), 42.0f, 41.0f, new Runnable() { // from class: io.monazite.snakes.Main$Hud$$ExternalSyntheticLambda2
-                                @Override // java.lang.Runnable
-                                public final void run() {
-                                    // This is a touch binding; its menu action is intentionally empty.
-                                }
-                            });
-                            this.playBindings.set(this.playBindings.size() - Main.PLAY, TouchControls.Action.PAUSE);
+                            bindPlayKey(viewport.playHud.pause);
                         }
                     } else if (Main.this.game.completionActive()) {
                         drawCompletionOverlay(canvas);

@@ -2,7 +2,8 @@ package io.monazite.snakes;
 
 /* loaded from: classes.dex */
 final class OriginalPickupBurstPalette {
-    private static final int[] RGB444 = {240, 4040, 2191, 3922, 3225, 2972, 841, 3728};
+    // SIS CPickup type 0x13000 (Boost Up) retains 0xF52 for its explosion.
+    private static final int[] RGB444 = {240, 4040, 0xF52, 3922, 3225, 2972, 841, 3728};
 
     private OriginalPickupBurstPalette() {
     }
