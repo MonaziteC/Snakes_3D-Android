@@ -26,6 +26,17 @@ This unofficial native Android port brings *Snakes* from Symbian to Android phon
   <a href="docs/screenshots/gameplay.webp"><img src="docs/screenshots/gameplay.webp" width="24%" alt="Gameplay · 3× multiplier"></a>
 </p>
 
+### Tablet screenshots (landscape)
+
+<p align="center">
+  <a href="docs/screenshots/tablet-menu.webp"><img src="docs/screenshots/tablet-menu.webp" width="48%" alt="Main menu"></a>
+  <a href="docs/screenshots/tablet-level-select.webp"><img src="docs/screenshots/tablet-level-select.webp" width="48%" alt="Level select · Level 36"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/tablet-level-opening.webp"><img src="docs/screenshots/tablet-level-opening.webp" width="48%" alt="Opening · Level 31"></a>
+  <a href="docs/screenshots/tablet-gameplay.webp"><img src="docs/screenshots/tablet-gameplay.webp" width="48%" alt="Gameplay · 2× multiplier"></a>
+</p>
+
 ## How to play
 
 Your snake keeps moving. Collect energy before the clock runs out, dodge hunters and steer clear of walls. Following a chain of energy blocks through a channel earns you more points. When time runs short, you’ll have to decide whether that last detour is worth it.

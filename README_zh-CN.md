@@ -26,6 +26,17 @@
   <a href="docs/screenshots/gameplay.webp"><img src="docs/screenshots/gameplay.webp" width="24%" alt="实机游玩 · 三倍得分"></a>
 </p>
 
+### 平板横屏
+
+<p align="center">
+  <a href="docs/screenshots/tablet-menu.webp"><img src="docs/screenshots/tablet-menu.webp" width="48%" alt="主菜单"></a>
+  <a href="docs/screenshots/tablet-level-select.webp"><img src="docs/screenshots/tablet-level-select.webp" width="48%" alt="选关 · 第 36 关「终极挑战」"></a>
+</p>
+<p align="center">
+  <a href="docs/screenshots/tablet-level-opening.webp"><img src="docs/screenshots/tablet-level-opening.webp" width="48%" alt="开场 · 第 31 关「迂回前进」"></a>
+  <a href="docs/screenshots/tablet-gameplay.webp"><img src="docs/screenshots/tablet-gameplay.webp" width="48%" alt="实机游玩 · 双倍得分"></a>
+</p>
+
 ## 游戏玩法
 
 蛇会一直向前移动。你要在倒计时结束前收集能量，避开墙壁和猎人。沿着能量通道连续吞下能量块，可以获得更高的分数。追求高分时，你得在绕路拿奖励和赶在时间耗尽前过关之间做出选择。
