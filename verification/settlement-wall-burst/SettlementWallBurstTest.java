@@ -38,7 +38,8 @@ public final class SettlementWallBurstTest {
         Field ns = regs.getDeclaredField("n"), os = regs.getDeclaredField("o");
         ns.setAccessible(true);
         os.setAccessible(true);
-        ((long[]) ns.get(state))[39] = g.head;
+        ((long[]) ns.get(state))[8] = g.head;
+        ((long[]) ns.get(state))[39] = g.face(g.head);
         ((Object[]) os.get(state))[0] = g;
         Method draw = Scene.class.getDeclaredMethod("sceneDexrender_8", regs, int.class);
         draw.setAccessible(true);

@@ -5629,7 +5629,9 @@ final class Scene implements GLSurfaceView.Renderer {
                     terrainWire = false;
                     Game round = (Game)o[0];
                     if (round.completionActive() || OriginalOpeningMaterial.active(round)) {
-                        outlineWallBursts(round, (int)n[39], Float.intBitsToFloat((int)n[35]),
+                        // n[8] is the same anchor cell the terrain loop uses;
+                        // n[39] preserves the active face, not a cell index.
+                        outlineWallBursts(round, (int)n[8], Float.intBitsToFloat((int)n[35]),
                                 Float.intBitsToFloat((int)n[33]));
                     }
                     n[14]=n[39]; o[14]=null;

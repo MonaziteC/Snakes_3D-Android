@@ -35,12 +35,17 @@ public final class OpeningSoftWallScene {
    }
    if (live.length>0){
     final int drawn=s.count, outline=s.lineCount;
+    // Capture the true world buffer at first L35 contact: a mere nonzero
+    // triangle count misses a whole burst projected behind the camera.
+    float[] impact=level.equals("level-35") && activeCount==1 && expectMesh
+            ? Arrays.copyOf(s.data,drawn):null;
     float[] times=new float[live.length];
     for(int n=0;n<live.length;n++){times[n]=g.fxTime[live[n]];g.fxTime[live[n]]=0f;}
     s.onDrawFrame(null);
     check(outline==s.lineCount,"debris changed floor wire geometry");
     if(expectMesh)check(drawn>s.count,"missing wall mesh "+level+" frame "+i);
     else check(drawn==s.count,"wall mesh rendered through original outline branch");
+    if(impact!=null) checkImpactInFront(impact,s);
     displayed+=drawn>s.count?1:0; maxDebrisVertices=Math.max(maxDebrisVertices,(drawn-s.count)/6);
     for(int n=0;n<live.length;n++)g.fxTime[live[n]]=times[n];
    }
@@ -62,6 +67,26 @@ public final class OpeningSoftWallScene {
    check(!expectMesh||displayed==activeCount&&displayed>0,"L35 active frames missing");
   }
   return new int[]{frames,displayed,activeCount,impacts,cleared};
+ }
+ static void checkImpactInFront(float[] withBurst,Scene without) {
+  int start=0;
+  while(start<without.count && withBurst[start]==without.data[start]) start++;
+  start-=start%6;
+  final int added=withBurst.length-without.count;
+  check(added>0 && added%18==0,"invalid inserted triangles");
+  for(int i=start;i<without.count;i++)
+   check(withBurst[i+added]==without.data[i],"non-burst world geometry changed");
+  final float[] m=without.vp;
+  boolean inside=false;
+  for(int i=start;i<start+added;i+=6) {
+   float x=withBurst[i], y=withBurst[i+1], z=withBurst[i+2];
+   float w=m[3]*x+m[7]*y+m[11]*z+m[15];
+   float a=m[0]*x+m[4]*y+m[8]*z+m[12];
+   float b=m[1]*x+m[5]*y+m[9]*z+m[13];
+   float c=m[2]*x+m[6]*y+m[10]*z+m[14];
+   inside |= w>0 && Math.abs(a)<w && Math.abs(b)<w && Math.abs(c)<w;
+  }
+  check(inside,"L35 wall fragments all outside opening viewport or behind camera");
  }
  public static void main(String[] args)throws Exception{
   List<String> flags=Arrays.asList(args);

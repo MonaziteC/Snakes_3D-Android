@@ -28,3 +28,11 @@ bursts queued but no opening burst is rendered. On the baseline before either
 change use `--old-motion`: no wall clear, burst queue entry, or debris mesh.
 All report the geometry digest for opening frames without an active wall
 effect. Android API bindings remain mocked, including the GPU and UI.
+
+Preview46 submitted 18 wall vertices in L35 but the wireframe dispatcher used
+the active face ID as the debris anchor cell. All first-impact vertices were
+behind the opening camera. The opening fixture now also checks that the added
+triangles reach the actual clip volume, and verifies the remainder of the world
+buffer is unchanged when the burst is hidden. A 1080×2340 Mesa GLES2 readback of
+the same Java output found zero changed pixels across 75 samples before the
+anchor correction and visible fragments in 35 samples after it.
