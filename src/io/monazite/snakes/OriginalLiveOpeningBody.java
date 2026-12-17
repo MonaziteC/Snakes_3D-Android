@@ -528,7 +528,7 @@ final class OriginalLiveOpeningBody {
                     this.progress -= 16384;
                     this.quarter = 0;
                     final Point prevStart = this.start, prevDelta = this.delta;
-                    if (commit(z,recordedL06)) {
+                    if (commit(z,recordedL06,!z && !settlement)) {
                         // 42f60/43a60 stop publishing the fatal microstep.
                         // Reservation/phase have advanced; the last visible
                         // point and display fraction are on the former leg.
@@ -708,7 +708,7 @@ final class OriginalLiveOpeningBody {
         } else this.sameFaceTurnRing=null;
     }
 
-    private boolean commit(boolean z,boolean recordedL06) throws NumberFormatException {
+    private boolean commit(boolean z,boolean recordedL06,boolean opening) throws NumberFormatException {
         boolean lethalHardWall = false;
         boolean blockedHardWall = false;
         int i;
@@ -737,7 +737,11 @@ final class OriginalLiveOpeningBody {
         int iCoordinate = (zGap && this.game.face(this.lastConfirmed) == iFace) ? this.game.coordinate(this.game.gridX(this.confirmed), this.game.gridZ(this.confirmed), 1 - iFace) : next(this.confirmed, i2);
         if (this.game.wall(iCoordinate)) {
             boolean zSolid = this.game.solid(iCoordinate);
-            if (!zSolid && this.game.completionActive() && !this.game.bonus) {
+            if (!zSolid && opening && !this.game.ending) {
+                // SIS state 5/14's quiet opening still uses the usual native
+                // wall effect, without the gameplay impact/collection path.
+                this.game.shatterSoftWall(iCoordinate);
+            } else if (!zSolid && this.game.settlementBreaksSoftWalls()) {
                 // Post-win collision is independent of pickup/score collection.
                 this.game.breakSettlementSoftWall(iCoordinate);
             } else if (z) {

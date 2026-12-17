@@ -7,7 +7,9 @@ import tempfile
 
 root = pathlib.Path(__file__).resolve().parents[2]
 src = root / 'src/io/monazite/snakes'
-fixture = pathlib.Path(__file__).with_name('L33RetryScene.java')
+args = sys.argv[1:]
+fixture_name = 'OpeningSoftWallScene' if '--opening-soft-wall' in args else 'L33RetryScene'
+fixture = pathlib.Path(__file__).with_name(f'{fixture_name}.java')
 
 with tempfile.TemporaryDirectory(prefix='snakes-hard-wall-') as temp:
     tmp = pathlib.Path(temp)
@@ -83,5 +85,5 @@ with tempfile.TemporaryDirectory(prefix='snakes-hard-wall-') as temp:
                if p.stem not in {'Main','Scene'} and not re.search(r'^import (?:static )?(?:android\.|javax\.microedition)', p.read_text(), re.M)]
     subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-d',str(out),
                     *map(str,tmp.rglob('*.java')),*map(str,sources),str(fixture)], check=True, cwd=root)
-    subprocess.run(['java','-Xmx320m','-ea','-cp',str(out),'io.monazite.snakes.L33RetryScene',
-                    *sys.argv[1:]], cwd=root, check=True)
+    subprocess.run(['java','-Xmx320m','-ea','-cp',str(out),f'io.monazite.snakes.{fixture_name}',
+                    *args], cwd=root, check=True)

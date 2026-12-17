@@ -939,7 +939,7 @@ final class Scene implements GLSurfaceView.Renderer {
         }
     }
 
-    private void settlementWallBursts(Game g, int anchorCell, float subX, float subZ) {
+    private void outlineWallBursts(Game g, int anchorCell, float subX, float subZ) {
         // The SIS line-terrain draw still submits the wall explosion model from
         // the active effect pool. Keep the same material and playback as play.
         int type = Game.TURN_HOLE; // The existing wall-explosion slot.
@@ -5628,8 +5628,8 @@ final class Scene implements GLSurfaceView.Renderer {
                 if (terrainWire) {
                     terrainWire = false;
                     Game round = (Game)o[0];
-                    if (round.completionActive()) {
-                        settlementWallBursts(round, (int)n[39], Float.intBitsToFloat((int)n[35]),
+                    if (round.completionActive() || OriginalOpeningMaterial.active(round)) {
+                        outlineWallBursts(round, (int)n[39], Float.intBitsToFloat((int)n[35]),
                                 Float.intBitsToFloat((int)n[33]));
                     }
                     n[14]=n[39]; o[14]=null;

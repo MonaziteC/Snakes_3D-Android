@@ -13,3 +13,18 @@ The zero-based callback 194 must either reproduce the old exception before draw 
 enter normal death with the prior valid head cell and frozen impact pose. On fixed
 code, one life is debited, the attempt reloads once, and play resumes at callback
 472. All three camera choices are exercised. This does not test physical Android GL.
+
+## Opening soft-wall visibility
+
+Run `python3 verification/hard-wall-render/check.py --opening-soft-wall`.
+It draws the real 42 playable stage openings in both Story and Select and drives
+L35 through one scheduled same-stage death/retry in each mode. The L35 wall must
+clear once and its model must be emitted on each active render sample, without
+touching the terrain wire buffer. Only temporarily hiding existing wall effects
+for a second draw distinguishes their submitted mesh from the scenery.
+
+On the movement-only revision, add `--old-renderer`: walls are cleared and
+bursts queued but no opening burst is rendered. On the baseline before either
+change use `--old-motion`: no wall clear, burst queue entry, or debris mesh.
+All report the geometry digest for opening frames without an active wall
+effect. Android API bindings remain mocked, including the GPU and UI.
