@@ -1617,6 +1617,9 @@ public class Main extends Activity {
             this.wordShapes = new Path[128];
             setFocusable(Main.NATIVE_OPENING_PREVIEW_BUILD);
             setClickable(Main.NATIVE_OPENING_PREVIEW_BUILD);
+            // Menus paint their own focused item. Android's default focus
+            // drawable would cover the entire transparent, full-screen HUD.
+            setDefaultFocusHighlightEnabled(false);
         }
 
         void rect(Canvas canvas, float f, float f2, float f3, float f4, float f5, int i) {

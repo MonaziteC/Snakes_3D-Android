@@ -442,21 +442,32 @@ final class Game {
             this.invulnerable=0;
             hit(z ? 16 : TURN_OUTSIDE);
             this.invulnerable=previousInvulnerability;
-            if (this.dying() && this.death.state==OriginalDeathFlow.SHRINK) {
-                // Native impact arms the burst on this callback, not on the next.
-                this.currentQ=4096;
-                this.units=OriginalDeathFlow.shrinkLength(this.units);
-                this.energy=this.units;
-                this.death.startExplosion();
-                this.death.advanceExplosion();
-                this.sound.play("die2_1");
-            }
+            startNativeBonusWallBurst();
         } else hit(z ? 16 : TURN_OUTSIDE);
         if (z || dying()) {
             return;
         }
         effect(i, TURN_HOLE);
         this.map[i] = 0;
+    }
+
+    private void startNativeBonusWallBurst() {
+        if (this.death.state != OriginalDeathFlow.SHRINK) return;
+        // The bonus actor advances the explosion directly, not the ordinary
+        // per-update shrink state. Native impacts arm it on this callback.
+        this.currentQ=4096;
+        this.units=OriginalDeathFlow.shrinkLength(this.units);
+        this.energy=this.units;
+        this.death.startExplosion();
+        this.death.advanceExplosion();
+        this.sound.play("die2_1");
+    }
+
+    void nativeOpeningTrialExhaustedHardWall() {
+        die();
+        if (!dying()) return;
+        this.currentQ=4096;
+        if (this.nativeBonusSettlementEnabled()) startNativeBonusWallBurst();
     }
 
     void nativeOpeningTrialTarget(int i) {

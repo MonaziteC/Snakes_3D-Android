@@ -710,6 +710,7 @@ final class OriginalLiveOpeningBody {
 
     private boolean commit(boolean z,boolean recordedL06) throws NumberFormatException {
         boolean lethalHardWall = false;
+        boolean blockedHardWall = false;
         int i;
         this.lastConfirmed = this.confirmed;
         this.confirmed = this.reservation;
@@ -765,10 +766,20 @@ final class OriginalLiveOpeningBody {
                     }
                 });
                 if (resultResolve.exhausted) {
-                    throw new IllegalStateException("native hard-wall retry exhaustion needs a separate witness");
+                    // SIS 430e0..43128 arms ordinary death after six blocked retries.
+                    // Keep the port's last valid cell and fatal-wall presentation pose,
+                    // rather than publishing a blocked reservation as a playable tile.
+                    blockedHardWall = true;
+                    i2 = this.raw;
+                    iCoordinate = this.confirmed;
+                    if (z && !this.game.done) {
+                        this.game.nativeOpeningTrialExhaustedHardWall();
+                        lethalHardWall = this.game.dying() && !this.game.nativeBonusSettlementEnabled();
+                    }
+                } else {
+                    i2 = resultResolve.raw;
+                    iCoordinate = resultResolve.cell;
                 }
-                i2 = resultResolve.raw;
-                iCoordinate = resultResolve.cell;
             }
         }
         this.targetRaw = i2;
@@ -783,8 +794,10 @@ final class OriginalLiveOpeningBody {
         this.oldSize = Math.min(this.oldSize + 1, this.oldCommitted.length);
         this.oldCommitted[0] = this.confirmed;
         publish();
-        if (!recordedL06) this.game.nativeOpeningTrialTarget(this.reservation);
-        if (z && !this.game.dying()) this.game.nativeOpeningTrialVisit();
+        if (!blockedHardWall) {
+            if (!recordedL06) this.game.nativeOpeningTrialTarget(this.reservation);
+            if (z && !this.game.dying()) this.game.nativeOpeningTrialVisit();
+        }
         return lethalHardWall;
     }
 
