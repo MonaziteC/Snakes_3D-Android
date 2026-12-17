@@ -2,7 +2,27 @@ package io.monazite.snakes;
 
 /* loaded from: classes.dex */
 final class SisTransitionPalette {
-    static final String FRAGMENT = "precision mediump float; varying mediump vec2 uv; uniform sampler2D source;uniform int mode,stepId;void main(){if(mode==9){gl_FragColor=texture2D(source,vec2(uv.x,1.-uv.y));return;}vec3 c=texture2D(source,uv).rgb;vec3 n=floor(floor(c*255.+.5)*.0625);float k=float(stepId);if(mode==1||mode==2)n=min(vec3(15.),n+(mode==1?k:15.-k));else{float f=mode==3?15.-k:k;if(f<15.)n=max(vec3(0.),floor((n*f-.5)/15.));}gl_FragColor=vec4(n/15.,1.);}";
+    private static final String VERTEX_BODY = "attribute vec2 p; %s void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}";
+    private static final String FRAGMENT_BODY = "precision mediump float; %s uniform sampler2D source;uniform int mode,stepId;void main(){if(mode==9){gl_FragColor=texture2D(source,vec2(uv.x,1.-uv.y));return;}vec3 c=texture2D(source,uv).rgb;vec3 n=floor(floor(c*255.+.5)*.0625);float k=float(stepId);if(mode==1||mode==2)n=min(vec3(15.),n+(mode==1?k:15.-k));else{float f=mode==3?15.-k:k;if(f<15.)n=max(vec3(0.),floor((n*f-.5)/15.));}gl_FragColor=vec4(n/15.,1.);}";
+    private static final String HISTORY_BODY = "precision mediump float; %s uniform sampler2D oldColor; uniform bool decay;void main(){vec3 c=texture2D(oldColor,uv).rgb;if(decay){vec3 n=floor(floor(c*255.+.5)*.0625);c=max(vec3(0.),n-1.-step(vec3(15.),n))*(16./255.);} gl_FragColor=vec4(c,1.);}";
+    // A window-sized texture needs one source texel per destination pixel.
+    // FP16 UVs and the Y flip can merge adjacent rows on tall Android displays.
+    private static String coordinates(boolean highPrecision) {
+        return highPrecision ? "varying highp vec2 uv;" : "varying mediump vec2 uv;";
+    }
+
+    static String vertexShader(boolean highPrecision) {
+        return String.format(java.util.Locale.ROOT, VERTEX_BODY, coordinates(highPrecision));
+    }
+
+    static String fragmentShader(boolean highPrecision) {
+        return String.format(java.util.Locale.ROOT, FRAGMENT_BODY, coordinates(highPrecision));
+    }
+
+    static String historyFragmentShader(boolean highPrecision) {
+        return String.format(java.util.Locale.ROOT, HISTORY_BODY, coordinates(highPrecision));
+    }
+
     static final int INK = 9;
     private int mode;
     private int step;

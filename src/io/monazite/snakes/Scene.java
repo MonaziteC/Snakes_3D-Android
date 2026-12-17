@@ -277,9 +277,17 @@ final class Scene implements GLSurfaceView.Renderer {
         ((Buffer) this.historyQuad).clear(); // context can be recreated on the same Scene
         this.historyQuad.put(new float[]{-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f});
         ((Buffer) this.historyQuad).position(0); // client-array pointers read from Buffer.position
+        int[] range = new int[2], bits = new int[1];
+        GLES20.glGetShaderPrecisionFormat(GLES20.GL_FRAGMENT_SHADER, GLES20.GL_HIGH_FLOAT,
+                range, 0, bits, 0);
+        // ES2 allows fragment highp to be absent. Preserve the old qualifier on
+        // those devices, and always match the varying across the two stages.
+        boolean preciseUv = bits[0] > 0;
         this.historyProgram = GLES20.glCreateProgram();
-        GLES20.glAttachShader(this.historyProgram, shader(35633, "attribute vec2 p; varying mediump vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}"));
-        GLES20.glAttachShader(this.historyProgram, shader(35632, "precision mediump float; varying mediump vec2 uv; uniform sampler2D oldColor; uniform bool decay;void main(){vec3 c=texture2D(oldColor,uv).rgb;if(decay){vec3 n=floor(floor(c*255.+.5)*.0625);c=max(vec3(0.),n-1.-step(vec3(15.),n))*(16./255.);} gl_FragColor=vec4(c,1.);}"));
+        GLES20.glAttachShader(this.historyProgram, shader(GLES20.GL_VERTEX_SHADER,
+                SisTransitionPalette.vertexShader(preciseUv)));
+        GLES20.glAttachShader(this.historyProgram, shader(GLES20.GL_FRAGMENT_SHADER,
+                SisTransitionPalette.historyFragmentShader(preciseUv)));
         GLES20.glLinkProgram(this.historyProgram);
         int[] iArr3 = new int[1];
         GLES20.glGetProgramiv(this.historyProgram, 35714, iArr3, 0);
@@ -294,16 +302,16 @@ final class Scene implements GLSurfaceView.Renderer {
         this.transitionInkOwner = null;
         this.transitionPalette.reset();
         try {
-            initTransitionProgram();
+            initTransitionProgram(preciseUv);
         } catch (RuntimeException e) {
             this.transitionProgram = 0;
             Log.w("Snakes", "Cutscene shader unavailable", e);
         }
     }
 
-    private void initTransitionProgram() {
-        int iShader = shader(35633, "attribute vec2 p; varying mediump vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}");
-        int iShader2 = shader(35632, SisTransitionPalette.FRAGMENT);
+    private void initTransitionProgram(boolean preciseUv) {
+        int iShader = shader(GLES20.GL_VERTEX_SHADER, SisTransitionPalette.vertexShader(preciseUv));
+        int iShader2 = shader(GLES20.GL_FRAGMENT_SHADER, SisTransitionPalette.fragmentShader(preciseUv));
         int iGlCreateProgram = GLES20.glCreateProgram();
         GLES20.glAttachShader(iGlCreateProgram, iShader);
         GLES20.glAttachShader(iGlCreateProgram, iShader2);
