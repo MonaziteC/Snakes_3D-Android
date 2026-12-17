@@ -1,0 +1,111 @@
+name: Publish Snakes 1.1.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-1.1.0-once.yml']
+permissions:
+  contents: write
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'MonaziteC/Snakes_3D-Android' && github.ref == 'refs/heads/main' && github.event.before == 'ccc5b6b652c2f505c97287c32704f20ea1f25038'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VERSION: '1.1.0'
+      TARGET_SHA: 'ccc5b6b652c2f505c97287c32704f20ea1f25038'
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          ref: 'ccc5b6b652c2f505c97287c32704f20ea1f25038'
+          persist-credentials: false
+      - name: Validate version and prepare changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          gh api "repos/$GH_REPO/releases/latest" > "$RUNNER_TEMP/latest.json"
+          prev=$(jq -r .tag_name "$RUNNER_TEMP/latest.json")
+          [[ "$prev" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$prev" == v1.0.4 && "$(git rev-parse HEAD)" == "$TARGET_SHA" ]]
+          if git rev-parse --verify --quiet "refs/tags/v$VERSION"; then exit 1; fi
+          code=$(jq -r .body "$RUNNER_TEMP/latest.json" | sed -n 's/^<!-- versionCode=\([0-9]*\) -->$/\1/p')
+          if [[ "$prev" == v1.0.0 ]]; then code=100; fi
+          [[ "$code" == 104 ]]
+          echo "CODE=110" >> "$GITHUB_ENV"
+          echo "APK=Snakes-$VERSION.apk" >> "$GITHUB_ENV"
+          notes=docs/releases/1.1.0.md
+          grep -Fx '## 更新日志' "$notes"
+          grep -Fx '## Changelog' "$notes"
+          cp "$notes" "$RUNNER_TEMP/notes.md"
+      - name: Build aligned release without debug signing
+        run: |
+          set -euo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          if [[ ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" || ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-35" "build-tools;35.0.0"
+          fi
+          sed -i -E "s/package=\"io.monazite.snakes.scenepreview\"/package=\"io.monazite.snakes\"/;s/versionCode=\"[0-9]+\"/versionCode=\"$CODE\"/;s/versionName=\"[^\"]+\"/versionName=\"$VERSION\"/" AndroidManifest.xml
+          sed '/^apk="/,$d; /link_flags=(--debug-mode)/d' build.sh > unsigned.sh
+          bash unsigned.sh
+          bt="$ANDROID_HOME/build-tools/35.0.0"
+          "$bt/zipalign" -c 4 build/aligned.apk
+          "$bt/aapt2" dump badging build/aligned.apk > "$RUNNER_TEMP/badging"
+          grep -F "package: name='io.monazite.snakes' versionCode='$CODE' versionName='$VERSION'" "$RUNNER_TEMP/badging"
+          if grep -q application-debuggable "$RUNNER_TEMP/badging"; then exit 1; fi
+      - name: Sign and verify production identity
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key=$(mktemp "$RUNNER_TEMP/snakes.XXXXXX")
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$key"
+          unset SIGNING_KEY
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --v4-signing-enabled false --out "$APK" build/aligned.apk
+          unset KEYSTORE_PASSWORD KEY_PASSWORD KEY_ALIAS
+          "$signer" verify --verbose --print-certs "$APK" > "$RUNNER_TEMP/verify"
+          grep -Fx 'Number of signers: 1' "$RUNNER_TEMP/verify"
+          grep -Fxi 'Signer #1 certificate SHA-256 digest: e05e1b6af5d6b651da8393b7a11dc80f05e93c61e63a7931d81a1bec28090e39' "$RUNNER_TEMP/verify"
+          for v in 2 3; do grep -E "^Verified using v$v scheme .*: true$" "$RUNNER_TEMP/verify"; done
+          sha256sum "$APK" | tee "$APK.sha256"
+      - name: Update draft and check uploaded APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLISH: 'true'
+        run: |
+          set -euo pipefail
+          repo="repos/$GH_REPO/releases"
+          title="$VERSION"
+          notes="$RUNNER_TEMP/notes.md"
+          gh api "$repo?per_page=100" > "$RUNNER_TEMP/list"
+          id=$(jq -r --arg t "$title" --arg tag "v$VERSION" '.[]|select(.draft and (.name==$t or .tag_name==$tag))|.id' "$RUNNER_TEMP/list")
+          if [[ -n "$id" ]]; then
+            [[ "$id" =~ ^[0-9]+$ ]]
+          fi
+          printf '\nSource: %s · io.monazite.snakes · %s (%s)\n\nSHA-256: `%s`\n\n<!-- versionCode=%s -->\n' "$TARGET_SHA" "$VERSION" "$CODE" "$(cut -d' ' -f1 "$APK.sha256")" "$CODE" >> "$notes"
+          method=POST
+          endpoint="$repo"
+          if [[ -n "$id" ]]; then method=PATCH; endpoint="$repo/$id"; fi
+          id=$(gh api -X "$method" "$endpoint" -f tag_name="v$VERSION" -f name="$title" -f target_commitish="$TARGET_SHA" -F draft=true -F body=@"$notes" --jq .id)
+          for f in "$APK" "$APK.sha256"; do
+            gh api -X POST "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$f" -H 'Content-Type: application/octet-stream' --input "$f" --silent
+          done
+          digest=$(gh api "$repo/$id" | jq -r --arg n "$APK" '.assets[]|select(.name==$n)|.digest')
+          [[ "$digest" == "sha256:$(cut -d' ' -f1 "$APK.sha256")" ]]
+          if [[ "$PUBLISH" == true ]]; then
+            gh api -X PATCH "$repo/$id" -F draft=false -f make_latest=true --jq .html_url
+          else
+            gh api "$repo/$id" --jq .html_url
+          fi
